@@ -1,0 +1,16 @@
+[project]
+name = "pime"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "sexpdata>=1.0.2",
+]
+
+[dependency-groups]
+dev = [
+    "epc>=0.0.5",
+    "importmagic>=0.1.7",
+    "wat>=0.5.0",
+]
