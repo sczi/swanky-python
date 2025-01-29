@@ -11,6 +11,33 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/55/ae/f7b329fa2bc9932a416e8846e78e06ce3e13a20e5c3f2cf80a18f489dec1/epc-0.0.5.tar.gz", hash = "sha256:a14d2ea74817955a20eb00812e3a4630a132897eb4d976420240f1152c0d7d25", size = 17968 }
 
 [[package]]
+name = "funcparserlib"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/44/a21dfd9c45ad6909257e5186378a4fedaf41406824ce1ec06bc2a6c168e7/funcparserlib-1.0.1.tar.gz", hash = "sha256:a2c4a0d7942f7a0e7635c369d921066c8d4cae7f8b5bf7914466bec3c69837f4", size = 17238 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/66/acd740d84f59c655935f586c113a863aa404dfe932052a68a1163d88ea63/funcparserlib-1.0.1-py2.py3-none-any.whl", hash = "sha256:95da15d3f0d00b9b6f4bf04005c708af3faa115f7b45692ace064ebe758c68e8", size = 17842 },
+]
+
+[[package]]
+name = "hy"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "funcparserlib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ab/7f/f8061ae737f6a564c3d4f80287bd5ff46afc1f606617a9cb5c797e6a974a/hy-1.0.0.tar.gz", hash = "sha256:3a00013e075ff5ce8f5d475ca2be47e4c871f09184ba3533787cb544d32d1f9e", size = 121792 }
+
+[[package]]
+name = "hyrule"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "hy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b3/88/e9d07775a2b2e0a6fd84ee2f97ce3516899cd8b8187917b7d8897ad95bac/hyrule-0.8.0.tar.gz", hash = "sha256:307105632bbccc96ad785f5fd606efe4f83a0383484fd9110f99af29e2eb7fd0", size = 33212 }
+
+[[package]]
 name = "importmagic"
 version = "0.1.7"
 source = { registry = "https://pypi.org/simple" }
@@ -24,7 +51,8 @@ name = "pime"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "sexpdata" },
+    { name = "hy" },
+    { name = "hyrule" },
 ]
 
 [package.dev-dependencies]
@@ -35,7 +63,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sexpdata", specifier = ">=1.0.2" }]
+requires-dist = [
+    { name = "hy", specifier = ">=1.0.0" },
+    { name = "hyrule", specifier = ">=0.8.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [
