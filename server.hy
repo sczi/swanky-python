@@ -1,5 +1,6 @@
 (require hyrule [unless -> ap-if])
 (import hyrule [rest flatten]
+        utils [first last run!]
         threading [Thread]
         socket
         os
@@ -7,19 +8,11 @@
         ast
         wat)
 
-(defn first [iter]
-  "Return the first element of ITER."
-  (get iter 0))
-
-(defn last [iter]
-  "Return the last element of ITER."
-  (get iter -1))
-
 (defmacro cl:progn [#* args]
   "alias for do"
   `(do ~@args))
 
-;; print things how elisp wants them
+;; print things how elisp reader wants them
 (hy.repr-register list (fn [list] (+ "(" (.join " " (map hy.repr list)) ")")))
 (hy.repr-register dict (fn [dict] (hy.repr (dict->plist dict))))
 (hy.repr-register (type None) (fn [none] "nil"))
@@ -34,10 +27,11 @@
 (defn cl:push [item list]
   "append ITEM to LIST."
   (list.append item))
+
 (defn dict->plist [dict]
+  "Convert python DICT to property list."
   (setv list [])
-  (for [item (dict.items)]
-    (list.extend item))
+  (run! list.extend (dict.items))
   list)
 
 (defn swank:connection-info []
@@ -72,7 +66,6 @@
   (.sendall *conn* encoded))
 
 (defn swank-repl:listener-eval [string]
-  (print *module*)
   (setv dict (. sys.modules [*module*] __dict__)
         [last-expr result] [None None])
 
@@ -82,7 +75,7 @@
       (setv last-expr (parsed.body.pop)))
     (exec (compile parsed "<repl>" "exec") dict)
     (when last-expr
-      (setv result (eval (compile (ast.Expression last-expr.value) "<repl>""eval")
+      (setv result (eval (compile (ast.Expression last-expr.value) "<repl>" "eval")
                          dict)))
     (except [e Exception]
       (setv result e)))
