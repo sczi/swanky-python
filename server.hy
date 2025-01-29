@@ -1,12 +1,16 @@
-(require hyrule [unless -> ap-if])
+(require hyrule [unless ->])
+(require utils [when-let])
 (import hyrule [rest flatten]
         utils [first last run!]
         threading [Thread]
+        threading
         socket
+        io
         os
         sys
         ast
-        wat)
+        wat
+        contextlib)
 
 (defmacro cl:progn [#* args]
   "alias for do"
@@ -65,20 +69,40 @@
   (.sendall *conn* (.encode f"{(len encoded):06x}"))
   (.sendall *conn* encoded))
 
+(defn swank-recv []
+  (when-let [length (*conn*.recv 6)]
+    (-> (length.decode)
+        (int 16)
+        *conn*.recv
+        .decode
+        hy.read)))
+
+(defn current-thread-id []
+  (threading.get_native_id))
+
 (defn swank-repl:listener-eval [string]
   (setv dict (. sys.modules [*module*] __dict__)
-        [last-expr result] [None None])
+        last-expr None
+        result None
+        io-output "")
 
   (try
     (setv parsed (ast.parse string "<repl>"))
     (when (and parsed.body (isinstance (last parsed.body) ast.Expr))
       (setv last-expr (parsed.body.pop)))
-    (exec (compile parsed "<repl>" "exec") dict)
-    (when last-expr
-      (setv result (eval (compile (ast.Expression last-expr.value) "<repl>" "eval")
-                         dict)))
+    (with [out (io.StringIO)
+           _ (contextlib.redirect_stdout out)
+           _ (contextlib.redirect_stderr out)]
+      (exec (compile parsed "<repl>" "exec") dict)
+      (when last-expr
+        (setv result (eval (compile (ast.Expression last-expr.value) "<repl>" "eval")
+                           dict)))
+      (setv io-output (out.getvalue)))
     (except [e Exception]
       (setv result e)))
+  (when io-output
+    (swank-send [:write-string io-output None (current-thread-id)])
+    (assert (= `(:write-done ~(hy.as-model (current-thread-id))) (swank-recv))))
   (when (is-not result None)
     (setv presentation-id (len *presentations*))
     (.append *presentations* result)
@@ -91,9 +115,11 @@
   None)
 
 (defn swank::describe-to-string [object]
+  "Return string describing object."
   (wat.str.gray object))
 
 (defn swank:lookup-presented-object [id]
+  "Return object associated with presentation ID."
   (get *presentations* (hy.eval id)))
 
 (defn swank []
@@ -103,15 +129,9 @@
     (s.listen)
     (global *conn* *module*)
     (with [*conn* (first (s.accept))]
-      (while (setx length (*conn*.recv 6))
-        (setv [msg-type #* msg-args]
-              (-> (length.decode)
-                  (int 16)
-                  *conn*.recv
-                  .decode
-                  hy.read))
-        (if (= msg-type :emacs-rex)
-            (let [[form module thread id] msg-args]
+      (while (setx msg (swank-recv))
+        (if (= (first msg) :emacs-rex)
+            (let [[form module thread id] (rest msg)]
               (setv *module* (hy.eval module))
               (swank-send [:return {:ok (hy.eval form)} (hy.eval id)]))
             (print f"unknown: {msg-type}"))))))

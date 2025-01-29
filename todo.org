@@ -6,3 +6,19 @@
   cl swank has for dissassemble menu option for functions, and edit, load, dired for pathname
 - swank::describe-to-string
   take into account width of display and show colors
+
+* swank features
+- flow control
+  in swank.lisp, to not send messages faster than emacs can receive
+- wait-for-event
+  use proper message queue, rather than just hoping next message is the one that
+  matches, as currently done with assert swank-recv in listener-eval
+
+* small changes
+- t vs :repl-thread, see doc for slime-current-thread
+  releated, spawn some eval in another thread or non-blocking
+- use friendlier name than __main__ for the default repl?
+  this is set in swank-repl:create-repl
+
+* refactoring
+- add proper logging
