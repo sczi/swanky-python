@@ -3,6 +3,7 @@
 (import hyrule [rest flatten]
         utils [first last run!]
         threading [Thread]
+        pprint [pprint]
         threading
         socket
         io
@@ -121,6 +122,16 @@
 (defn swank:lookup-presented-object [id]
   "Return object associated with presentation ID."
   (get *presentations* (hy.eval id)))
+
+(defn cl:list [#* items]
+  items)
+
+(defn swank::swank-pprint [values]
+  "Pretty print VALUES to a string."
+  (with [s (io.StringIO)]
+    (for [value values]
+      (pprint value :stream s))
+    (s.getvalue)))
 
 (defn swank []
   (with [s (socket.socket socket.AF_INET socket.SOCK_STREAM)]
