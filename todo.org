@@ -1,0 +1,8 @@
+#+title: Todo
+
+* swank functions
+- swank::menu-choices-for-presentation-id
+  add custom presentations
+  cl swank has for dissassemble menu option for functions, and edit, load, dired for pathname
+- swank::describe-to-string
+  take into account width of display and show colors

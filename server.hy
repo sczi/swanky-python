@@ -4,7 +4,8 @@
         socket
         os
         sys
-        ast)
+        ast
+        wat)
 
 (defn first [iter]
   "Return the first element of ITER."
@@ -92,6 +93,15 @@
     (swank-send [:write-string (str result) :repl-result])
     (swank-send [:presentation-end presentation-id :repl-result])
     (swank-send [:write-string "\n" :repl-result])))
+
+(defn swank::menu-choices-for-presentation-id [id]
+  None)
+
+(defn swank::describe-to-string [object]
+  (wat.str.gray object))
+
+(defn swank:lookup-presented-object [id]
+  (get *presentations* (hy.eval id)))
 
 (defn swank []
   (with [s (socket.socket socket.AF_INET socket.SOCK_STREAM)]
