@@ -11,7 +11,8 @@
         sys
         ast
         wat
-        contextlib)
+        contextlib
+        jedi)
 
 (defmacro cl:progn [#* args]
   "alias for do"
@@ -132,6 +133,20 @@
     (for [value values]
       (pprint value :stream s))
     (s.getvalue)))
+
+(defn swank:fuzzy-completions [prefix module]
+  "Use jedi to get completions."
+  [(lfor completion (.complete (jedi.Script :code prefix) 1 (len prefix) :fuzzy True)
+         ;; name score chunks type
+         [completion.name nil nil completion.type])
+   ;; interrupted-p always nil
+   nil])
+
+(defn swank:operator-arglist [name module]
+  "Returns the arglist if name is a function."
+  (+= name "(")
+  (when-let [signatures (.get-signatures (jedi.Script :code name) 1 (len name))]
+    (.to-string (first signatures))))
 
 (defn swank []
   (with [s (socket.socket socket.AF_INET socket.SOCK_STREAM)]

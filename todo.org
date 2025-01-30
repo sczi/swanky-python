@@ -1,8 +1,5 @@
 #+title: Todo
 
-* next
-swank:fuzzy-completions
-
 * swank functions
 - swank::menu-choices-for-presentation-id
   add custom presentations
@@ -16,6 +13,13 @@ swank:fuzzy-completions
 - wait-for-event
   use proper message queue, rather than just hoping next message is the one that
   matches, as currently done with assert swank-recv in listener-eval
+- completions
+  + need to edit for python: slime-beginning-of-symbol and slime-end-of-symbol
+  + use colors in operator-arglist as jedi-lsp does
+  + complete with ( and params ) as jedi-lsp does
+  + get module right and all completions
+  + for work non-fuzzy completion style
+  + see how ipython or other repl using jedi does it, so it knows about local vars etc
 
 * small changes
 - t vs :repl-thread, see doc for slime-current-thread
