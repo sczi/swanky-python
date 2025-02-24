@@ -1,5 +1,6 @@
 import ast
 import contextlib
+import inspect
 import io
 import logging
 import os
@@ -198,6 +199,24 @@ def operator_arglist(name, module):
     if signatures := jedi.Script(code=name).get_signatures(1, len(name)):
         return signatures[0].to_string()
 
+
+@defslimefun
+def find_definition_for_thing(object):
+    """Returns source location for object."""
+    file = inspect.getsourcefile(object)
+    line = inspect.getsourcelines(object)[1]
+    snippet = inspect.getsource(object)
+    with open(file) as f:
+        for _ in range(line):
+            f.readline()
+        position = f.tell()
+
+    return [Symbol(':location'),
+            {"file": file},
+            {"position": position},
+            {"snippet": snippet}]
+
+
 def swank_recv():
     if length := connection.recv(6):
         length = int(length.decode(), 16)
@@ -239,7 +258,12 @@ def start_server():
             while msg := swank_recv():
                 if msg[0] == Symbol(':emacs-rex'):
                     form, module, thread, id = msg[1:]
-                    swank_send([Symbol(':return'), {'ok': swank_eval(form)}, id])
+                    try:
+                        result = swank_eval(form)
+                    except Exception as e:
+                        logging.exception("error for slime command: %s", form)
+                        result = {"error": str(e)}
+                    swank_send([Symbol(':return'), {'ok': result}, id])
                 else:
                     print(f"unknown: {msg=}")
 
