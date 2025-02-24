@@ -1,7 +1,9 @@
 import ast
 import contextlib
 import io
+import logging
 import os
+import re
 import socket
 import sys
 import threading
@@ -109,6 +111,12 @@ def listener_eval(string):
     dict = sys.modules[module].__dict__
     last_expr, result, io_output = None, None, ""
 
+    string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
+                    r"lookup_presented_object(\1)",
+                    string)
+
+    logging.info("evaling: %s", string)
+
     try:
         parsed = ast.parse(string, '<repl>')
         if parsed.body and isinstance(parsed.body[-1], ast.Expr):
@@ -171,8 +179,14 @@ def cl_list(*items):
 @defslimefun
 def fuzzy_completions(prefix, module):
     """Use jedi to get completions."""
-    return [[(completion.name, None, None, completion.type)
-            for completion in jedi.Script(code=prefix).complete(1, len(prefix), fuzzy=True)],
+    try:
+        completions = [(completion.name, None, None, completion.type)
+            for completion in jedi.Script(code=prefix).complete(1, len(prefix), fuzzy=True)]
+    except Exception:
+        logging.exception("jedi failed to complete: %s", prefix)
+        completions = []
+
+    return [completions,
             # interrupted-p always nil
             None]
 
@@ -230,4 +244,5 @@ def start_server():
                     print(f"unknown: {msg=}")
 
 
+logging.basicConfig(level=logging.INFO)
 start_server()
