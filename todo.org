@@ -1,5 +1,8 @@
 #+title: Todo
 
+* next features
+- inspector
+
 * swank functions
 - swank::menu-choices-for-presentation-id
   add custom presentations
@@ -26,6 +29,3 @@
   releated, spawn some eval in another thread or non-blocking
 - use friendlier name than __main__ for the default repl?
   this is set in swank-repl:create-repl
-
-* refactoring
-- add proper logging

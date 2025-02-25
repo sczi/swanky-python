@@ -1,0 +1,17 @@
+import swank_common
+from swank_common import defslimefun, defslimemacro
+
+
+@defslimefun
+def progn(*args):
+    return args[-1]
+
+
+@defslimemacro
+def push(item, place):
+    swank_common.swank_environment.setdefault(place, []).append(item)
+
+
+@defslimefun
+def list(*items):
+    return items
