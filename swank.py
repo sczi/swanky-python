@@ -11,6 +11,7 @@ import wat
 from sexpdata import Symbol
 
 import swank_common
+from inspector import inspect_object, reset_inspector
 from swank_common import defslimefun
 
 
@@ -115,3 +116,10 @@ def find_definition_for_thing(object):
             {"file": file},
             {"position": position},
             {"snippet": snippet}]
+
+@defslimefun
+def inspect_presentation(id, reset):
+    if reset:
+        reset_inspector()
+
+    return inspect_object(lookup_presented_object(id))

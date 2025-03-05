@@ -1,0 +1,84 @@
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Optional
+
+from sexpdata import Symbol
+
+
+inspector_state, inspector_history = None, []
+
+
+@dataclass
+class InspectorState:
+    object: Any
+    is_verbose: bool
+    previous: "InspectorState"
+    next: Optional["InspectorState"] = None
+    parts: list[Any] = field(default_factory=list)
+    actions: list[Any] = field(default_factory=list)
+    metadata: dict[Any, Any] = field(default_factory=dict)
+    content: list[Any] = field(default_factory=list)
+
+    def __post_init__(self):
+        object = self.object
+        self.parts = [object]
+        if isinstance(object, int):
+            self.content = [f"Value: {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
+            if 0 <= object <= 0x10FFFF:
+                self.content.extend(self.label_value_line("chr()", chr(object)))
+
+            self.content.extend(self.label_value_line("bit_length()", object.bit_length()))
+
+            try:
+                self.content.extend(self.label_value_line("Unix time", datetime.fromtimestamp(object)))
+            except OverflowError:
+                pass
+        else:
+            raise Exception("Don't know how to inspect this", object)
+
+    def label_value_line(self, label, value):
+        id = len(self.parts)
+        self.parts.append(value)
+        return [label + ": ", [Symbol(":value"), str(value), id], "\n"]
+
+    def prepare_title(self):
+        if self.is_verbose:
+            return str(self.object)
+        else:
+            return f"type: {type(self.object)}, id: {id(self.object)}"
+
+
+def reset_inspector():
+    global inspector_state, inspector_history
+    inspector_state = None
+    inspector_history = []
+
+
+def inspect_object(object):
+    global inspector_state
+    prev = inspector_state
+    inspector_state = InspectorState(
+        object, prev.is_verbose if prev else True, previous=prev
+    )
+
+    if object not in inspector_history:
+        inspector_history.append(object)
+
+    if inspector_state.previous:
+        inspector_state.previous.next = inspector_state
+
+    return {
+        "title": inspector_state.prepare_title(),
+        "id": 0,
+        "content": prepare_range(inspector_state, 0, 500),
+    }
+
+
+def prepare_range(istate, start, end):
+    parts = istate.content[start:end]
+    return [
+        parts,
+        start + len(parts) if len(parts) < end - start else end + 1000,
+        start,
+        end,
+    ]

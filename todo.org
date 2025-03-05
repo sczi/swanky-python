@@ -2,6 +2,8 @@
 
 * next features
 - inspector
+- backtraces
+- reloading
 
 * swank functions
 - swank::menu-choices-for-presentation-id

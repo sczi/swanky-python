@@ -7,7 +7,7 @@ import sys
 
 from sexpdata import Symbol
 
-from swank import current_thread_id
+from swank import current_thread_id, lookup_presented_object
 import swank_common
 from swank_common import defslimefun, swank_recv, swank_send
 
