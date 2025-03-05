@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
+from inspect import getmembers, ismethod, isbuiltin
 
 from sexpdata import Symbol
 
@@ -25,7 +26,7 @@ class InspectorState:
     def label_value_line(self, label, value):
         id = len(self.parts)
         self.parts.append(value)
-        return [label + ": ", [Symbol(":value"), str(value), id], "\n"]
+        return [label + " = ", [Symbol(":value"), str(value), id], "\n"]
 
     def prepare_title(self):
         if self.is_verbose:
@@ -36,7 +37,7 @@ class InspectorState:
     def prepare_content(self):
         object = self.object
         if isinstance(object, int):
-            self.content = [f"Value: {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
+            self.content = [f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
             if 0 <= object <= 0x10FFFF:
                 self.content.extend(self.label_value_line("chr()", chr(object)))
 
@@ -47,7 +48,21 @@ class InspectorState:
             except OverflowError:
                 pass
         else:
-            raise Exception("Don't know how to inspect this", object)
+            self.content = [f"type: {format_type(type(object))}\n"]
+
+            obj_parents = parents(type(object))
+            if self.is_verbose and obj_parents:
+                self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
+
+            self.content.append('\n')
+
+            attrs = getmembers(object, lambda attr: not (ismethod(attr) or isbuiltin(attr)))
+            attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
+            if not self.is_verbose:
+                attrs = filter(lambda attr: not attr[0].startswith('_'), attrs)
+
+            for attr in attrs:
+                self.content.extend(self.label_value_line(f"{attr[0]}: {format_type(type(attr[1]))}", attr[1]))
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
@@ -87,3 +102,15 @@ def inspect_object(object):
         inspector_state.previous.next = inspector_state
 
     return inspector_state.to_elisp()
+
+
+def format_type(type):
+    module = type.__module__
+    if module == 'builtins':
+        return type.__qualname__
+    else:
+        return module + '.' + type.__qualname__
+
+
+def parents(type):
+    return [parent for parent in type.__mro__[1:] if parent != object]
