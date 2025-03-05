@@ -10,6 +10,7 @@ import jedi
 import wat
 from sexpdata import Symbol
 
+import inspector
 import swank_common
 from inspector import inspect_object, reset_inspector
 from swank_common import defslimefun
@@ -123,3 +124,9 @@ def inspect_presentation(id, reset):
         reset_inspector()
 
     return inspect_object(lookup_presented_object(id))
+
+
+@defslimefun
+def inspector_toggle_verbose():
+    inspector.inspector_state.is_verbose = not inspector.inspector_state.is_verbose
+    return inspector.inspector_state.to_elisp()

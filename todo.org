@@ -2,6 +2,7 @@
 
 * next features
 - inspector
+  list (make sure part/range works), generic object, custom inspector
 - backtraces
 - reloading
 

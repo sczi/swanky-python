@@ -20,8 +20,21 @@ class InspectorState:
     content: list[Any] = field(default_factory=list)
 
     def __post_init__(self):
+        self.parts = [self.object]
+
+    def label_value_line(self, label, value):
+        id = len(self.parts)
+        self.parts.append(value)
+        return [label + ": ", [Symbol(":value"), str(value), id], "\n"]
+
+    def prepare_title(self):
+        if self.is_verbose:
+            return str(self.object)
+        else:
+            return f"type: {type(self.object)}, id: {id(self.object)}"
+
+    def prepare_content(self):
         object = self.object
-        self.parts = [object]
         if isinstance(object, int):
             self.content = [f"Value: {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
             if 0 <= object <= 0x10FFFF:
@@ -36,16 +49,22 @@ class InspectorState:
         else:
             raise Exception("Don't know how to inspect this", object)
 
-    def label_value_line(self, label, value):
-        id = len(self.parts)
-        self.parts.append(value)
-        return [label + ": ", [Symbol(":value"), str(value), id], "\n"]
+    def prepare_range(self, start, end):
+        parts = self.content[start:end]
+        return [
+            parts,
+            start + len(parts) if len(parts) < end - start else end + 1000,
+            start,
+            end,
+        ]
 
-    def prepare_title(self):
-        if self.is_verbose:
-            return str(self.object)
-        else:
-            return f"type: {type(self.object)}, id: {id(self.object)}"
+    def to_elisp(self):
+        self.prepare_content()
+        return {
+            "title": self.prepare_title(),
+            "id": 0,
+            "content": self.prepare_range(0, 500),
+        }
 
 
 def reset_inspector():
@@ -67,18 +86,4 @@ def inspect_object(object):
     if inspector_state.previous:
         inspector_state.previous.next = inspector_state
 
-    return {
-        "title": inspector_state.prepare_title(),
-        "id": 0,
-        "content": prepare_range(inspector_state, 0, 500),
-    }
-
-
-def prepare_range(istate, start, end):
-    parts = istate.content[start:end]
-    return [
-        parts,
-        start + len(parts) if len(parts) < end - start else end + 1000,
-        start,
-        end,
-    ]
+    return inspector_state.to_elisp()
