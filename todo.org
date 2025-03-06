@@ -2,7 +2,9 @@
 
 * next features
 - inspector
-  list (make sure part/range works), custom inspector
+  custom inspector
+- tracing
+  watch variables, not just functions?, use functools.wrap
 - backtraces
 - reloading
 

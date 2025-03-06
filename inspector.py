@@ -13,7 +13,7 @@ inspector_state, inspector_history = None, []
 class InspectorState:
     object: Any
     is_verbose: bool
-    previous: "InspectorState"
+    previous: Optional["InspectorState"] = None
     next: Optional["InspectorState"] = None
     parts: list[Any] = field(default_factory=list)
     actions: list[Any] = field(default_factory=list)
@@ -26,7 +26,7 @@ class InspectorState:
     def label_value_line(self, label, value):
         id = len(self.parts)
         self.parts.append(value)
-        return [label + " = ", [Symbol(":value"), str(value), id], "\n"]
+        self.content.extend([f"{label} = ", [Symbol(":value"), str(value), id], "\n"])
 
     def prepare_title(self):
         if self.is_verbose:
@@ -39,14 +39,22 @@ class InspectorState:
         if isinstance(object, int):
             self.content = [f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
             if 0 <= object <= 0x10FFFF:
-                self.content.extend(self.label_value_line("chr()", chr(object)))
+                self.label_value_line("chr()", chr(object))
 
-            self.content.extend(self.label_value_line("bit_length()", object.bit_length()))
+            self.label_value_line("bit_length()", object.bit_length())
 
             try:
-                self.content.extend(self.label_value_line("Unix time", datetime.fromtimestamp(object)))
+                self.label_value_line("Unix time", datetime.fromtimestamp(object))
             except OverflowError:
                 pass
+        elif isinstance(object, dict):
+            self.content = []
+            for key, value in object.items():
+                self.label_value_line(key, value)
+        elif isinstance(object, list):
+            self.content = []
+            for index, value in enumerate(object):
+                self.label_value_line(index, value)
         else:
             self.content = [f"type: {format_type(type(object))}\n"]
 
@@ -62,7 +70,7 @@ class InspectorState:
                 attrs = filter(lambda attr: not attr[0].startswith('_'), attrs)
 
             for attr in attrs:
-                self.content.extend(self.label_value_line(f"{attr[0]}: {format_type(type(attr[1]))}", attr[1]))
+                self.label_value_line(f"{attr[0]}: {format_type(type(attr[1]))}", attr[1])
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]

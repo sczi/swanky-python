@@ -15,7 +15,7 @@ cl, swank, swank_repl  # these imports just add functions to swank_environment
 def swank_eval(form):
     if isinstance(form, Symbol):
         return swank_common.swank_environment[form]
-    elif isinstance(form, (str, bool)):
+    elif isinstance(form, (int, str, bool)):
         return form
     elif isinstance(form, Quoted):
         return form.x
