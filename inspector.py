@@ -32,7 +32,7 @@ class InspectorState:
         if self.is_verbose:
             return str(self.object)
         else:
-            return f"type: {type(self.object)}, id: {id(self.object)}"
+            return f"type: {type(self.object)}, id: {hex(id(self.object))}"
 
     def prepare_content(self):
         object = self.object
@@ -55,6 +55,8 @@ class InspectorState:
             self.content = []
             for index, value in enumerate(object):
                 self.label_value_line(index, value)
+        elif self.is_verbose and hasattr(object, '__swank_inspect__'):
+            object.__swank_inspect__(self)
         else:
             self.content = [f"type: {format_type(type(object))}\n"]
 

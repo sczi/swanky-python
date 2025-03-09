@@ -1,8 +1,6 @@
 #+title: Todo
 
 * next features
-- inspector
-  custom inspector
 - tracing
   watch variables, not just functions?, use functools.wrap
 - backtraces
@@ -26,7 +24,7 @@
   + use colors in operator-arglist as jedi-lsp does
   + complete with ( and params ) as jedi-lsp does
   + get module right and all completions
-  + for work non-fuzzy completion style
+  + work for non-fuzzy completion style
   + see how ipython or other repl using jedi does it, so it knows about local vars etc
 
 * small changes
