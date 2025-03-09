@@ -1,13 +1,14 @@
 import logging
 import socket
-
-from sexpdata import Quoted, Symbol
+from itertools import batched, dropwhile, takewhile
 
 import cl
 import swank
-import swank_repl
 import swank_common
-from swank_common import swank_recv, swank_send
+import swank_repl
+from sexpdata import Quoted, Symbol
+from swank_common import pyname, swank_recv, swank_send
+
 
 cl, swank, swank_repl  # these imports just add functions to swank_environment
 
@@ -21,10 +22,22 @@ def swank_eval(form):
         return form.x
     elif form:
         function = swank_common.swank_environment[form[0]]
-        args = form[1:]
-        if not form[0] in swank_common.swank_macros:
-            args = map(swank_eval, args)
-        return function(*args)
+
+        def not_keyword(form):
+            return not (isinstance(form, Symbol) and form.startswith(':'))
+
+        positional_args = takewhile(not_keyword, form[1:])
+        keyword_list = dropwhile(not_keyword, form[1:])
+        is_macro = form[0] in swank_common.swank_macros
+
+        if not is_macro:
+            positional_args = map(swank_eval, positional_args)
+
+        kwargs = {}
+        for keyword, value in batched(keyword_list, 2):
+            kwargs[pyname(keyword[1:])] = value if is_macro else swank_eval(value)
+
+        return function(*positional_args, **kwargs)
 
 
 def start():

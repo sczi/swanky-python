@@ -1,6 +1,7 @@
 import inspect
 import io
 import logging
+import math
 import os
 import sys
 import threading
@@ -84,7 +85,7 @@ def fuzzy_completions(prefix, module):
     """Use jedi to get completions."""
     try:
         completions = [(completion.name, None, None, completion.type)
-            for completion in jedi.Script(code=prefix).complete(1, len(prefix), fuzzy=True)]
+                       for completion in jedi.Script(code=prefix).complete(1, len(prefix), fuzzy=True)]
     except Exception:
         logging.exception("jedi failed to complete: %s", prefix)
         completions = []
@@ -118,6 +119,7 @@ def find_definition_for_thing(object):
             {"position": position},
             {"snippet": snippet}]
 
+
 @defslimefun
 def inspect_presentation(id, reset):
     if reset:
@@ -131,9 +133,11 @@ def inspector_toggle_verbose():
     inspector.inspector_state.is_verbose = not inspector.inspector_state.is_verbose
     return inspector.inspector_state.to_elisp()
 
+
 @defslimefun
 def inspect_nth_part(part):
     return inspect_object(inspector.inspector_state.parts[part])
+
 
 @defslimefun
 def inspector_pop():
@@ -141,6 +145,13 @@ def inspector_pop():
         inspector.inspector_state = prev
         return inspector.inspector_state.to_elisp()
 
+
 @defslimefun
 def inspector_range(start, end):
     return inspector.inspector_state.prepare_range(start, end)
+
+
+@defslimefun
+def autodoc(form, print_right_margin=math.inf):
+    logging.warn("UNIMPLEMENTED: autodoc %s, %d", form, print_right_margin)
+    return ["no doc yet", True]

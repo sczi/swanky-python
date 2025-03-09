@@ -20,6 +20,11 @@ def lisp_name(func):
     return Symbol(name.replace('_', '-'))
 
 
+def pyname(name):
+    """Converts lisp kebab-case to python snake_case."""
+    return name.replace('-', '_')
+
+
 def defslimefun(func):
     swank_environment[lisp_name(func)] = func
     return func
