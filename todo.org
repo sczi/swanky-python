@@ -1,10 +1,12 @@
 #+title: Todo
 
 * next features
-- tracing
-  watch variables, not just functions?, use functools.wrap
 - backtraces
 - reloading
+
+* Doc features
+- autodoc
+  needs modification on elisp side to send the right text
 
 * swank functions
 - swank::menu-choices-for-presentation-id
@@ -26,6 +28,10 @@
   + get module right and all completions
   + work for non-fuzzy completion style
   + see how ipython or other repl using jedi does it, so it knows about local vars etc
+- trace dialog
+  + improve display of keyword arguments
+  + trace variables also
+  + rest of swank trace dialog functions
 
 * small changes
 - t vs :repl-thread, see doc for slime-current-thread

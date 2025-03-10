@@ -6,11 +6,14 @@ import cl
 import swank
 import swank_common
 import swank_repl
+import swank_trace_dialog
+import swank_trace_buffer
 from sexpdata import Quoted, Symbol
 from swank_common import pyname, swank_recv, swank_send
 
 
-cl, swank, swank_repl  # these imports just add functions to swank_environment
+# these imports just add functions to swank_environment
+cl, swank, swank_repl, swank_trace_dialog, swank_trace_buffer
 
 
 def swank_eval(form):

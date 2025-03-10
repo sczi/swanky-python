@@ -1,3 +1,4 @@
+import sys
 from typing import Any
 
 import sexpdata
@@ -48,3 +49,8 @@ def swank_send(response):
     encoded = sexpdata.dumps(response).encode()
     connection.sendall(f"{len(encoded):06x}".encode())
     connection.sendall(encoded)
+
+
+def pydict():
+    """Return the __dict__ of attributes for the current module."""
+    return sys.modules[module].__dict__

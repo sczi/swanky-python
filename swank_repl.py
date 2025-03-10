@@ -9,7 +9,7 @@ from sexpdata import Symbol
 
 from swank import current_thread_id, lookup_presented_object
 import swank_common
-from swank_common import defslimefun, swank_recv, swank_send
+from swank_common import defslimefun, swank_recv, swank_send, pydict
 
 
 @defslimefun
@@ -20,7 +20,6 @@ def create_repl(_target):
 
 @defslimefun
 def listener_eval(string):
-    dict = sys.modules[swank_common.module].__dict__
     last_expr, result, io_output = None, None, ""
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
@@ -34,9 +33,9 @@ def listener_eval(string):
         if parsed.body and isinstance(parsed.body[-1], ast.Expr):
             last_expr = parsed.body.pop()
         with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            exec(compile(parsed, '<repl>', 'exec'), dict)
+            exec(compile(parsed, '<repl>', 'exec'), pydict())
             if last_expr:
-                result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), dict)
+                result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), pydict())
             io_output = out.getvalue()
     except Exception as e:
         result = e

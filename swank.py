@@ -14,7 +14,7 @@ from sexpdata import Symbol
 import inspector
 import swank_common
 from inspector import inspect_object, reset_inspector
-from swank_common import defslimefun
+from swank_common import defslimefun, pydict
 
 
 @defslimefun
@@ -155,3 +155,8 @@ def inspector_range(start, end):
 def autodoc(form, print_right_margin=math.inf):
     logging.warn("UNIMPLEMENTED: autodoc %s, %d", form, print_right_margin)
     return ["no doc yet", True]
+
+
+@defslimefun
+def _from_string(string):
+    return string
