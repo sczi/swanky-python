@@ -53,10 +53,15 @@ def dialog_toggle_trace(name):
                           'level': level}
             swank_send({'stb/trace-enter': trace_elisp(id)})
             traced_funcs_stack.append(id)
-            result = func(*args, **kwds)
-            traced_funcs_stack.pop()
-            traces[id]['retlist'] = [result]
-            swank_send({'stb/trace-exit': trace_elisp(id)})
+            try:
+                result = func(*args, **kwds)
+            except BaseException as e:
+                result = e
+                raise
+            finally:
+                traced_funcs_stack.pop()
+                traces[id]['retlist'] = [result]
+                swank_send({'stb/trace-exit': trace_elisp(id)})
             return result
 
         setattr(module, func_name, traced_func)
