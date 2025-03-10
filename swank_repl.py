@@ -3,13 +3,13 @@ import contextlib
 import io
 import logging
 import re
-import sys
 
 from sexpdata import Symbol
 
-from swank import current_thread_id, lookup_presented_object
+import server
 import swank_common
-from swank_common import defslimefun, swank_recv, swank_send, pydict
+from swank import current_thread_id, lookup_presented_object
+from swank_common import bind, defslimefun, pydict, swank_recv, swank_send
 
 
 @defslimefun
@@ -55,3 +55,18 @@ def listener_eval(string):
                     presentation_id,
                     Symbol(':repl-result')])
         swank_send([Symbol(':write-string'), '\n', Symbol(':repl-result')])
+
+
+@defslimefun
+def listener_save_value(slimefun, *args):
+    """Evaluate slimefun with args, and store to listener_saved_value, to
+    retrieve with listener_get_value."""
+    global listener_saved_value
+    listener_saved_value = server.swank_eval([slimefun, *args])
+    return True
+
+
+@defslimefun
+def listener_get_value():
+    with bind('swank_common', 'module', 'swank_repl'):
+        listener_eval('listener_saved_value')

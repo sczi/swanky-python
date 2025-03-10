@@ -140,6 +140,11 @@ def inspect_nth_part(part):
 
 
 @defslimefun
+def inspector_nth_part(part):
+    return inspector.inspector_state.parts[part]
+
+
+@defslimefun
 def inspector_pop():
     if prev := inspector.inspector_state.previous:
         inspector.inspector_state = prev

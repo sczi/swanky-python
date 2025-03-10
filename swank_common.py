@@ -1,9 +1,9 @@
 import sys
+from contextlib import contextmanager
 from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
-
 
 presentations: list[Any] = []
 
@@ -36,6 +36,18 @@ def defslimemacro(func):
     swank_environment[full_name] = func
     swank_macros.add(full_name)
     return func
+
+
+@contextmanager
+def bind(module, attr, value):
+    """Imitate Common Lisp dynamic binding."""
+    module = sys.modules[module]
+    original_value = getattr(module, attr)
+    setattr(module, attr, value)
+    try:
+        yield
+    finally:
+        setattr(module, attr, original_value)
 
 
 def swank_recv():
