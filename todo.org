@@ -2,6 +2,7 @@
 
 * next features
 - backtraces
+  + deal with multiple levels
 - reloading
 
 * Doc features

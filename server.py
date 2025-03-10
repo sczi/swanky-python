@@ -2,14 +2,15 @@ import logging
 import socket
 from itertools import batched, dropwhile, takewhile
 
+from sexpdata import Quoted, Symbol
+
 import cl
 import swank
 import swank_common
 import swank_repl
-import swank_trace_dialog
 import swank_trace_buffer
-from sexpdata import Quoted, Symbol
-from swank_common import pyname, swank_recv, swank_send
+import swank_trace_dialog
+from swank_common import Abort, pyname, swank_recv, swank_send
 
 
 # these imports just add functions to swank_environment
@@ -52,12 +53,14 @@ def start():
         with s.accept()[0] as swank_common.connection:
             while msg := swank_recv():
                 if msg[0] == Symbol(':emacs-rex'):
-                    form, swank_common.module, thread, id = msg[1:]
+                    form, swank_common.module, thread, swank_common.id = msg[1:]
                     try:
-                        result = swank_eval(form)
+                        result = {'ok': swank_eval(form)}
+                    except Abort as a:
+                        result = {'abort': a}
                     except Exception as e:
                         logging.exception("error for slime command: %s", form)
-                        result = {"error": str(e)}
-                    swank_send([Symbol(':return'), {'ok': result}, id])
+                        result = {'ok': {'error': str(e)}}
+                    swank_send([Symbol(':return'), result, swank_common.id])
                 else:
                     logging.warn("unknown message: %s", msg)

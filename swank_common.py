@@ -1,5 +1,6 @@
 import sys
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 import sexpdata
@@ -10,7 +11,7 @@ presentations: list[Any] = []
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection, module = None, None
+connection, module, id = None, None, None
 
 
 def lisp_name(func):
@@ -66,3 +67,11 @@ def swank_send(response):
 def pydict():
     """Return the __dict__ of attributes for the current module."""
     return sys.modules[module].__dict__
+
+
+@dataclass
+class Abort(Exception):
+    msg: str
+
+    def __to_lisp_as__(self):
+        return self.msg

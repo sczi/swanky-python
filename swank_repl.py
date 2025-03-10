@@ -6,10 +6,14 @@ import re
 
 from sexpdata import Symbol
 
+import debugger
 import server
 import swank_common
+from debugger import (debugger_info_for_emacs, pydb_initial_frames,
+                      pydb_is_stepping)
 from swank import current_thread_id, lookup_presented_object
-from swank_common import bind, defslimefun, pydict, swank_recv, swank_send
+from swank_common import (Abort, bind, defslimefun, pydict, swank_recv,
+                          swank_send)
 
 
 @defslimefun
@@ -38,7 +42,18 @@ def listener_eval(string):
                 result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), pydict())
             io_output = out.getvalue()
     except Exception as e:
-        result = e
+        level = 1
+        debugger.pending_continuations.append(swank_common.id)
+        swank_send([Symbol(':debug'), current_thread_id(), level,
+                    *debugger_info_for_emacs(0, pydb_initial_frames)])
+        swank_send([Symbol(':debug-activate'), current_thread_id(), level, None])
+        msg = swank_recv()
+        assert msg[:4] == [Symbol(':emacs-rex'), [Symbol('swank:sldb-abort')],
+                           swank_common.module, current_thread_id()]
+        id = msg[4]
+        swank_send([Symbol(':return'), {'abort': None}, id])
+        swank_send([Symbol(':debug-return'), current_thread_id(), level, pydb_is_stepping])
+        raise Abort(repr(e))
 
     if io_output:
         swank_send([Symbol(':write-string'), io_output, None, current_thread_id()])
