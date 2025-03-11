@@ -67,8 +67,8 @@ class InspectorState:
             self.content.append('\n')
 
             attrs = getmembers(object, lambda attr: not (ismethod(attr) or isbuiltin(attr)))
-            attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
             if not self.is_verbose:
+                attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
                 attrs = filter(lambda attr: not attr[0].startswith('_'), attrs)
 
             for attr in attrs:

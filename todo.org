@@ -3,7 +3,12 @@
 * next features
 - backtraces
   + deal with multiple levels
+  + wait-for-event
+  + eventhook
+  + resume
 - reloading
+- function to print inspectable object
+  or swank-star can have this automatic for everything printed
 
 * Doc features
 - autodoc

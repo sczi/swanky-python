@@ -3,6 +3,7 @@ import contextlib
 import io
 import logging
 import re
+import traceback
 
 from sexpdata import Symbol
 
@@ -43,6 +44,8 @@ def listener_eval(string):
             io_output = out.getvalue()
     except Exception as e:
         level = 1
+        debugger.pydb_frames = [frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]
+        debugger.pydb_frames.reverse()
         debugger.pending_continuations.append(swank_common.id)
         swank_send([Symbol(':debug'), current_thread_id(), level,
                     *debugger_info_for_emacs(0, pydb_initial_frames)])

@@ -1,8 +1,9 @@
+import inspect
 import sys
-
 
 pydb_initial_frames = 20
 pydb_is_stepping = False
+pydb_frames = []
 pending_continuations = []
 
 
@@ -22,5 +23,20 @@ def format_restarts_for_emacs():
     return [["abort", "Exit debugger, returning to top level."]]
 
 
+def format_frame_funcall(frame):
+    """Returns a string of the function call for frame with arg values."""
+    func_name = inspect.getframeinfo(frame).function
+
+    args, varargs, keywords, locals = inspect.getargvalues(frame)
+    arglist = [f"{arg} = {locals[arg]}" for arg in args]
+    if varargs:
+        arglist.append(f"*{varargs} = {locals[varargs]}")
+    if keywords:
+        arglist.append(f"**{keywords} = {locals[keywords]}")
+
+    return f"{func_name}({', '.join(arglist)})"
+
+
 def backtrace(start, end):
-    return []
+    return [[frame_no, format_frame_funcall(frame), {'restartable': True}]
+            for frame_no, frame in enumerate(pydb_frames)]
