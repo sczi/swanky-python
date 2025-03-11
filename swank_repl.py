@@ -13,8 +13,8 @@ import swank_common
 from debugger import (debugger_info_for_emacs, pydb_initial_frames,
                       pydb_is_stepping)
 from swank import current_thread_id, lookup_presented_object
-from swank_common import (Abort, bind, defslimefun, pydict, swank_recv,
-                          swank_send)
+from swank_common import (Abort, bind, defslimefun, pp, pydict, swank_recv,
+                          swank_send, swank_write_string)
 
 
 @defslimefun
@@ -59,20 +59,11 @@ def listener_eval(string):
         raise Abort(repr(e))
 
     if io_output:
-        swank_send([Symbol(':write-string'), io_output, None, current_thread_id()])
+        swank_write_string(io_output, None, current_thread_id())
         assert swank_recv() == [Symbol(':write-done'), current_thread_id()]
 
     if result is not None:
-        presentation_id = len(swank_common.presentations)
-        swank_common.presentations.append(result)
-        swank_send([Symbol(':presentation-start'),
-                    presentation_id,
-                    Symbol(':repl-result')])
-        swank_send([Symbol(':write-string'), str(result), Symbol(':repl-result')])
-        swank_send([Symbol(':presentation-end'),
-                    presentation_id,
-                    Symbol(':repl-result')])
-        swank_send([Symbol(':write-string'), '\n', Symbol(':repl-result')])
+        pp(result)
 
 
 @defslimefun

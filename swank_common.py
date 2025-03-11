@@ -64,6 +64,10 @@ def swank_send(response):
     connection.sendall(encoded)
 
 
+def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
+    swank_send([Symbol(':write-string'), string, target, thread])
+
+
 def pydict():
     """Return the __dict__ of attributes for the current module."""
     return sys.modules[module].__dict__
@@ -75,3 +79,32 @@ class Abort(Exception):
 
     def __to_lisp_as__(self):
         return self.msg
+
+
+def _pp(object):
+    """Print a single object as a presentation."""
+    presentation_id = len(presentations)
+    presentations.append(object)
+    swank_send([Symbol(':presentation-start'),
+                presentation_id,
+                Symbol(':repl-result')])
+    swank_write_string(str(object))
+    swank_send([Symbol(':presentation-end'),
+                presentation_id,
+                Symbol(':repl-result')])
+
+
+def pp(*args):
+    """Prints args as presentations to emacs repl. If multiple args are given
+    the first is printed as a descriptive label."""
+
+    args = list(args)
+    if len(args) > 1:
+        swank_write_string(args.pop(0) + ': ')
+
+    for i, object in enumerate(args):
+        if i > 0:
+            swank_write_string(', ')
+        _pp(object)
+
+    swank_write_string('\n')

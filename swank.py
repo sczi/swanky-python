@@ -1,10 +1,9 @@
 import inspect
 import io
-import logging
-import math
 import os
 import sys
 import threading
+import logging
 from pprint import pprint
 
 import jedi
@@ -12,9 +11,10 @@ import wat
 from sexpdata import Symbol
 
 import inspector
+import math
 import swank_common
 from inspector import inspect_object, reset_inspector
-from swank_common import defslimefun, pydict
+from swank_common import defslimefun, pp
 
 
 @defslimefun

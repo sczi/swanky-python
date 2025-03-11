@@ -1,4 +1,4 @@
-#+title: Todo
+#+title: Hacking
 
 * next features
 - backtraces
@@ -7,8 +7,6 @@
   + eventhook
   + resume
 - reloading
-- function to print inspectable object
-  or swank-star can have this automatic for everything printed
 
 * Doc features
 - autodoc
@@ -19,7 +17,8 @@
   add custom presentations
   cl swank has for dissassemble menu option for functions, and edit, load, dired for pathname
 - swank::describe-to-string
-  take into account width of display and show colors
+  take into account width of display and show colors, maybe custom instead of
+  just using wat
 
 * swank features
 - flow control
@@ -38,6 +37,11 @@
   + improve display of keyword arguments
   + trace variables also
   + rest of swank trace dialog functions
+- presentations
+  make into presentations for objects printed with standard printing/logging functions
+- inspector
+  different options to filter dunder attributes, callables, etc, rather than
+  just verbose or not
 
 * small changes
 - t vs :repl-thread, see doc for slime-current-thread

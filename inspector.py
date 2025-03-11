@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from inspect import getmembers, isbuiltin, ismethod
 from typing import Any, Optional
-from inspect import getmembers, ismethod, isbuiltin
 
 from sexpdata import Symbol
 
@@ -67,8 +67,8 @@ class InspectorState:
             self.content.append('\n')
 
             attrs = getmembers(object, lambda attr: not (ismethod(attr) or isbuiltin(attr)))
+            attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
             if not self.is_verbose:
-                attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
                 attrs = filter(lambda attr: not attr[0].startswith('_'), attrs)
 
             for attr in attrs:
