@@ -14,27 +14,43 @@ traces = {}
 traced_funcs_stack = []
 
 
-def untrace(module, func_name):
-    traced_funcs.remove((module, func_name))
-    setattr(module, func_name, getattr(module, func_name).__wrapped__)
+def untrace(module_or_class, func_name):
+    traced_funcs.remove((module_or_class, func_name))
+    setattr(module_or_class, func_name, getattr(module_or_class, func_name).__wrapped__)
     return f"{func_name} is now untraced for trace dialog"
 
 @defslimefun
 def dialog_toggle_trace(name):
+    module_name, class_name, func_name = '', '', ''
     if '.' in name:
         module_name, func_name = name.rsplit('.', 1)
-    else:
-        func_name = name
-        if name in pydict():
+
+        # if it's a Class not a module
+        if module_name.rsplit('.', 1)[-1][0].isupper():
+            if '.' in module_name:
+                module_name, class_name = module_name.rsplit('.', 1)
+            else:
+                module_name, class_name = '', module_name
+
+    if not module_name:
+        if not func_name:
+            func_name = name
+        if class_name and class_name in pydict() or func_name in pydict():
             module_name = swank_common.module
         else:
             module_name = 'builtins'
 
-    module = sys.modules[module_name]
-    func = getattr(module, func_name)
+    module_or_class = sys.modules[module_name]
+    if class_name:
+        module_or_class = getattr(module_or_class, class_name)
+    func = getattr(module_or_class, func_name)
+    if class_name:
+        full_name = module_name + '.' + class_name + '.' + func_name
+    else:
+        full_name = module_name + '.' + func_name
 
-    if (module, func_name) in traced_funcs and hasattr(func, '__wrapped__'):
-        return untrace(module, func_name)
+    if (module_or_class, func_name) in traced_funcs and hasattr(func, '__wrapped__'):
+        return untrace(module_or_class, func_name)
     else:
         @wraps(func)
         def traced_func(*args, **kwds):
@@ -47,7 +63,7 @@ def dialog_toggle_trace(name):
 
             traces[id] = {'id': id,
                           'parent': parent,
-                          'spec': Symbol(module_name + '.' + func_name),
+                          'spec': full_name,
                           'args': arg_list,
                           'retlist': ['swank-trace-dialog:still-inside'],
                           'level': level}
@@ -64,8 +80,8 @@ def dialog_toggle_trace(name):
                 swank_send({'stb/trace-exit': trace_elisp(id)})
             return result
 
-        setattr(module, func_name, traced_func)
-        traced_funcs.add((module, func_name))
+        setattr(module_or_class, func_name, traced_func)
+        traced_funcs.add((module_or_class, func_name))
         return f"{name} is now traced for trace dialog"
 
 
@@ -78,4 +94,4 @@ def trace_elisp(id):
 
 @defslimefun
 def dialog_untrace_all():
-    return [untrace(module, func_name) for module, func_name in traced_funcs.copy()]
+    return [untrace(module_or_class, func_name) for module_or_class, func_name in traced_funcs.copy()]
