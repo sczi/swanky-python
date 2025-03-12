@@ -142,7 +142,7 @@ def _pp(object):
     swank_send([Symbol(':presentation-start'),
                 presentation_id,
                 Symbol(':repl-result')])
-    swank_write_string(str(object))
+    swank_write_string(repr(object))
     swank_send([Symbol(':presentation-end'),
                 presentation_id,
                 Symbol(':repl-result')])

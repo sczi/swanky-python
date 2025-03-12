@@ -38,6 +38,8 @@
 - inspector
   different options to filter dunder attributes, callables, etc, rather than
   just verbose or not
+- eval commands
+  negative and prefix arg should copy output to kill ring or write to buffer
 
 * small changes
 - t vs :repl-thread, see doc for slime-current-thread

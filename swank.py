@@ -175,3 +175,8 @@ def sldb_abort():
 @defslimefun
 def interactive_eval(string):
     return "=> " + repr(python_eval(string))
+
+
+@defslimefun
+def interactive_eval_region(string):
+    return interactive_eval(string)
