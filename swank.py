@@ -3,7 +3,6 @@ import io
 import logging
 import os
 import sys
-import threading
 from pprint import pprint
 
 import jedi
@@ -15,7 +14,8 @@ import inspector
 import math
 import swank_common
 from inspector import inspect_object, reset_inspector
-from swank_common import Abort, defslimefun, swank_send
+from swank_common import (Abort, current_thread_id, defslimefun, python_eval,
+    swank_send)
 
 
 @defslimefun
@@ -50,10 +50,6 @@ def swank_require(contribs):
 @defslimefun
 def init_presentations():
     pass
-
-
-def current_thread_id():
-    return threading.get_native_id()
 
 
 @defslimefun
@@ -174,3 +170,8 @@ def sldb_abort():
     swank_send([Symbol(':debug-return'), current_thread_id(), debugger.level, debugger.is_stepping])
     swank_common.id = debugger.pending_continuations.pop()
     raise Abort(repr(debugger.exception))
+
+
+@defslimefun
+def interactive_eval(string):
+    return "=> " + repr(python_eval(string))

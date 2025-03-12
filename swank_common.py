@@ -1,4 +1,11 @@
+import ast
+import contextlib
+import io
+import logging
 import operator
+import re
+import threading
+import traceback
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -6,6 +13,12 @@ from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
+
+import debugger
+import server
+import swank_common
+from debugger import debugger_info_for_emacs, initial_frame_count
+
 
 presentations: list[Any] = []
 
@@ -38,6 +51,10 @@ def defslimemacro(func):
     swank_environment[full_name] = func
     swank_macros.add(full_name)
     return func
+
+
+def current_thread_id():
+    return threading.get_native_id()
 
 
 @contextmanager
@@ -145,3 +162,41 @@ def pp(*args):
         _pp(object)
 
     swank_write_string('\n')
+
+
+def python_eval(string):
+    last_expr, result, io_output = None, None, ""
+
+    string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
+                    r"__swank_presentations__[\1]",
+                    string)
+    pyvars = pydict()
+    pyvars['__swank_presentations__'] = presentations
+
+    logging.info("evaling: %s", string)
+
+    try:
+        parsed = ast.parse(string, '<repl>')
+        if parsed.body and isinstance(parsed.body[-1], ast.Expr):
+            last_expr = parsed.body.pop()
+        with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            exec(compile(parsed, '<repl>', 'exec'), pyvars)
+            if last_expr:
+                result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), pyvars)
+            io_output = out.getvalue()
+    except Exception as e:
+        debugger.exception = e
+        debugger.frames = [frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]
+        debugger.frames.reverse()
+        debugger.pending_continuations.append(swank_common.id)
+        swank_send([Symbol(':debug'), current_thread_id(), debugger.level,
+                    *debugger_info_for_emacs(0, initial_frame_count)])
+        swank_send([Symbol(':debug-activate'), current_thread_id(), debugger.level, None])
+        server.handle_msg(swank_recv())
+        raise NoResponse()
+
+    if io_output:
+        swank_write_string(io_output, None, current_thread_id())
+        wait_for_event([Symbol(':write-done'), current_thread_id()])
+
+    return result
