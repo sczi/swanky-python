@@ -2,9 +2,9 @@
 
 * next features
 - backtraces
+  + better shortcuts for eval in frame, also spawn repl in frame
   + deal with multiple levels
   + eventhook
-  + resume
   + highlight exact source snippet
     in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
     the exact start and end column
@@ -12,6 +12,10 @@
   + [[https://lucumr.pocoo.org/2011/2/1/exec-in-python/][Be careful with exec and eval in Python | Armin Ronacher's Thoughts and Writings]]
   + copy autoreload extension from ipython
   + auto switch python module when loading or switching files?
+- thread view
+
+* long term features
+- async future viewer
 
 * Doc features
 - autodoc

@@ -59,18 +59,6 @@ def current_thread_id():
     return threading.get_native_id()
 
 
-@contextmanager
-def bind(module, attr, value):
-    """Imitate Common Lisp dynamic binding."""
-    module = sys.modules[module]
-    original_value = getattr(module, attr)
-    setattr(module, attr, value)
-    try:
-        yield
-    finally:
-        setattr(module, attr, original_value)
-
-
 recv_queue = []
 
 
@@ -171,14 +159,17 @@ def get_repl_source(filename):
         return repl_source[int(m[1])]
 
 
-def python_eval(string):
+def python_eval(string, globals=None, locals=None):
     last_expr, result, io_output = None, None, ""
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
                     string)
-    pyvars = pydict()
-    pyvars['__swank_presentations__'] = presentations
+    if not globals:
+        globals = pydict()
+    if not locals:
+        locals = globals
+    locals['__swank_presentations__'] = presentations
 
     logging.info("evaling: %s", string)
 
@@ -190,9 +181,9 @@ def python_eval(string):
         if parsed.body and isinstance(parsed.body[-1], ast.Expr):
             last_expr = parsed.body.pop()
         with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            exec(compile(parsed, filename, 'exec'), pyvars)
+            exec(compile(parsed, filename, 'exec'), globals, locals)
             if last_expr:
-                result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), pyvars)
+                result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
             io_output = out.getvalue()
     except Exception as e:
         debugger.exception = e

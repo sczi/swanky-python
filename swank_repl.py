@@ -1,5 +1,5 @@
 import server
-from swank_common import (bind, defslimefun, pp, python_eval)
+from swank_common import defslimefun, pp, python_eval
 
 
 @defslimefun
@@ -26,5 +26,4 @@ def listener_save_value(slimefun, *args):
 
 @defslimefun
 def listener_get_value():
-    with bind('swank_common', 'module', 'swank_repl'):
-        listener_eval('listener_saved_value')
+    pp(listener_saved_value)

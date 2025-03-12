@@ -180,13 +180,24 @@ def sldb_abort():
 
 
 @defslimefun
-def interactive_eval(string):
-    return "=> " + repr(python_eval(string))
+def interactive_eval(string, globals=None, locals=None):
+    return "=> " + repr(python_eval(string, globals, locals))
 
 
 @defslimefun
 def interactive_eval_region(string):
     return interactive_eval(string)
+
+
+@defslimefun
+def eval_string_in_frame(string, frame_id, package):
+    frame = debugger.frames[frame_id]
+    return interactive_eval(string, frame.f_globals, frame.f_locals)
+
+
+@defslimefun
+def frame_package_name(frame_id):
+    return debugger.frames[frame_id].f_globals['__name__']
 
 
 @defslimefun
