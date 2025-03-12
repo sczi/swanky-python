@@ -15,3 +15,8 @@ def push(item, place):
 @defslimefun
 def list(*items):
     return items
+
+
+@defslimefun
+def nth_value(n, list):
+    return list[n]

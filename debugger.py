@@ -40,5 +40,12 @@ def format_frame_funcall(frame):
 
 
 def backtrace(start, end):
-    return [[frame_no, format_frame_funcall(frame), {'restartable': True}]
-            for frame_no, frame in enumerate(frames)]
+    for frame_no, frame in enumerate(frames):
+        yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
+
+
+def frame_locals(id):
+    for key, value in frames[id].f_locals.items():
+        yield {'name': key,
+               'id': 0,
+               'value': repr(value)}

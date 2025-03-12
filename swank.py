@@ -1,21 +1,23 @@
 import inspect
 import io
 import logging
+import math
 import os
 import sys
 from pprint import pprint
 
 import jedi
 import wat
+from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 import debugger
 import inspector
-import math
 import swank_common
+from debugger import frame_locals
 from inspector import inspect_object, reset_inspector
 from swank_common import (Abort, current_thread_id, defslimefun, python_eval,
-    swank_send)
+                          swank_send)
 
 
 @defslimefun
@@ -66,7 +68,14 @@ def _describe_to_string(object):
 @defslimefun
 def lookup_presented_object(id):
     """Return object associated with presentation ID."""
-    return swank_common.presentations[id]
+    try:
+        if isinstance(id, int):
+            return swank_common.presentations[id], True
+        elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
+            _thread_id, frame, index = id[1:]
+            return nth(debugger.frames[frame].f_locals.values(), index), True
+    except IndexError:
+        return None, False
 
 
 @defslimefun
@@ -122,7 +131,7 @@ def inspect_presentation(id, reset):
     if reset:
         reset_inspector()
 
-    return inspect_object(lookup_presented_object(id))
+    return inspect_object(lookup_presented_object(id)[0])
 
 
 @defslimefun
@@ -180,3 +189,8 @@ def interactive_eval(string):
 @defslimefun
 def interactive_eval_region(string):
     return interactive_eval(string)
+
+
+@defslimefun
+def frame_locals_and_catch_tags(frame_id):
+    return [frame_locals(frame_id), None]
