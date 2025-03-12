@@ -16,8 +16,8 @@ import inspector
 import swank_common
 from debugger import frame_locals
 from inspector import inspect_object, reset_inspector
-from swank_common import (Abort, current_thread_id, defslimefun, python_eval,
-                          swank_send)
+from swank_common import (Abort, current_thread_id, defslimefun, pydict,
+                          python_eval, swank_send)
 
 
 @defslimefun
@@ -209,3 +209,14 @@ def frame_source_location(frame_id):
             {'position': emacs_position(info.filename, info.positions.lineno,
                                         info.positions.col_offset)},
             {'snippet': ''.join(info.code_context)}]
+
+
+@defslimefun
+def compile_file_for_emacs(filename, load=False):
+    return [Symbol(':compilation-result'), None, True, 0, load, filename]
+
+
+@defslimefun
+def load_file(filename):
+    with open(filename) as f:
+        exec(compile(f.read(), filename, 'exec'), pydict())
