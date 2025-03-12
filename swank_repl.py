@@ -10,7 +10,8 @@ def create_repl(_target):
 
 @defslimefun
 def listener_eval(string):
-    if result := python_eval(string):
+    result = python_eval(string)
+    if result is not None:
         pp(result)
 
 

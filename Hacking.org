@@ -5,6 +5,9 @@
   + deal with multiple levels
   + eventhook
   + resume
+  + highlight exact source snippet
+    in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
+    the exact start and end column
 - reloading
 
 * Doc features

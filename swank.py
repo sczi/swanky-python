@@ -110,19 +110,16 @@ def operator_arglist(name, module):
 
 
 @defslimefun
-def find_definition_for_thing(object):
+def find_definition_for_thing(lookup_result):
     """Returns source location for object."""
+    object, _ = lookup_result
     file = inspect.getsourcefile(object)
     line = inspect.getsourcelines(object)[1]
     snippet = inspect.getsource(object)
-    with open(file) as f:
-        for _ in range(line):
-            f.readline()
-        position = f.tell()
 
     return [Symbol(':location'),
             {"file": file},
-            {"position": position},
+            {"position": emacs_position(file, line)},
             {"snippet": snippet}]
 
 
@@ -194,3 +191,21 @@ def interactive_eval_region(string):
 @defslimefun
 def frame_locals_and_catch_tags(frame_id):
     return [frame_locals(frame_id), None]
+
+
+def emacs_position(filename, line, col=0):
+    """Returns point for emacs for a given file, line, and column."""
+    with open(filename) as f:
+        for _ in range(line - 1):
+            f.readline()
+        return f.tell() + 1 + col
+
+
+@defslimefun
+def frame_source_location(frame_id):
+    info = inspect.getframeinfo(debugger.frames[frame_id])
+    return [Symbol(':location'),
+            {'file': info.filename},
+            {'position': emacs_position(info.filename, info.positions.lineno,
+                                        info.positions.col_offset)},
+            {'snippet': ''.join(info.code_context)}]
