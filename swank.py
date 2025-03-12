@@ -4,6 +4,7 @@ import logging
 import math
 import os
 import sys
+from io import StringIO
 from pprint import pprint
 
 import jedi
@@ -16,8 +17,8 @@ import inspector
 import swank_common
 from debugger import frame_locals
 from inspector import inspect_object, reset_inspector
-from swank_common import (Abort, current_thread_id, defslimefun, pydict,
-                          python_eval, swank_send)
+from swank_common import (Abort, current_thread_id, defslimefun,
+                          get_repl_source, pydict, python_eval, swank_send)
 
 
 @defslimefun
@@ -195,7 +196,12 @@ def frame_locals_and_catch_tags(frame_id):
 
 def emacs_position(filename, line, col=0):
     """Returns point for emacs for a given file, line, and column."""
-    with open(filename) as f:
+    if source := get_repl_source(filename):
+        f = StringIO(source)
+    else:
+        f = open(filename)
+
+    with f:
         for _ in range(line - 1):
             f.readline()
         return f.tell() + 1 + col
@@ -204,11 +210,19 @@ def emacs_position(filename, line, col=0):
 @defslimefun
 def frame_source_location(frame_id):
     info = inspect.getframeinfo(debugger.frames[frame_id])
-    return [Symbol(':location'),
-            {'file': info.filename},
-            {'position': emacs_position(info.filename, info.positions.lineno,
-                                        info.positions.col_offset)},
-            {'snippet': ''.join(info.code_context)}]
+    position = emacs_position(info.filename, info.positions.lineno,
+                              info.positions.col_offset)
+
+    if repl_source := get_repl_source(info.filename):
+        return [Symbol(':location'),
+                {'source-form': repl_source},
+                {'position': position},
+                None]
+    else:
+        return [Symbol(':location'),
+                {'file': info.filename},
+                {'position': position},
+                {'snippet': ''.join(info.code_context)}]
 
 
 @defslimefun

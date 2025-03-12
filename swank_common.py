@@ -27,6 +27,8 @@ swank_macros: set[Symbol] = set()
 
 connection, module, id = None, None, None
 
+repl_source: list[str] = []
+
 
 def lisp_name(func):
     name = func.__name__
@@ -164,6 +166,11 @@ def pp(*args):
     swank_write_string('\n')
 
 
+def get_repl_source(filename):
+    if m := re.fullmatch(r"<repl source #(\d+)>", filename):
+        return repl_source[int(m[1])]
+
+
 def python_eval(string):
     last_expr, result, io_output = None, None, ""
 
@@ -176,13 +183,16 @@ def python_eval(string):
     logging.info("evaling: %s", string)
 
     try:
-        parsed = ast.parse(string, '<repl>')
+        filename = f"<repl source #{len(repl_source)}>"
+        repl_source.append(string)
+
+        parsed = ast.parse(string, filename)
         if parsed.body and isinstance(parsed.body[-1], ast.Expr):
             last_expr = parsed.body.pop()
         with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            exec(compile(parsed, '<repl>', 'exec'), pyvars)
+            exec(compile(parsed, filename, 'exec'), pyvars)
             if last_expr:
-                result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), pyvars)
+                result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), pyvars)
             io_output = out.getvalue()
     except Exception as e:
         debugger.exception = e
