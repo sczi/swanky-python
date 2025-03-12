@@ -245,3 +245,8 @@ def compile_file_for_emacs(filename, load=False):
 def load_file(filename):
     with open(filename) as f:
         exec(compile(f.read(), filename, 'exec'), pydict())
+
+
+@defslimefun
+def backtrace(start, end):
+    return debugger.backtrace(start, end)

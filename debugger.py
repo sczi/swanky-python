@@ -40,7 +40,7 @@ def format_frame_funcall(frame):
 
 
 def backtrace(start, end):
-    for frame_no, frame in enumerate(frames):
+    for frame_no, frame in enumerate(frames[start:end], start=start):
         yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
 
 
