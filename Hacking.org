@@ -3,7 +3,6 @@
 * next features
 - backtraces
   + deal with multiple levels
-  + wait-for-event
   + eventhook
   + resume
 - reloading
@@ -23,9 +22,6 @@
 * swank features
 - flow control
   in swank.lisp, to not send messages faster than emacs can receive
-- wait-for-event
-  use proper message queue, rather than just hoping next message is the one that
-  matches, as currently done with assert swank-recv in listener-eval
 - completions
   + need to edit for python: slime-beginning-of-symbol and slime-end-of-symbol
   + use colors in operator-arglist as jedi-lsp does

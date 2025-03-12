@@ -1,9 +1,11 @@
 import inspect
 import sys
 
-pydb_initial_frames = 20
-pydb_is_stepping = False
-pydb_frames = []
+exception = None
+level = 1
+initial_frame_count = 20
+is_stepping = False
+frames = []
 pending_continuations = []
 
 
@@ -39,4 +41,4 @@ def format_frame_funcall(frame):
 
 def backtrace(start, end):
     return [[frame_no, format_frame_funcall(frame), {'restartable': True}]
-            for frame_no, frame in enumerate(pydb_frames)]
+            for frame_no, frame in enumerate(frames)]

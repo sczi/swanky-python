@@ -1,3 +1,4 @@
+import operator
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -51,11 +52,43 @@ def bind(module, attr, value):
         setattr(module, attr, original_value)
 
 
+recv_queue = []
+
+
 def swank_recv():
+    if recv_queue:
+        return recv_queue.pop()
+
     if length := connection.recv(6):
         length = int(length.decode(), 16)
         msg = connection.recv(length).decode()
         return sexpdata.loads(msg)
+
+
+def msg_matches(msg, pattern):
+    if isinstance(pattern, list):
+        if len(pattern) == 0:
+            return True
+
+        first, *rest = pattern
+        if first == operator.or_:
+            return any(msg_matches(msg, pattern) for pattern in rest)
+        else:
+            return msg_matches(msg[0], first) and msg_matches(msg[1:], rest)
+    elif pattern == Any:
+        return True
+    else:
+        return msg == pattern
+
+
+def wait_for_event(pattern):
+    nonmatched_msgs = []
+    while msg := swank_recv():
+        if msg_matches(msg, pattern):
+            recv_queue.extend(reversed(nonmatched_msgs))
+            return msg
+        else:
+            nonmatched_msgs.append(msg)
 
 
 def swank_send(response):
@@ -79,6 +112,10 @@ class Abort(Exception):
 
     def __to_lisp_as__(self):
         return self.msg
+
+
+class NoResponse(Exception):
+    pass
 
 
 def _pp(object):

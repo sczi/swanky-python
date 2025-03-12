@@ -10,11 +10,10 @@ from sexpdata import Symbol
 import debugger
 import server
 import swank_common
-from debugger import (debugger_info_for_emacs, pydb_initial_frames,
-                      pydb_is_stepping)
+from debugger import debugger_info_for_emacs, initial_frame_count
 from swank import current_thread_id, lookup_presented_object
-from swank_common import (Abort, bind, defslimefun, pp, pydict, swank_recv,
-                          swank_send, swank_write_string)
+from swank_common import (NoResponse, bind, defslimefun, pp, pydict,
+    swank_recv, swank_send, swank_write_string, wait_for_event)
 
 
 @defslimefun
@@ -43,24 +42,19 @@ def listener_eval(string):
                 result = eval(compile(ast.Expression(last_expr.value), '<repl>', 'eval'), pydict())
             io_output = out.getvalue()
     except Exception as e:
-        level = 1
-        debugger.pydb_frames = [frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]
-        debugger.pydb_frames.reverse()
+        debugger.exception = e
+        debugger.frames = [frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]
+        debugger.frames.reverse()
         debugger.pending_continuations.append(swank_common.id)
-        swank_send([Symbol(':debug'), current_thread_id(), level,
-                    *debugger_info_for_emacs(0, pydb_initial_frames)])
-        swank_send([Symbol(':debug-activate'), current_thread_id(), level, None])
-        msg = swank_recv()
-        assert msg[:4] == [Symbol(':emacs-rex'), [Symbol('swank:sldb-abort')],
-                           swank_common.module, current_thread_id()]
-        id = msg[4]
-        swank_send([Symbol(':return'), {'abort': None}, id])
-        swank_send([Symbol(':debug-return'), current_thread_id(), level, pydb_is_stepping])
-        raise Abort(repr(e))
+        swank_send([Symbol(':debug'), current_thread_id(), debugger.level,
+                    *debugger_info_for_emacs(0, initial_frame_count)])
+        swank_send([Symbol(':debug-activate'), current_thread_id(), debugger.level, None])
+        server.handle_msg(swank_recv())
+        raise NoResponse()
 
     if io_output:
         swank_write_string(io_output, None, current_thread_id())
-        assert swank_recv() == [Symbol(':write-done'), current_thread_id()]
+        wait_for_event([Symbol(':write-done'), current_thread_id()])
 
     if result is not None:
         pp(result)

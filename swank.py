@@ -1,20 +1,21 @@
 import inspect
 import io
+import logging
 import os
 import sys
 import threading
-import logging
 from pprint import pprint
 
 import jedi
 import wat
 from sexpdata import Symbol
 
+import debugger
 import inspector
 import math
 import swank_common
 from inspector import inspect_object, reset_inspector
-from swank_common import defslimefun, pp
+from swank_common import Abort, defslimefun, swank_send
 
 
 @defslimefun
@@ -165,3 +166,11 @@ def autodoc(form, print_right_margin=math.inf):
 @defslimefun
 def _from_string(string):
     return string
+
+
+@defslimefun
+def sldb_abort():
+    swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
+    swank_send([Symbol(':debug-return'), current_thread_id(), debugger.level, debugger.is_stepping])
+    swank_common.id = debugger.pending_continuations.pop()
+    raise Abort(repr(debugger.exception))
