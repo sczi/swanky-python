@@ -90,9 +90,14 @@ def lookup_presented_object(id):
 @defslimefun
 def _swank_pprint(values):
     with io.StringIO() as s:
-        for value in values:
+        for value, _ in values:
             pprint(value, stream=s)
         return s.getvalue()
+
+
+@defslimefun
+def pprint_inspector_part(part):
+    return _swank_pprint([[inspector_nth_part(part), True]])
 
 
 @defslimefun
