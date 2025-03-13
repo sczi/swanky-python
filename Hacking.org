@@ -28,6 +28,8 @@
   just using wat
 
 * swank features
+- compilation
+  report compilation notes rather than just catching SyntaxError in backtrace
 - flow control
   in swank.lisp, to not send messages faster than emacs can receive
 - completions

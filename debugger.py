@@ -35,7 +35,14 @@ def debugger_info_for_emacs(start, end):
 
 def debugger_condition_for_emacs():
     exception = backtraces[swank_common.thread].exception
-    return [str(exception), f"   [Exception of type {type(exception).__name__}"
+    if isinstance(exception, SyntaxError):
+        msg = f'''  File "{exception.filename}", line {exception.lineno}
+    {exception.text}{" " * (3 + exception.offset)}^
+{exception.msg}'''
+    else:
+        msg = str(exception)
+
+    return [msg, f"   [Exception of type {type(exception).__name__}"
             f" in thread {threading.current_thread().name}]", None]
 
 

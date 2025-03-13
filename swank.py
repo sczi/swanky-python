@@ -61,9 +61,9 @@ def _menu_choices_for_presentation_id(id):
 
 
 @defslimefun
-def _describe_to_string(object):
+def _describe_to_string(presentation_lookup):
     """Return string describing object."""
-    return wat.str.gray(object)
+    return wat.str.gray(presentation_lookup[0])
 
 
 @defslimefun
