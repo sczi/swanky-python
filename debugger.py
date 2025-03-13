@@ -2,6 +2,7 @@ import inspect
 import threading
 import traceback
 from dataclasses import dataclass
+from itertools import takewhile
 from types import FrameType
 
 from sexpdata import Symbol
@@ -71,6 +72,8 @@ def frame_locals(id):
 def excepthook(args):
     frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
     frames.reverse()
+    # filter swank frames from backtrace
+    frames = list(takewhile(lambda frame: frame.f_globals['__name__'] != 'swank_common', frames))
     swank_common.thread = args.thread.native_id
     backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
 
