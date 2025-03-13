@@ -1,8 +1,14 @@
 import inspect
-import sys
+import threading
+import traceback
+
+from sexpdata import Symbol
+
+import server
+import swank_common
+from swank_common import current_thread_id, swank_send
 
 exception = None
-level = 1
 initial_frame_count = 20
 is_stepping = False
 frames = []
@@ -17,8 +23,8 @@ def debugger_info_for_emacs(start, end):
 
 
 def debugger_condition_for_emacs():
-    type, value, _ = sys.exc_info()
-    return [str(value), f"   [Exception of type {type.__name__}]", None]
+    return [str(exception), f"   [Exception of type {type(exception).__name__}"
+            f" in thread {threading.current_thread().name}]", None]
 
 
 def format_restarts_for_emacs():
@@ -49,3 +55,19 @@ def frame_locals(id):
         yield {'name': key,
                'id': 0,
                'value': repr(value)}
+
+
+def excepthook(args):
+    global exception, frames
+    exception = args.exc_value
+
+    frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
+    frames.reverse()
+    pending_continuations.append(swank_common.id)
+    swank_send([Symbol(':debug'), current_thread_id(), 1,
+                *debugger_info_for_emacs(0, initial_frame_count)])
+    swank_send([Symbol(':debug-activate'), current_thread_id(), 1, None])
+    server.spawn_swank_thread()
+
+
+threading.excepthook = excepthook

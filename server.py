@@ -1,6 +1,9 @@
 import logging
 import socket
 from itertools import batched, dropwhile, takewhile
+from threading import Thread
+
+from sexpdata import Quoted, Symbol
 
 import cl
 import swank
@@ -8,8 +11,7 @@ import swank_common
 import swank_repl
 import swank_trace_buffer
 import swank_trace_dialog
-from sexpdata import Quoted, Symbol
-from swank_common import Abort, NoResponse, pyname, swank_recv, swank_send
+from swank_common import Abort, pyname, swank_recv, swank_send
 
 
 # these imports just add functions to swank_environment
@@ -43,24 +45,23 @@ def swank_eval(form):
         return function(*positional_args, **kwargs)
 
 
-def handle_msg(msg):
-    if msg[0] == Symbol(':emacs-rex'):
-        form, swank_common.module, thread, swank_common.id = msg[1:]
-        try:
-            result = {'ok': swank_eval(form)}
-            print("got ok result for:", form, result)
-        except Abort as a:
-            result = {'abort': a}
-        except NoResponse:
-            result = None
-        except Exception as e:
-            logging.exception("error for slime command: %s", form)
-            result = {'ok': {'error': str(e)}}
+def handle_msgs():
+    while msg := swank_recv():
+        if msg[0] == Symbol(':emacs-rex'):
+            form, swank_common.module, swank_common.thread, swank_common.id = msg[1:]
+            try:
+                result = {'ok': swank_eval(form)}
+                print("got ok result for:", form, result)
+            except Abort as a:
+                result = {'abort': a}
 
-        if result:
             swank_send([Symbol(':return'), result, swank_common.id])
-    else:
-        logging.warn("unknown message: %s", msg)
+        else:
+            logging.warn("unknown message: %s", msg)
+
+
+def spawn_swank_thread():
+    Thread(target=handle_msgs, name="Swank").start()
 
 
 def start():
@@ -69,6 +70,9 @@ def start():
         s.bind(("127.0.0.1", 8000))
         s.listen()
 
-        with s.accept()[0] as swank_common.connection:
-            while msg := swank_recv():
-                handle_msg(msg)
+        swank_common.connection = s.accept()[0]
+        spawn_swank_thread()
+
+
+def stop():
+    swank_common.connection.close()

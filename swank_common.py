@@ -14,10 +14,8 @@ from typing import Any
 import sexpdata
 from sexpdata import Symbol
 
-import debugger
 import server
 import swank_common
-from debugger import debugger_info_for_emacs, initial_frame_count
 
 
 presentations: list[Any] = []
@@ -25,7 +23,7 @@ presentations: list[Any] = []
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection, module, id = None, None, None
+connection, module, thread, id = None, None, None, None
 
 repl_source: list[str] = []
 
@@ -121,10 +119,6 @@ class Abort(Exception):
         return self.msg
 
 
-class NoResponse(Exception):
-    pass
-
-
 def _pp(object):
     """Print a single object as a presentation."""
     presentation_id = len(presentations)
@@ -173,28 +167,17 @@ def python_eval(string, globals=None, locals=None):
 
     logging.info("evaling: %s", string)
 
-    try:
-        filename = f"<repl source #{len(repl_source)}>"
-        repl_source.append(string)
+    filename = f"<repl source #{len(repl_source)}>"
+    repl_source.append(string)
 
-        parsed = ast.parse(string, filename)
-        if parsed.body and isinstance(parsed.body[-1], ast.Expr):
-            last_expr = parsed.body.pop()
-        with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            exec(compile(parsed, filename, 'exec'), globals, locals)
-            if last_expr:
-                result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
-            io_output = out.getvalue()
-    except Exception as e:
-        debugger.exception = e
-        debugger.frames = [frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]
-        debugger.frames.reverse()
-        debugger.pending_continuations.append(swank_common.id)
-        swank_send([Symbol(':debug'), current_thread_id(), debugger.level,
-                    *debugger_info_for_emacs(0, initial_frame_count)])
-        swank_send([Symbol(':debug-activate'), current_thread_id(), debugger.level, None])
-        server.handle_msg(swank_recv())
-        raise NoResponse()
+    parsed = ast.parse(string, filename)
+    if parsed.body and isinstance(parsed.body[-1], ast.Expr):
+        last_expr = parsed.body.pop()
+    with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        exec(compile(parsed, filename, 'exec'), globals, locals)
+        if last_expr:
+            result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
+        io_output = out.getvalue()
 
     if io_output:
         swank_write_string(io_output, None, current_thread_id())

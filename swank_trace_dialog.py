@@ -2,11 +2,8 @@ import itertools
 import sys
 from functools import wraps
 
-from sexpdata import Symbol
-
 import swank_common
 from swank_common import defslimefun, pydict, swank_send
-
 
 traced_funcs = set()
 id_gen = itertools.count()

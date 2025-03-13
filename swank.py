@@ -17,8 +17,8 @@ import inspector
 import swank_common
 from debugger import frame_locals
 from inspector import inspect_object, reset_inspector
-from swank_common import (Abort, current_thread_id, defslimefun,
-                          get_repl_source, pydict, python_eval, swank_send)
+from swank_common import (Abort, defslimefun, get_repl_source, pydict,
+                          python_eval, swank_send)
 
 
 @defslimefun
@@ -174,7 +174,7 @@ def _from_string(string):
 @defslimefun
 def sldb_abort():
     swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
-    swank_send([Symbol(':debug-return'), current_thread_id(), debugger.level, debugger.is_stepping])
+    swank_send([Symbol(':debug-return'), swank_common.thread, 1, debugger.is_stepping])
     swank_common.id = debugger.pending_continuations.pop()
     raise Abort(repr(debugger.exception))
 

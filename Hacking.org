@@ -3,8 +3,8 @@
 * next features
 - backtraces
   + better shortcuts for eval in frame, also spawn repl in frame
-  + deal with multiple levels
   + eventhook
+  + hide frame python_eval and below
   + highlight exact source snippet
     in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
     the exact start and end column
