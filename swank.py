@@ -74,7 +74,7 @@ def lookup_presented_object(id):
             return swank_common.presentations[id], True
         elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
             _thread_id, frame, index = id[1:]
-            return nth(debugger.frames[frame].f_locals.values(), index), True
+            return nth(debugger.backtraces[swank_common.thread].frames[frame].f_locals.values(), index), True
     except IndexError:
         return None, False
 
@@ -174,9 +174,9 @@ def _from_string(string):
 @defslimefun
 def sldb_abort():
     swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
-    swank_send([Symbol(':debug-return'), swank_common.thread, 1, debugger.is_stepping])
-    swank_common.id = debugger.pending_continuations.pop()
-    raise Abort(repr(debugger.exception))
+    swank_send([Symbol(':debug-return'), swank_common.thread, 1, False])
+    swank_common.id = debugger.backtraces[swank_common.thread].id
+    raise Abort(repr(debugger.backtraces[swank_common.thread].exception))
 
 
 @defslimefun
@@ -191,13 +191,13 @@ def interactive_eval_region(string):
 
 @defslimefun
 def eval_string_in_frame(string, frame_id, package):
-    frame = debugger.frames[frame_id]
+    frame = debugger.backtraces[swank_common.thread].frames[frame_id]
     return interactive_eval(string, frame.f_globals, frame.f_locals)
 
 
 @defslimefun
 def frame_package_name(frame_id):
-    return debugger.frames[frame_id].f_globals['__name__']
+    return debugger.backtraces[swank_common.thread].frames[frame_id].f_globals['__name__']
 
 
 @defslimefun
@@ -220,7 +220,7 @@ def emacs_position(filename, line, col=0):
 
 @defslimefun
 def frame_source_location(frame_id):
-    info = inspect.getframeinfo(debugger.frames[frame_id])
+    info = inspect.getframeinfo(debugger.backtraces[swank_common.thread].frames[frame_id])
     position = emacs_position(info.filename, info.positions.lineno,
                               info.positions.col_offset)
 

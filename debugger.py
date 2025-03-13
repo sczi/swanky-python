@@ -1,6 +1,8 @@
 import inspect
 import threading
 import traceback
+from dataclasses import dataclass
+from types import FrameType
 
 from sexpdata import Symbol
 
@@ -8,21 +10,30 @@ import server
 import swank_common
 from swank_common import current_thread_id, swank_send
 
-exception = None
+
 initial_frame_count = 20
-is_stepping = False
-frames = []
-pending_continuations = []
+
+
+@dataclass
+class Backtrace:
+    exception: Exception
+    frames: list[FrameType]
+    id: int
+
+
+# mapping of thread id to backtrace info
+backtraces: dict[int, Backtrace] = {}
 
 
 def debugger_info_for_emacs(start, end):
     return [debugger_condition_for_emacs(),
             format_restarts_for_emacs(),
             backtrace(start, end),
-            pending_continuations]
+            [swank_common.id]]
 
 
 def debugger_condition_for_emacs():
+    exception = backtraces[swank_common.thread].exception
     return [str(exception), f"   [Exception of type {type(exception).__name__}"
             f" in thread {threading.current_thread().name}]", None]
 
@@ -46,27 +57,26 @@ def format_frame_funcall(frame):
 
 
 def backtrace(start, end):
-    for frame_no, frame in enumerate(frames[start:end], start=start):
+    for frame_no, frame in enumerate(backtraces[swank_common.thread].frames[start:end], start=start):
         yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
 
 
 def frame_locals(id):
-    for key, value in frames[id].f_locals.items():
+    for key, value in backtraces[swank_common.thread].frames[id].f_locals.items():
         yield {'name': key,
                'id': 0,
                'value': repr(value)}
 
 
 def excepthook(args):
-    global exception, frames
-    exception = args.exc_value
-
     frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
     frames.reverse()
-    pending_continuations.append(swank_common.id)
-    swank_send([Symbol(':debug'), current_thread_id(), 1,
+    swank_common.thread = args.thread.native_id
+    backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
+
+    swank_send([Symbol(':debug'), swank_common.thread, 1,
                 *debugger_info_for_emacs(0, initial_frame_count)])
-    swank_send([Symbol(':debug-activate'), current_thread_id(), 1, None])
+    swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
     server.spawn_swank_thread()
 
 
