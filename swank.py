@@ -176,7 +176,14 @@ def sldb_abort():
     swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
     swank_send([Symbol(':debug-return'), swank_common.thread, 1, False])
     swank_common.id = debugger.backtraces[swank_common.thread].id
-    raise Abort(repr(debugger.backtraces[swank_common.thread].exception))
+    msg = repr(debugger.backtraces[swank_common.thread].exception)
+    del debugger.backtraces[swank_common.thread]
+    raise Abort(msg)
+
+
+@defslimefun
+def throw_to_toplevel():
+    sldb_abort()
 
 
 @defslimefun
