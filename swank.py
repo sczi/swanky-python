@@ -60,10 +60,18 @@ def _menu_choices_for_presentation_id(id):
     pass
 
 
+def describe_to_string(object):
+    return wat.str.gray(object)
+
 @defslimefun
 def _describe_to_string(presentation_lookup):
     """Return string describing object."""
-    return wat.str.gray(presentation_lookup[0])
+    return describe_to_string(presentation_lookup[0])
+
+
+@defslimefun
+def describe_inspectee():
+    return describe_to_string(inspector.inspector_state.object)
 
 
 @defslimefun
