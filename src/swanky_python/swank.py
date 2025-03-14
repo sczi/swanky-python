@@ -1,3 +1,4 @@
+import _thread
 import inspect
 import io
 import logging
@@ -12,7 +13,7 @@ import wat
 from more_itertools.recipes import nth
 from sexpdata import Symbol
 
-from . import debugger, inspector, swank_common
+from . import debugger, inspector, swank_common, server
 from .debugger import frame_locals
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, defslimefun, get_repl_source, pydict,
@@ -268,3 +269,9 @@ def load_file(filename):
 @defslimefun
 def backtrace(start, end):
     return debugger.backtrace(start, end)
+
+
+@defslimefun
+def quit_lisp():
+    server.stop()
+    _thread.exit()

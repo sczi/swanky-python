@@ -6,12 +6,9 @@ from threading import Thread
 
 from sexpdata import Quoted, Symbol
 
-from . import (cl, swank, swank_common, swank_repl, swank_trace_buffer,
+from . import (cl, swank, swank_common, swank_repl, swank_trace_buffer, # noqa
                swank_trace_dialog)
 from .swank_common import Abort, pyname, swank_recv, swank_send
-
-# these imports just add functions to swank_environment
-cl, swank, swank_repl, swank_trace_dialog, swank_trace_buffer
 
 
 def swank_eval(form):

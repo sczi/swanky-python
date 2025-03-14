@@ -76,6 +76,9 @@ def frame_locals(id):
 
 
 def excepthook(args):
+    if args.exc_type == SystemExit:
+        return
+
     frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
     frames.reverse()
     # filter swank frames from backtrace
