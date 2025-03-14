@@ -7,9 +7,8 @@ from types import FrameType
 
 from sexpdata import Symbol
 
-import server
-import swank_common
-from swank_common import current_thread_id, swank_send
+from . import server, swank_common
+from .swank_common import swank_send
 
 
 initial_frame_count = 20

@@ -11,6 +11,7 @@
   + copy autoreload extension from ipython
   + auto switch python module when loading or switching files?
 - thread view
+- help/documentation viewers
 
 * long term features
 - async future viewer
@@ -46,7 +47,7 @@
 - presentations
   make into presentations for objects printed with standard printing/logging functions
 - inspector
-  different options to filter dunder attributes, callables, etc, rather than
+  transient menu to filter dunder attributes, callables, etc, rather than
   just verbose or not
 - eval commands
   negative and prefix arg should copy output to kill ring or write to buffer
@@ -54,5 +55,3 @@
 * small changes
 - t vs :repl-thread, see doc for slime-current-thread
   releated, spawn some eval in another thread or non-blocking
-- use friendlier name than __main__ for the default repl?
-  this is set in swank-repl:create-repl

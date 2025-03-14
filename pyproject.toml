@@ -1,13 +1,24 @@
 [project]
-name = "pime"
+name = "swanky-python"
 version = "0.1.0"
-description = "Add your description here"
+authors = [
+  { name="Scott Zimmermann", email="sczi@disroot.org" },
+]
+description = "Swank backend for python"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "jedi>=0.19.2",
     "wat>=0.5.0",
-    "epc>=0.0.5",
-    "importmagic>=0.1.7",
     "more-itertools>=10.6.0",
+    "sexpdata>=1.0.2",
 ]
+classifiers = ["License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"]
+
+[project.urls]
+Homepage = "TODO"
+Issues = "TODO"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

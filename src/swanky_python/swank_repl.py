@@ -1,11 +1,15 @@
-import server
-from swank_common import defslimefun, pp, python_eval
+from . import server, swank_common
+from .swank_common import defslimefun, pp, python_eval
+
+
+def module_string_for_prompt(name):
+    return name if name != '__main__' else '>>'
 
 
 @defslimefun
 def create_repl(_target):
     # _target is always nil
-    return [__name__, __name__]
+    return [swank_common.initial_module, module_string_for_prompt(swank_common.initial_module)]
 
 
 @defslimefun

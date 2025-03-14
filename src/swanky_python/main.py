@@ -2,7 +2,7 @@
 
 
 import logging
-import server
+from swanky_python import server
 
 
 logging.basicConfig(level=logging.INFO)

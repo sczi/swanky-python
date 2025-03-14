@@ -1,3 +1,4 @@
+import inspect
 import logging
 import socket
 from itertools import batched, dropwhile, takewhile
@@ -5,14 +6,9 @@ from threading import Thread
 
 from sexpdata import Quoted, Symbol
 
-import cl
-import swank
-import swank_common
-import swank_repl
-import swank_trace_buffer
-import swank_trace_dialog
-from swank_common import Abort, pyname, swank_recv, swank_send
-
+from . import (cl, swank, swank_common, swank_repl, swank_trace_buffer,
+               swank_trace_dialog)
+from .swank_common import Abort, pyname, swank_recv, swank_send
 
 # these imports just add functions to swank_environment
 cl, swank, swank_repl, swank_trace_dialog, swank_trace_buffer
@@ -51,7 +47,6 @@ def handle_msgs():
             form, swank_common.module, swank_common.thread, swank_common.id = msg[1:]
             try:
                 result = {'ok': swank_eval(form)}
-                print("got ok result for:", form, result)
             except Abort as a:
                 result = {'abort': a}
 
@@ -65,6 +60,7 @@ def spawn_swank_thread():
 
 
 def start():
+    swank_common.initial_module = inspect.currentframe().f_back.f_globals['__name__']
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(("127.0.0.1", 8000))

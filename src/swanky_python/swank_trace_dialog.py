@@ -2,8 +2,8 @@ import itertools
 import sys
 from functools import wraps
 
-import swank_common
-from swank_common import defslimefun, pydict, swank_send
+from . import swank_common
+from .swank_common import defslimefun, pydict, swank_send
 
 traced_funcs = set()
 id_gen = itertools.count()

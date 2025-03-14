@@ -4,26 +4,20 @@ import io
 import logging
 import operator
 import re
-import threading
-import traceback
 import sys
-from contextlib import contextmanager
+import threading
 from dataclasses import dataclass
 from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
 
-import server
-import swank_common
-
-
 presentations: list[Any] = []
 
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection, module, thread, id = None, None, None, None
+connection, module, initial_module, thread, id = None, None, None, None, None
 
 repl_source: list[str] = []
 
@@ -32,7 +26,7 @@ def lisp_name(func):
     name = func.__name__
     if name.startswith('_'):
         name = ':' + name[1:]
-    name = func.__module__ + ':' + name
+    name = func.__module__.removeprefix(__package__ + '.') + ':' + name
     return Symbol(name.replace('_', '-'))
 
 

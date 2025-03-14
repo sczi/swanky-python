@@ -1,5 +1,5 @@
-import swank_common
-from swank_common import defslimefun, defslimemacro
+from . import swank_common
+from .swank_common import defslimefun, defslimemacro
 
 
 @defslimefun

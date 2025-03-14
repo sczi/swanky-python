@@ -1,8 +1,8 @@
 from sexpdata import Symbol
 
-import swank_trace_dialog
-from inspector import inspect_object
-from swank_common import defslimefun, swank_send
+from . import swank_trace_dialog
+from .inspector import inspect_object
+from .swank_common import defslimefun, swank_send
 
 
 def inspect_in_emacs(object):

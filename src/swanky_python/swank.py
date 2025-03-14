@@ -12,13 +12,11 @@ import wat
 from more_itertools.recipes import nth
 from sexpdata import Symbol
 
-import debugger
-import inspector
-import swank_common
-from debugger import frame_locals
-from inspector import inspect_object, reset_inspector
-from swank_common import (Abort, defslimefun, get_repl_source, pydict,
-                          python_eval, swank_send)
+from . import debugger, inspector, swank_common
+from .debugger import frame_locals
+from .inspector import inspect_object, reset_inspector
+from .swank_common import (Abort, defslimefun, get_repl_source, pydict,
+                           python_eval, swank_send)
 
 
 @defslimefun
@@ -40,7 +38,7 @@ def connection_info():
             "version": uname.version,
         },
         "modules": list(sys.modules.keys()),
-        "package": {"name": __name__, "prompt": ">>>"},
+        "package": {"name": swank_common.initial_module, "prompt": ">>>"},
         "version": "2.31.git",
     }
 
