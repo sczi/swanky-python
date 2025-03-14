@@ -11,6 +11,7 @@ from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
+from .IPython.autoreload import ModuleReloader
 
 presentations: list[Any] = []
 
@@ -20,6 +21,11 @@ swank_macros: set[Symbol] = set()
 connection, module, initial_module, thread, id = None, None, None, None, None
 
 repl_source: list[str] = []
+
+reloader = ModuleReloader()
+reloader.enabled = True
+reloader.check_all = True
+loaded_modules = set(sys.modules)
 
 
 def lisp_name(func):
@@ -149,6 +155,7 @@ def get_repl_source(filename):
 
 def python_eval(string, globals=None, locals=None):
     last_expr, result, io_output = None, None, ""
+    reloader.check()
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
@@ -177,4 +184,16 @@ def python_eval(string, globals=None, locals=None):
         swank_write_string(io_output, None, current_thread_id())
         wait_for_event([Symbol(':write-done'), current_thread_id()])
 
+    update_module_times()
     return result
+
+
+def update_module_times():
+    """Cache modification times to know when to reload modules."""
+    newly_loaded_modules = set(sys.modules) - loaded_modules
+    for modname in newly_loaded_modules:
+        _, pymtime = reloader.filename_and_mtime(sys.modules[modname])
+        if pymtime is not None:
+            reloader.modules_mtimes[modname] = pymtime
+
+    loaded_modules.update(newly_loaded_modules)

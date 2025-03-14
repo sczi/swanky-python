@@ -20,6 +20,9 @@
 - autodoc
   needs modification on elisp side to send the right text
 
+* bugs
+- fix swanky_python.stop() to not just crash it
+
 * swank functions
 - swank::menu-choices-for-presentation-id
   add custom presentations
