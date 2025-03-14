@@ -13,11 +13,12 @@ import wat
 from more_itertools.recipes import nth
 from sexpdata import Symbol
 
-from . import debugger, inspector, swank_common, server
+from . import debugger, inspector, server, swank_common
 from .debugger import frame_locals
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, defslimefun, get_repl_source, pydict,
                            python_eval, swank_send)
+from .swank_repl import module_string_for_prompt
 
 
 @defslimefun
@@ -275,3 +276,13 @@ def backtrace(start, end):
 def quit_lisp():
     server.stop()
     _thread.exit()
+
+
+@defslimefun
+def list_all_package_names(_nicknames):
+    return sys.modules.keys()
+
+
+@defslimefun
+def set_package(name):
+    return [name, module_string_for_prompt(name)]

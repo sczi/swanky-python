@@ -6,10 +6,6 @@
   + highlight exact source snippet
     in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
     the exact start and end column
-- loading and reloading modules and files
-  + [[https://lucumr.pocoo.org/2011/2/1/exec-in-python/][Be careful with exec and eval in Python | Armin Ronacher's Thoughts and Writings]]
-  + copy autoreload extension from ipython
-  + auto switch python module when loading or switching files?
 - thread view
 - help/documentation viewers
 
@@ -32,6 +28,8 @@
   just using wat
 
 * swank features
+- autoreload
+  add options from ipython, to exclude or always reload modules
 - compilation
   report compilation notes rather than just catching SyntaxError in backtrace
 - flow control
