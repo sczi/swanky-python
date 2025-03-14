@@ -5,6 +5,7 @@ from typing import Any, Optional
 
 from sexpdata import Symbol
 
+from . import swank_common
 
 inspector_state, inspector_history = None, []
 
@@ -116,7 +117,7 @@ def inspect_object(object):
 
 def format_type(type):
     module = type.__module__
-    if module == 'builtins':
+    if module == 'builtins' or module == swank_common.module:
         return type.__qualname__
     else:
         return module + '.' + type.__qualname__
