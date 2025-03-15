@@ -32,7 +32,7 @@ def dialog_toggle_trace(name):
     if not module_name:
         if not func_name:
             func_name = name
-        if class_name and class_name in pydict() or func_name in pydict():
+        if class_name and class_name in pydict()[0] or func_name in pydict()[0]:
             module_name = swank_common.module
         else:
             module_name = 'builtins'

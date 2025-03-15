@@ -264,7 +264,7 @@ def compile_file_for_emacs(filename, load=False):
 @defslimefun
 def load_file(filename):
     with open(filename) as f:
-        exec(compile(f.read(), filename, 'exec'), pydict())
+        exec(compile(f.read(), filename, 'exec'), *pydict())
 
 
 @defslimefun
@@ -286,3 +286,8 @@ def list_all_package_names(_nicknames):
 @defslimefun
 def set_package(name):
     return [name, module_string_for_prompt(name)]
+
+
+@defslimefun
+def invoke_nth_restart_for_emacs(_level, _n):
+    sldb_abort()

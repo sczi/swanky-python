@@ -11,6 +11,8 @@ from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
+
+from . import debugger
 from .IPython.autoreload import ModuleReloader
 
 presentations: list[Any] = []
@@ -108,7 +110,14 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
 
 def pydict():
     """Return the __dict__ of attributes for the current module."""
-    return sys.modules[module].__dict__
+    try:
+        if m := re.fullmatch(r"\[frame #(\d+) in thread #(\d+)\]", module):
+            frame = debugger.backtraces[int(m[2])].frames[int(m[1])]
+            return [frame.f_globals, frame.f_locals]
+        else:
+            return [sys.modules[module].__dict__, None]
+    except KeyError:
+        raise Abort(f"module not found: {module}")
 
 
 @dataclass
@@ -161,10 +170,10 @@ def python_eval(string, globals=None, locals=None):
                     r"__swank_presentations__[\1]",
                     string)
     if not globals:
-        globals = pydict()
+        globals, locals = pydict()
     if not locals:
         locals = globals
-    locals['__swank_presentations__'] = presentations
+    globals['__swank_presentations__'] = presentations
 
     logging.info("evaling: %s", string)
 

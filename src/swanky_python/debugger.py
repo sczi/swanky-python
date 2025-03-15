@@ -8,7 +8,6 @@ from types import FrameType
 from sexpdata import Symbol
 
 from . import server, swank_common
-from .swank_common import swank_send
 
 
 initial_frame_count = 20
@@ -86,9 +85,9 @@ def excepthook(args):
     swank_common.thread = args.thread.native_id
     backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
 
-    swank_send([Symbol(':debug'), swank_common.thread, 1,
+    swank_common.swank_send([Symbol(':debug'), swank_common.thread, 1,
                 *debugger_info_for_emacs(0, initial_frame_count)])
-    swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
+    swank_common.swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
     server.spawn_swank_thread()
 
 

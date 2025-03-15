@@ -20,6 +20,7 @@
 
 (require 'python)
 (require 'slime)
+(require 'slime-repl)
 
 (defun slime-highlight-sexp-at-point ()
   "Highlight the sexp at point."
@@ -60,6 +61,28 @@
   "Evaluate the python statement the point is in."
   (interactive)
   (--slime-py-eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
+
+(defvar-local slime-repl-original-package nil)
+
+(defun sldb-set-repl-to-frame ()
+  "Set the repl to the stack frame at point."
+  (interactive)
+  (unless slime-repl-original-package
+    (setq slime-repl-original-package (slime-lisp-package)))
+  (slime-repl-set-package (format "[frame #%d in thread #%d]"
+                                  (sldb-frame-number-at-point)
+                                  slime-current-thread))
+  (slime-switch-to-output-buffer))
+
+(defun sldb-restore-repl-package-on-close (thread _level &optional _stepping)
+  "Restore the repl package when the backtrace is closed.
+THREAD identifies sldb buffer."
+  (with-current-buffer (sldb-find-buffer thread)
+      (when slime-repl-original-package
+        (slime-repl-set-package slime-repl-original-package))))
+
+(advice-add 'sldb-exit
+            :before 'sldb-restore-repl-package-on-close)
 
 (define-slime-contrib slime-py
   "SLIME support for python"

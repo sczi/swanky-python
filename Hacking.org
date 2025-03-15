@@ -1,13 +1,9 @@
 #+title: Hacking
 
 * next features
-- backtraces
-  + better shortcuts for eval in frame, also spawn repl in frame
-  + highlight exact source snippet
-    in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
-    the exact start and end column
 - thread view
 - help/documentation viewers
+- set slime-buffer-package for files
 
 * long term features
 - async future viewer
@@ -30,6 +26,10 @@
 * swank features
 - autoreload
   add options from ipython, to exclude or always reload modules
+- backtraces
+  + highlight exact source snippet
+    in slime-show-source-location it highlights next sexp, inspect.getframeinfo gives
+    the exact start and end column
 - compilation
   report compilation notes rather than just catching SyntaxError in backtrace
 - flow control
