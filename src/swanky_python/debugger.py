@@ -1,6 +1,8 @@
 import inspect
+import sys
 import threading
 import traceback
+from collections import namedtuple
 from dataclasses import dataclass
 from itertools import takewhile
 from types import FrameType
@@ -8,7 +10,6 @@ from types import FrameType
 from sexpdata import Symbol
 
 from . import server, swank_common
-
 
 initial_frame_count = 20
 
@@ -86,9 +87,14 @@ def excepthook(args):
     backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
 
     swank_common.swank_send([Symbol(':debug'), swank_common.thread, 1,
-                *debugger_info_for_emacs(0, initial_frame_count)])
+                             *debugger_info_for_emacs(0, initial_frame_count)])
     swank_common.swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
-    server.spawn_swank_thread()
+
+    if args.thread.name == 'Swank':
+        server.spawn_swank_thread()
 
 
 threading.excepthook = excepthook
+
+Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
+sys.excepthook = lambda type, value, traceback: excepthook(Args(type, value, traceback, threading.current_thread()))
