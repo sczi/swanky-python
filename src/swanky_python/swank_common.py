@@ -66,10 +66,11 @@ def swank_recv():
     if recv_queue:
         return recv_queue.pop()
 
-    if length := connection.recv(6):
-        length = int(length.decode(), 16)
-        msg = connection.recv(length).decode()
-        return sexpdata.loads(msg)
+    if not connection._closed:
+        if length := connection.recv(6):
+            length = int(length.decode(), 16)
+            msg = connection.recv(length).decode()
+            return sexpdata.loads(msg)
 
 
 def msg_matches(msg, pattern):
@@ -99,9 +100,10 @@ def wait_for_event(pattern):
 
 
 def swank_send(response):
-    encoded = sexpdata.dumps(response).encode()
-    connection.sendall(f"{len(encoded):06x}".encode())
-    connection.sendall(encoded)
+    if not connection._closed:
+        encoded = sexpdata.dumps(response).encode()
+        connection.sendall(f"{len(encoded):06x}".encode())
+        connection.sendall(encoded)
 
 
 def swank_write_string(string, target=Symbol(':repl-result'), thread=None):

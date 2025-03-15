@@ -11,9 +11,6 @@
 - autodoc
   needs modification on elisp side to send the right text
 
-* bugs
-- fix swanky_python.stop() to not just crash it
-
 * swank functions
 - swank::menu-choices-for-presentation-id
   add custom presentations
@@ -49,6 +46,7 @@
 - inspector
   transient menu to filter dunder attributes, callables, etc, rather than
   just verbose or not
+  custom views for other objects, check all defimplementations of inspect-object
 - eval commands
   negative and prefix arg should copy output to kill ring or write to buffer
 
