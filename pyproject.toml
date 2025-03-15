@@ -16,8 +16,8 @@ dependencies = [
 classifiers = ["License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"]
 
 [project.urls]
-Homepage = "TODO"
-Issues = "TODO"
+Homepage = "https://codeberg.org/sczi/swanky-python"
+Issues = "https://codeberg.org/sczi/swanky-python/issues"
 
 [build-system]
 requires = ["hatchling"]

@@ -2,6 +2,8 @@
 
 * next features
 - thread view
+  - add extra info (cpu, total cpu time, total run time)
+  - generate trace in chrome trace or other common format
 - help/documentation viewers
 
 * long term features
