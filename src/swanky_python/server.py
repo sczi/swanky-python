@@ -1,14 +1,17 @@
+import importlib
 import inspect
 import logging
 import socket
+import sys
 from itertools import batched, dropwhile, takewhile
 from threading import Thread
 
 from sexpdata import Quoted, Symbol
 
-from . import (cl, swank, swank_common, swank_repl, swank_trace_buffer, # noqa
+from . import (cl, swank, swank_common, swank_repl, swank_trace_buffer,
                swank_trace_dialog)
-from .swank_common import Abort, pyname, swank_recv, swank_send
+from .swank_common import (Abort, filename_to_module_name, pyname, swank_recv,
+                           swank_send)
 
 
 def swank_eval(form):
@@ -43,6 +46,11 @@ def handle_msgs():
         if msg[0] == Symbol(':emacs-rex'):
             form, swank_common.module, swank_common.thread, swank_common.id = msg[1:]
             try:
+                if '/' in swank_common.module:
+                    swank_common.module = filename_to_module_name(swank_common.module)
+                    if swank_common.module not in sys.modules:
+                        importlib.invalidate_caches()
+                        importlib.import_module(swank_common.module)
                 result = {'ok': swank_eval(form)}
             except Abort as a:
                 result = {'abort': a}

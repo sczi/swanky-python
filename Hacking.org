@@ -3,7 +3,6 @@
 * next features
 - thread view
 - help/documentation viewers
-- set slime-buffer-package for files
 
 * long term features
 - async future viewer

@@ -84,6 +84,13 @@ THREAD identifies sldb buffer."
 (advice-add 'sldb-exit
             :before 'sldb-restore-repl-package-on-close)
 
+(defun slime-py-set-buffer-package ()
+  "Set `slime-buffer-package' to the filename.
+On the python side it will translate filename to module name."
+  (setq slime-buffer-package (buffer-file-name)))
+
+(add-hook 'python-mode-hook 'slime-py-set-buffer-package)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann")

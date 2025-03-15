@@ -108,6 +108,18 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
     swank_send([Symbol(':write-string'), string, target, thread])
 
 
+def filename_to_module_name(filename):
+    """Find name of python module for a filename."""
+    if matches := (x for x in sys.path if filename.startswith(x)):
+        longest_prefix = max(matches)
+        return filename.removeprefix(longest_prefix) \
+                       .removeprefix('/')            \
+                       .removesuffix('.py')          \
+                       .replace('/', '.')
+    else:
+        raise Abort(f"module not found for file: {filename}")
+
+
 def pydict():
     """Return the __dict__ of attributes for the current module."""
     try:
