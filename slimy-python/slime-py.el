@@ -19,6 +19,7 @@
 ;;; Code:
 
 (require 'python)
+(require 'transient)
 (require 'slime)
 (require 'slime-repl)
 
@@ -91,9 +92,67 @@ On the python side it will translate filename to module name."
 
 (add-hook 'python-mode-hook 'slime-py-set-buffer-package)
 
+(defclass slime-py--filter-option (transient-switch)
+  ((format :initform " %k %d")
+   (argument :initform ""))
+  "Class for boolean inspector options.")
+
+(defun slime-py--set-filter-options ()
+  "Set filter options and refresh inspector."
+  (slime-eval-async `(inspector:set-filter-options ',(transient-args 'slime-inspector-transient))
+    (let ((point (slime-inspector-position)))
+      (lambda (parts)
+        (slime-open-inspector parts point)))))
+
+(cl-defmethod transient-init-value :before ((obj slime-py--filter-option))
+  "Set argument to key in OBJ on init."
+  (oset obj argument (oref obj key)))
+
+(cl-defmethod transient-infix-set :after ((_obj slime-py--filter-option) _value)
+  "Set filter options on change."
+  (slime-py--set-filter-options))
+
+(cl-defmethod transient-format-description ((obj slime-py--filter-option))
+  "Bold the description for enabled options in OBJ."
+  (propertize (transient--get-description obj) 'face
+              (if (oref obj value)
+                  'transient-value
+                'transient-inactive-value)))
+
+(transient-define-infix slime-inspector-toggle ()
+  "Toggle display of the given attribute type."
+  :transient 'transient--do-call
+  :class slime-py--filter-option)
+
+(defun slime-inspector-filter ()
+  "Show filter transient menu, set initial options, and refresh the inspector."
+  (interactive)
+  (slime-inspector-transient)
+  (slime-py--set-filter-options))
+
+(transient-define-suffix slime-py--reset-inspector-transient ()
+  "Clear all filter options and refresh inspector."
+  :transient 'transient--do-call
+  (interactive)
+  (transient-reset)
+  (slime-py--set-filter-options))
+
+(transient-define-prefix slime-inspector-transient ()
+  "Open transient menu to hide or show different types of attributes in the inspector."
+  [("p" "private (starts with _)" slime-inspector-toggle)
+   ("d" "dunder (starts with __)" slime-inspector-toggle)
+   ("D" "doc strings" slime-inspector-toggle)
+   ("m" "user-defined methods" slime-inspector-toggle)
+   ("b" "built-in methods" slime-inspector-toggle)
+   ("w" "method-wrapper methods" slime-inspector-toggle)
+   ("a" "show all" slime-inspector-toggle)
+   ("r" "reset" slime-py--reset-inspector-transient)
+   ("v" "toggle verbose" slime-inspector-toggle-verbose :transient transient--do-call)
+   ("q" "quit" transient-save-and-exit)])
+
 (define-slime-contrib slime-py
   "SLIME support for python"
-  (:authors "Scott Zimmermann")
+  (:authors "Scott Zimmermann <sczi@disroot.org>")
   (:license "GPL"))
 
 (provide 'slime-py)

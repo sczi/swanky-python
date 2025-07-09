@@ -174,6 +174,11 @@ def inspector_range(start, end):
 
 
 @defslimefun
+def inspector_reinspect():
+    return inspector.inspector_state.to_elisp()
+
+
+@defslimefun
 def autodoc(form, print_right_margin=math.inf):
     logging.warn("UNIMPLEMENTED: autodoc %s, %d", form, print_right_margin)
     return ["no doc yet", True]

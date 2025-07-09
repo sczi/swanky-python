@@ -1,11 +1,13 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from inspect import getmembers, isbuiltin, ismethod
+from inspect import (getdoc, getmembers, isbuiltin, ismethod, ismethodwrapper,
+                     isroutine)
 from typing import Any, Optional
 
 from sexpdata import Symbol
 
 from . import swank_common
+from .swank_common import defslimefun
 
 inspector_state, inspector_history = None, []
 
@@ -20,6 +22,7 @@ class InspectorState:
     actions: list[Any] = field(default_factory=list)
     metadata: dict[Any, Any] = field(default_factory=dict)
     content: list[Any] = field(default_factory=list)
+    options: set[str] = field(default_factory=set)
 
     def __post_init__(self):
         self.parts = [self.object]
@@ -67,13 +70,36 @@ class InspectorState:
 
             self.content.append('\n')
 
-            attrs = getmembers(object, lambda attr: not (ismethod(attr) or isbuiltin(attr)))
-            attrs = filter(lambda attr: not attr[0].startswith('__'), attrs)
-            if not self.is_verbose:
-                attrs = filter(lambda attr: not attr[0].startswith('_'), attrs)
+            if 'D' in self.options:
+                if doc := getdoc(self.object):
+                    self.content.append(doc + '\n\n')
+
+            def filter_members(attr):
+                return (('m' in self.options or not ismethod(attr))
+                        and ('b' in self.options or not isbuiltin(attr))
+                        and ('w' in self.options or not ismethodwrapper(attr)))
+
+            attrs = getmembers(object, filter_members)
+
+            def isdunder(name):
+                return name.startswith('__') and name.endswith('__')
+
+            def isprivate(name):
+                return name[0] == '_' and name[1] != '_'
+
+            attrs = filter(lambda attr:
+                           ('d' in self.options or not isdunder(attr[0]))
+                           and ('p' in self.options or not isprivate(attr[0]))
+                           and attr[0] != '__doc__',
+                           attrs)
 
             for attr in attrs:
-                self.label_value_line(f"{attr[0]}: {format_type(type(attr[1]))}", attr[1])
+                if 'D' in self.options and isroutine(attr[1]):
+                    if doc := getdoc(attr[1]):
+                        self.content.append('\n' + doc + '\n')
+
+                suffix = "()" if isroutine(attr[1]) else ""
+                self.label_value_line(f"{attr[0]}{suffix}: {format_type(type(attr[1]))}", attr[1])
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
@@ -102,9 +128,10 @@ def reset_inspector():
 def inspect_object(object):
     global inspector_state
     prev = inspector_state
-    inspector_state = InspectorState(
-        object, prev.is_verbose if prev else True, previous=prev
-    )
+    if prev:
+        inspector_state = InspectorState(object, prev.is_verbose, previous=prev, options=prev.options)
+    else:
+        inspector_state = InspectorState(object, True, previous=None)
 
     if object not in inspector_history:
         inspector_history.append(object)
@@ -125,3 +152,11 @@ def format_type(type):
 
 def parents(type):
     return [parent for parent in type.__mro__[1:] if parent != object]
+
+
+@defslimefun
+def set_filter_options(options):
+    inspector_state.options = set(options)
+    if 'a' in options:
+        inspector_state.options |= set("pdmbw")
+    return inspector_state.to_elisp()

@@ -1,6 +1,17 @@
 #+title: Hacking
 
 * next features
+- inspect, need swank:init-inspector, inspector-reinspect
+- slime clear repl
+- error in opencv with
+  t = np.asarray(res).nonzero()
+  t2 = list(zip(*t[::-1]))
+  then print t2, just cause its a million+ element list?
+- work with django manage.py shell
+- inspect last eval'd expression
+- fix exception in printing backtrace from str() of BeautifulSoup(niquest response(without .text))
+- fix showing of internal frames in stacktraces
+- retest autoreload
 - thread view
   - add extra info (cpu, total cpu time, total run time)
   - generate trace in chrome trace or other common format
@@ -19,7 +30,7 @@
   cl swank has for dissassemble menu option for functions, and edit, load, dired for pathname
 - swank::describe-to-string
   take into account width of display and show colors, maybe custom instead of
-  just using wat
+  just using wat, can use emacs text properties in this and inspector?
 
 * swank features
 - autoreload
