@@ -16,6 +16,7 @@ from . import debugger
 from .IPython.autoreload import ModuleReloader
 
 presentations: list[Any] = []
+last_result = None
 
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
@@ -177,6 +178,7 @@ def get_repl_source(filename):
 
 
 def python_eval(string, globals=None, locals=None):
+    global last_result
     last_expr, result, io_output = None, None, ""
     reloader.check()
 
@@ -188,6 +190,7 @@ def python_eval(string, globals=None, locals=None):
     if not locals:
         locals = globals
     globals['__swank_presentations__'] = presentations
+    globals['_'] = last_result
 
     logging.info("evaling: %s", string)
 
@@ -206,6 +209,9 @@ def python_eval(string, globals=None, locals=None):
     if io_output:
         swank_write_string(io_output, None, current_thread_id())
         wait_for_event([Symbol(':write-done'), current_thread_id()])
+
+    if result is not None:
+        last_result = result
 
     update_module_times()
     return result

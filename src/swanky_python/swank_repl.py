@@ -31,3 +31,8 @@ def listener_save_value(slimefun, *args):
 @defslimefun
 def listener_get_value():
     pp(listener_saved_value)
+
+
+@defslimefun
+def clear_repl_variables():
+    swank_common.last_result = None

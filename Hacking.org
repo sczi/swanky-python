@@ -2,7 +2,6 @@
 
 * next features
 - inspect, need swank:init-inspector, inspector-reinspect
-- slime clear repl
 - error in opencv with
   t = np.asarray(res).nonzero()
   t2 = list(zip(*t[::-1]))

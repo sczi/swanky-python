@@ -296,3 +296,9 @@ def set_package(name):
 @defslimefun
 def invoke_nth_restart_for_emacs(_level, _n):
     sldb_abort()
+
+
+@defslimefun
+def clear_repl_results():
+    swank_common.presentations = []
+    return True
