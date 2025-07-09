@@ -57,8 +57,6 @@
 - presentations
   make into presentations for objects printed with standard printing/logging functions
 - inspector
-  transient menu to filter dunder attributes, callables, etc, rather than
-  just verbose or not
   custom views for other objects, check all defimplementations of inspect-object
 - eval commands
   negative and prefix arg should copy output to kill ring or write to buffer
