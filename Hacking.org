@@ -1,7 +1,6 @@
 #+title: Hacking
 
 * next features
-- inspect, need swank:init-inspector, inspector-reinspect
 - error in opencv with
   t = np.asarray(res).nonzero()
   t2 = list(zip(*t[::-1]))

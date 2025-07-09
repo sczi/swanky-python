@@ -302,3 +302,8 @@ def invoke_nth_restart_for_emacs(_level, _n):
 def clear_repl_results():
     swank_common.presentations = []
     return True
+
+
+@defslimefun
+def init_inspector(string, _definition=None):
+    return inspect_object(python_eval(string))
