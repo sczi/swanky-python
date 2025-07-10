@@ -30,6 +30,7 @@ def listener_save_value(slimefun, *args):
 
 @defslimefun
 def listener_get_value():
+    swank_common.last_result = listener_saved_value
     pp(listener_saved_value)
 
 

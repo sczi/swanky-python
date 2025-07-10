@@ -31,11 +31,13 @@ reloader.check_all = True
 loaded_modules = set(sys.modules)
 
 
-def lisp_name(func):
+def lisp_name(func, package=None):
     name = func.__name__
     if name.startswith('_'):
         name = ':' + name[1:]
-    name = func.__module__.removeprefix(__package__ + '.') + ':' + name
+    if package is None:
+        package = func.__module__.removeprefix(__package__ + '.')
+    name = package + ':' + name
     return Symbol(name.replace('_', '-'))
 
 
@@ -44,9 +46,18 @@ def pyname(name):
     return name.replace('-', '_')
 
 
-def defslimefun(func):
-    swank_environment[lisp_name(func)] = func
-    return func
+def defslimefun(package_or_func):
+    package = None
+
+    def register_slime_fun(func):
+        swank_environment[lisp_name(func, package=package)] = func
+        return func
+
+    if isinstance(package_or_func, str):
+        package = package_or_func
+        return register_slime_fun
+    else:
+        return register_slime_fun(package_or_func)
 
 
 def defslimemacro(func):
@@ -133,6 +144,11 @@ def pydict():
             return [sys.modules[module].__dict__, None]
     except KeyError:
         raise Abort(f"module not found: {module}")
+
+
+@defslimefun('swank/backend')
+def frame_var_value(frame_id, var_id):
+    return list(debugger.backtraces[thread].frames[frame_id].f_locals.values())[var_id]
 
 
 @dataclass
