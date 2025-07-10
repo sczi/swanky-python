@@ -162,6 +162,11 @@ On the python side it will translate filename to module name."
    ("v" "toggle verbose" slime-inspector-toggle-verbose :transient transient--do-call)
    ("q" "quit" transient-save-and-exit)])
 
+(defun slime-inspect-last-result ()
+  "Inspect the last evaluation result."
+  (interactive)
+  (slime-inspect "_"))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

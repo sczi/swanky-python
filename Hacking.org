@@ -6,7 +6,6 @@
   t2 = list(zip(*t[::-1]))
   then print t2, just cause its a million+ element list?
 - work with django manage.py shell
-- inspect last eval'd expression
 - fix exception in printing backtrace from str() of BeautifulSoup(niquest response(without .text))
 - fix showing of internal frames in stacktraces
 - retest autoreload
