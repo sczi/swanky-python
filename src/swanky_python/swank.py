@@ -16,8 +16,8 @@ from sexpdata import Symbol
 from . import debugger, inspector, server, swank_common
 from .debugger import frame_locals
 from .inspector import inspect_object, reset_inspector
-from .swank_common import (Abort, defslimefun, get_repl_source, pydict,
-                           python_eval, swank_send)
+from .swank_common import (Abort, defslimefun, filename_to_module_name,
+                           get_repl_source, pydict, python_eval, swank_send)
 from .swank_repl import module_string_for_prompt
 
 
@@ -292,6 +292,8 @@ def list_all_package_names(_nicknames):
 
 @defslimefun
 def set_package(name):
+    if '/' in name:
+        name = filename_to_module_name(name)
     return [name, module_string_for_prompt(name)]
 
 
@@ -309,3 +311,13 @@ def clear_repl_results():
 @defslimefun
 def init_inspector(string, _definition=None):
     return inspect_object(python_eval(string))
+
+
+@defslimefun
+def _guess_package(filename):
+    return filename_to_module_name(filename)
+
+@defslimefun
+def set_default_directory(directory):
+    os.chdir(directory)
+    return directory

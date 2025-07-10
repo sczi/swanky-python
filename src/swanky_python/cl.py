@@ -1,3 +1,5 @@
+import sys
+
 from . import swank_common
 from .swank_common import defslimefun, defslimemacro
 
@@ -20,3 +22,7 @@ def list(*items):
 @defslimefun
 def nth_value(n, list):
     return list[n]
+
+@defslimefun
+def packagep(name):
+    return name in sys.modules
