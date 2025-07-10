@@ -50,20 +50,44 @@
   (interactive)
   (slime-py--eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
 
+(defun slime-py--beginning-of-decorators ()
+  "Navigate to the start of a group of decorators."
+  (unless (bobp)
+    (forward-line -1)
+    (while (eq ?@ (char-after))
+      (forward-line -1))
+    (forward-line)))
+
 (defun slime-py--eval-defun ()
   "Eval the current function, including decorators at the start."
   (save-excursion
     (end-of-defun)
     (let ((end (point)))
       (beginning-of-defun)
-      (unless (bobp)
-        (forward-line -1)
-        (while (eq ?@ (char-after))
-          (forward-line -1))
-        (forward-line))
+      (slime-py--beginning-of-decorators)
       (slime-eval-region (point) end))))
 
 (advice-add 'slime-eval-defun :override 'slime-py--eval-defun)
+
+(defun slime-py-eval-class ()
+  "Eval the current class, including decorators at the start."
+  (interactive)
+  (save-excursion
+    ;; when python-nav-backward-up-list no longer moves point,
+    ;; then we should be at top level class definition
+    (beginning-of-line) ; python-nav-backward-up-list gets stuck inside quotes
+    (cl-do ((prev nil pos)
+            (pos (point) (point)))
+        ((eql prev pos))
+      (python-nav-backward-up-list))
+
+    (if (looking-at "class ")
+        (progn
+          (slime-py--beginning-of-decorators)
+          (let ((start (point)))
+            (end-of-defun)
+            (slime-eval-region start (point))))
+      (message "Not in class statement"))))
 
 (defvar-local slime-repl-original-package nil)
 

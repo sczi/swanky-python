@@ -1,7 +1,6 @@
 #+title: Hacking
 
 * next features
-- eval class
 - error in opencv with
   t = np.asarray(res).nonzero()
   t2 = list(zip(*t[::-1]))
