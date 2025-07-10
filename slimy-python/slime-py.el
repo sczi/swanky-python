@@ -37,14 +37,11 @@
         (slime-flash-region beginning end)
       (error "not inside def"))))
 
-(advice-add 'slime-eval-sexp-at-point
-            :before 'slime-highlight-sexp-at-point)
+(advice-add 'slime-eval-sexp-at-point :before 'slime-highlight-sexp-at-point)
 
-(advice-add 'slime-eval-region
-            :before 'slime-flash-region)
+(advice-add 'slime-eval-region :before 'slime-flash-region)
 
-(advice-add 'slime-eval-defun
-            :before 'slime-highlight-defun-at-point)
+(advice-add 'slime-eval-defun :before 'slime-highlight-defun-at-point)
 
 (defun --slime-py-eval-nav (nav-beginning nav-end)
   "Evaluate the region between the points from calling NAV-BEGINNING and NAV-END."
@@ -82,8 +79,23 @@ THREAD identifies sldb buffer."
       (when slime-repl-original-package
         (slime-repl-set-package slime-repl-original-package))))
 
-(advice-add 'sldb-exit
-            :before 'sldb-restore-repl-package-on-close)
+(advice-add 'sldb-exit :before 'sldb-restore-repl-package-on-close)
+
+(defun slime-py--show-source-location (oldfun source-location
+                                              &optional highlight recenter-arg)
+  "Handles highlighting the exact python source snippet.
+If :end-position is the last element of SOURCE-LOCATION, then remove it before
+calling OLDFUN so as not to confuse slime, and highlight to :end-position."
+  (if (eq :end-position (caar (last source-location)))
+      (let ((end-position (cadr (last source-location)))
+            (position (cadr (assq :position source-location))))
+        (setf (car (last source-location)) nil)
+        (funcall oldfun source-location nil recenter-arg)
+        (when highlight
+          (slime-highlight-sexp position end-position)))
+    (funcall oldfun source-location highlight recenter-arg)))
+
+(advice-add 'slime-show-source-location :around 'slime-py--show-source-location)
 
 (defun slime-py-set-buffer-package ()
   "Set `slime-buffer-package' to the filename.

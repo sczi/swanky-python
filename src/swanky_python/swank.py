@@ -248,17 +248,19 @@ def frame_source_location(frame_id):
     info = inspect.getframeinfo(debugger.backtraces[swank_common.thread].frames[frame_id])
     position = emacs_position(info.filename, info.positions.lineno,
                               info.positions.col_offset)
+    end_position = emacs_position(info.filename, info.positions.end_lineno,
+                                  info.positions.end_col_offset)
 
     if repl_source := get_repl_source(info.filename):
         return [Symbol(':location'),
                 {'source-form': repl_source},
                 {'position': position},
-                None]
+                {'end-position': end_position}]
     else:
         return [Symbol(':location'),
                 {'file': info.filename},
                 {'position': position},
-                {'snippet': ''.join(info.code_context)}]
+                {'end-position': end_position}]
 
 
 @defslimefun
