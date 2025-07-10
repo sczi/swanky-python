@@ -1,6 +1,7 @@
 #+title: Hacking
 
 * next features
+- eval class
 - error in opencv with
   t = np.asarray(res).nonzero()
   t2 = list(zip(*t[::-1]))
@@ -13,6 +14,7 @@
   - add extra info (cpu, total cpu time, total run time)
   - generate trace in chrome trace or other common format
 - help/documentation viewers
+- sldb eval in frame
 
 * long term features
 - async future viewer

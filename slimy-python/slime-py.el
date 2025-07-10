@@ -29,21 +29,11 @@
       (slime-bounds-of-sexp-at-point)
     (slime-flash-region start end)))
 
-(defun slime-highlight-defun-at-point ()
-  "Highlight the defun at point."
-  (cl-destructuring-bind (beginning end)
-      (slime-region-for-defun-at-point)
-    (if (<= beginning (point) end)
-        (slime-flash-region beginning end)
-      (error "not inside def"))))
-
 (advice-add 'slime-eval-sexp-at-point :before 'slime-highlight-sexp-at-point)
 
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
-(advice-add 'slime-eval-defun :before 'slime-highlight-defun-at-point)
-
-(defun --slime-py-eval-nav (nav-beginning nav-end)
+(defun slime-py--eval-nav (nav-beginning nav-end)
   "Evaluate the region between the points from calling NAV-BEGINNING and NAV-END."
   (save-excursion
     (let ((beginning (funcall nav-beginning))
@@ -53,12 +43,27 @@
 (defun slime-eval-python-block-at-point ()
   "Evaluate the python block the point is in."
   (interactive)
-  (--slime-py-eval-nav 'python-nav-beginning-of-block 'python-nav-end-of-block))
+  (slime-py--eval-nav 'python-nav-beginning-of-block 'python-nav-end-of-block))
 
 (defun slime-eval-python-statement-at-point ()
   "Evaluate the python statement the point is in."
   (interactive)
-  (--slime-py-eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
+  (slime-py--eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
+
+(defun slime-py--eval-defun ()
+  "Eval the current function, including decorators at the start."
+  (save-excursion
+    (end-of-defun)
+    (let ((end (point)))
+      (beginning-of-defun)
+      (unless (bobp)
+        (forward-line -1)
+        (while (eq ?@ (char-after))
+          (forward-line -1))
+        (forward-line))
+      (slime-eval-region (point) end))))
+
+(advice-add 'slime-eval-defun :override 'slime-py--eval-defun)
 
 (defvar-local slime-repl-original-package nil)
 
