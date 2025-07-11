@@ -196,6 +196,19 @@ On the python side it will translate filename to module name."
   (interactive)
   (slime-inspect "_"))
 
+(add-to-list 'slime-lisp-implementations '(python ("python3" "-i")))
+(add-to-list 'slime-lisp-implementations '(uv-python ("uv" "run" "python" "-i")))
+
+(defun slime-py-init-command (port-filename _coding-system)
+  "Return a string to load swanky_python and save port to PORT-FILENAME."
+  (format "import swanky_python, pathlib
+port = swanky_python.start()
+pathlib.Path('%s').write_text(str(port))
+"
+          port-filename))
+
+(advice-add 'slime-init-command :override 'slime-py-init-command)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

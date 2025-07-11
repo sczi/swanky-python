@@ -76,7 +76,15 @@ def spawn_swank_thread():
     Thread(target=handle_msgs, name="Swank").start()
 
 
-def start():
+def swank_accept_connection(socket):
+    socket.listen()
+    swank_common.connection = socket.accept()[0]
+    print("swank connection is now", swank_common.connection)
+    socket.close()
+    spawn_swank_thread()
+
+
+def start(port=0):
     if swank_common.connection and not swank_common.connection._closed:
         logging.warn("swank is already running")
         return
@@ -84,11 +92,10 @@ def start():
     swank_common.initial_module = inspect.currentframe().f_back.f_globals.get('__name__', '__main__')
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(("127.0.0.1", 8000))
-        s.listen()
-
-        swank_common.connection = s.accept()[0]
-        spawn_swank_thread()
+        s.bind(("127.0.0.1", port))
+        port = s.getsockname()[1]
+        Thread(target=swank_accept_connection, name="Swank connection listener", args=(s,)).start()
+        return port
 
 
 def stop():
