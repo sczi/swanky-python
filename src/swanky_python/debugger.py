@@ -72,7 +72,7 @@ def frame_locals(id):
     for key, value in backtraces[swank_common.thread].frames[id].f_locals.items():
         yield {'name': key,
                'id': 0,
-               'value': repr(value)}
+               'value': swank_common.repr(value)}
 
 
 def excepthook(args):

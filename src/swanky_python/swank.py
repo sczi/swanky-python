@@ -17,7 +17,8 @@ from . import debugger, inspector, server, swank_common
 from .debugger import frame_locals
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, defslimefun, filename_to_module_name,
-                           get_repl_source, pydict, python_eval, swank_send)
+                           get_repl_source, pydict, python_eval, repr,
+                           swank_send)
 from .swank_repl import module_string_for_prompt
 
 

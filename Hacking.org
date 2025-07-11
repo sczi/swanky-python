@@ -1,10 +1,6 @@
 #+title: Hacking
 
 * next features
-- error in opencv with
-  t = np.asarray(res).nonzero()
-  t2 = list(zip(*t[::-1]))
-  then print t2, just cause its a million+ element list?
 - work with django manage.py shell
 - fix exception in printing backtrace from str() of BeautifulSoup(niquest response(without .text))
 - fix showing of internal frames in stacktraces

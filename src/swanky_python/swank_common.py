@@ -4,6 +4,7 @@ import io
 import logging
 import operator
 import re
+import reprlib
 import sys
 import threading
 from dataclasses import dataclass
@@ -29,6 +30,10 @@ reloader = ModuleReloader()
 reloader.enabled = True
 reloader.check_all = True
 loaded_modules = set(sys.modules)
+
+repr = reprlib.Repr(maxlevel=32, maxtuple=500, maxlist=1000, maxarray=1000,
+                    maxdict=1000, maxfrozenset=1000, maxdeque=1000,
+                    maxstring=65536, maxlong=1000, maxother=65536).repr
 
 
 def lisp_name(func, package=None):
