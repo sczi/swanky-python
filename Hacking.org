@@ -1,7 +1,6 @@
 #+title: Hacking
 
 * next features
-- fix exception in printing backtrace from str() of BeautifulSoup(niquest response(without .text))
 - fix showing of internal frames in stacktraces
 - retest autoreload
 - thread view

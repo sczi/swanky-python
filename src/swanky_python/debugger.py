@@ -49,16 +49,23 @@ def format_restarts_for_emacs():
     return [["abort", "Exit debugger, returning to top level."]]
 
 
+def safe_str(obj):
+    try:
+        return str(obj)
+    except Exception:
+        return swank_common.repr(obj)
+
+
 def format_frame_funcall(frame):
     """Returns a string of the function call for frame with arg values."""
     func_name = inspect.getframeinfo(frame).function
 
     args, varargs, keywords, locals = inspect.getargvalues(frame)
-    arglist = [f"{arg} = {locals[arg]}" for arg in args]
+    arglist = [f"{arg} = {safe_str(locals[arg])}" for arg in args]
     if varargs:
-        arglist.append(f"*{varargs} = {locals[varargs]}")
+        arglist.append(f"*{varargs} = {safe_str(locals[varargs])}")
     if keywords:
-        arglist.append(f"**{keywords} = {locals[keywords]}")
+        arglist.append(f"**{keywords} = {safe_str(locals[keywords])}")
 
     return f"{func_name}({', '.join(arglist)})"
 
