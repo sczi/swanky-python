@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from inspect import (getdoc, getmembers, isbuiltin, ismethod, ismethodwrapper,
+from inspect import (getdoc, getmembers, getmembers_static, isbuiltin, ismethod, ismethodwrapper,
                      isroutine)
 from typing import Any, Optional
 
@@ -79,7 +79,10 @@ class InspectorState:
                         and ('b' in self.options or not isbuiltin(attr))
                         and ('w' in self.options or not ismethodwrapper(attr)))
 
-            attrs = getmembers(object, filter_members)
+            try:
+                attrs = getmembers(object, filter_members)
+            except Exception:
+                attrs = getmembers_static(object, filter_members)
 
             def isdunder(name):
                 return name.startswith('__') and name.endswith('__')
