@@ -77,6 +77,10 @@ def spawn_swank_thread():
 
 
 def start():
+    if swank_common.connection and not swank_common.connection._closed:
+        logging.warn("swank is already running")
+        return
+
     swank_common.initial_module = inspect.currentframe().f_back.f_globals.get('__name__', '__main__')
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
