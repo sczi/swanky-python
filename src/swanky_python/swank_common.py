@@ -129,7 +129,7 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
 
 def filename_to_module_name(filename):
     """Find name of python module for a filename."""
-    if matches := (x for x in sys.path if filename.startswith(x)):
+    if matches := [x for x in sys.path if filename.startswith(x)]:
         longest_prefix = max(matches)
         return filename.removeprefix(longest_prefix) \
                        .removeprefix('/')            \
