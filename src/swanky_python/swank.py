@@ -281,6 +281,11 @@ def backtrace(start, end):
 
 
 @defslimefun
+def debugger_info_for_emacs(start, end):
+    return debugger.debugger_info_for_emacs(start, end)
+
+
+@defslimefun
 def quit_lisp():
     server.stop()
     _thread.exit()
