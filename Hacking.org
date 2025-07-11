@@ -1,7 +1,6 @@
 #+title: Hacking
 
 * next features
-- work with django manage.py shell
 - fix exception in printing backtrace from str() of BeautifulSoup(niquest response(without .text))
 - fix showing of internal frames in stacktraces
 - retest autoreload
