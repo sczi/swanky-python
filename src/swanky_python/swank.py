@@ -6,21 +6,24 @@ import math
 import os
 import sys
 import threading
+import time
 import traceback
+from datetime import timedelta
 from io import StringIO
 from pprint import pprint
 
 import jedi
 import wat
 from more_itertools.recipes import nth
+from psutil import Process
 from sexpdata import Symbol
 
 from . import debugger, inspector, server, swank_common
 from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
-from .swank_common import (Abort, defslimefun, filename_to_module_name,
-                           get_repl_source, pydict, python_eval, repr,
-                           swank_send)
+from .swank_common import (Abort, _keyword_list, defslimefun,
+                           filename_to_module_name, get_repl_source, pydict,
+                           python_eval, repr, swank_send)
 from .swank_repl import module_string_for_prompt
 
 
@@ -65,6 +68,7 @@ def _menu_choices_for_presentation_id(id):
 
 def describe_to_string(object):
     return wat.str.gray(object)
+
 
 @defslimefun
 def _describe_to_string(presentation_lookup):
@@ -325,22 +329,53 @@ def init_inspector(string, _definition=None):
 def _guess_package(filename):
     return filename_to_module_name(filename)
 
+
 @defslimefun
 def set_default_directory(directory):
     os.chdir(directory)
     return directory
 
 
+def _format_duration(seconds):
+    return str(timedelta(seconds=round(seconds)))
+
+
 @defslimefun
 def list_threads():
-    return [[Symbol(':id'), Symbol(':name'), Symbol(':status')],
-            *[[thread.native_id, thread.name, "Running" if thread.is_alive() else "Stopped"]
-              for thread in threading.enumerate()]]
+    thread_info = [_keyword_list('id', 'name', 'status', 'in function', 'CPU', 'run time')]
+    for thread in threading.enumerate():
+        now = time.time()
+        p = Process(thread.native_id)
+        with p.oneshot():
+            status = p.status()
+            start_time = p.create_time()
+
+        thread_cpu = {}
+        for id, user_time, system_time in Process().threads():
+            thread_cpu[id] = user_time + system_time
+
+        try:
+            frame = sys._current_frames()[thread.ident]
+        except KeyError:
+            function_name = "n/a"
+        else:
+            function_name = inspect.getframeinfo(frame).function
+
+        thread_info.append([thread.native_id,
+                            thread.name,
+                            status,
+                            function_name,
+                            _format_duration(thread_cpu[thread.native_id]),
+                            _format_duration(now - start_time)])
+    return thread_info
 
 
 @defslimefun
 def debug_nth_thread(n):
     thread = threading.enumerate()[n]
-    frame = sys._current_frames()[thread.ident]
+    try:
+        frame = sys._current_frames()[thread.ident]
+    except KeyError:
+        raise Exception("Frame not found for thread.")
     swank_common.id = None
     start_debugger(Exception("Interrupt from Emacs"), thread.native_id, traceback.walk_stack(frame))

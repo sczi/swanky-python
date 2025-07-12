@@ -2,8 +2,6 @@
 
 * next features
 - retest autoreload
-- thread view
-  - add extra info (cpu, total cpu time, total run time)
 - help/documentation viewers
 - sldb eval in frame
 

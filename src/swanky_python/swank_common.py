@@ -23,7 +23,7 @@ last_result = None
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection, module, initial_module, thread, id = None, None, None, None, None
+connection = module = initial_module = thread = id = None
 
 repl_source: list[str] = []
 
@@ -250,3 +250,7 @@ def update_module_times():
             reloader.modules_mtimes[modname] = pymtime
 
     loaded_modules.update(newly_loaded_modules)
+
+
+def _keyword_list(*strings):
+    return [Symbol(':' + s) for s in strings]
