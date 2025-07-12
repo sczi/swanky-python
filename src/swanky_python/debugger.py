@@ -89,7 +89,9 @@ def excepthook(args):
     frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
     frames.reverse()
     # filter swank frames from backtrace
-    frames = list(takewhile(lambda frame: frame.f_globals['__name__'] != 'swank_common', frames))
+    frames = list(takewhile(lambda frame:
+                            frame.f_globals['__name__'] != 'swanky_python.swank_common',
+                            frames))
     swank_common.thread = args.thread.native_id
     backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
 

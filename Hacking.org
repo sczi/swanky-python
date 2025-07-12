@@ -1,7 +1,6 @@
 #+title: Hacking
 
 * next features
-- fix showing of internal frames in stacktraces
 - retest autoreload
 - thread view
   - add extra info (cpu, total cpu time, total run time)
