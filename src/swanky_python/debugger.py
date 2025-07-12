@@ -82,22 +82,27 @@ def frame_locals(id):
                'value': swank_common.repr(value)}
 
 
-def excepthook(args):
-    if args.exc_type == SystemExit:
-        return
+def start_debugger(exception, native_id, frame_walk):
+    frames = [frame for frame, _lineno in frame_walk]
 
-    frames = [frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]
-    frames.reverse()
     # filter swank frames from backtrace
     frames = list(takewhile(lambda frame:
                             frame.f_globals['__name__'] != 'swanky_python.swank_common',
                             frames))
-    swank_common.thread = args.thread.native_id
-    backtraces[swank_common.thread] = Backtrace(args.exc_value, frames, swank_common.id)
+    swank_common.thread = native_id
+    backtraces[swank_common.thread] = Backtrace(exception, frames, swank_common.id)
 
     swank_common.swank_send([Symbol(':debug'), swank_common.thread, 1,
                              *debugger_info_for_emacs(0, initial_frame_count)])
     swank_common.swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
+
+
+def excepthook(args):
+    if args.exc_type == SystemExit:
+        return
+
+    start_debugger(args.exc_value, args.thread.native_id,
+                   reversed(list(traceback.walk_tb(args.exc_traceback))))
 
     if args.thread.name == 'Swank':
         server.spawn_swank_thread()

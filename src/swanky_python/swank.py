@@ -5,6 +5,8 @@ import logging
 import math
 import os
 import sys
+import threading
+import traceback
 from io import StringIO
 from pprint import pprint
 
@@ -14,7 +16,7 @@ from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import debugger, inspector, server, swank_common
-from .debugger import frame_locals
+from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, defslimefun, filename_to_module_name,
                            get_repl_source, pydict, python_eval, repr,
@@ -327,3 +329,18 @@ def _guess_package(filename):
 def set_default_directory(directory):
     os.chdir(directory)
     return directory
+
+
+@defslimefun
+def list_threads():
+    return [[Symbol(':id'), Symbol(':name'), Symbol(':status')],
+            *[[thread.native_id, thread.name, "Running" if thread.is_alive() else "Stopped"]
+              for thread in threading.enumerate()]]
+
+
+@defslimefun
+def debug_nth_thread(n):
+    thread = threading.enumerate()[n]
+    frame = sys._current_frames()[thread.ident]
+    swank_common.id = None
+    start_debugger(Exception("Interrupt from Emacs"), thread.native_id, traceback.walk_stack(frame))
