@@ -3,6 +3,7 @@ import contextlib
 import io
 import logging
 import operator
+import os
 import re
 import reprlib
 import sys
@@ -129,7 +130,9 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
 
 def filename_to_module_name(filename):
     """Find name of python module for a filename."""
-    if matches := [x for x in sys.path if filename.startswith(x)]:
+    # empty string in sys.path means current directory
+    paths = [path if path else os.getcwd() for path in sys.path]
+    if matches := [path for path in paths if filename.startswith(path)]:
         longest_prefix = max(matches)
         return filename.removeprefix(longest_prefix) \
                        .removeprefix('/')            \
