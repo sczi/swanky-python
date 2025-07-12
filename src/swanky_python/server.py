@@ -90,12 +90,12 @@ def start(port=0):
         return
 
     swank_common.initial_module = inspect.currentframe().f_back.f_globals.get('__name__', '__main__')
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(("127.0.0.1", port))
-        port = s.getsockname()[1]
-        Thread(target=swank_accept_connection, name="Swank connection listener", args=(s,)).start()
-        return port
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port))
+    port = s.getsockname()[1]
+    Thread(target=swank_accept_connection, name="Swank connection listener", args=(s,)).start()
+    return port
 
 
 def stop():
