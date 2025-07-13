@@ -38,6 +38,13 @@ repr = reprlib.Repr(maxlevel=32, maxtuple=500, maxlist=1000, maxarray=1000,
                     maxstring=65536, maxlong=1000, maxother=65536).repr
 
 
+def safe_str(obj):
+    try:
+        return str(obj)
+    except Exception:
+        return repr(obj)
+
+
 def lisp_name(func, package=None):
     name = func.__name__
     if name.startswith('_'):

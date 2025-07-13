@@ -342,7 +342,7 @@ def _format_duration(seconds):
 
 
 def thread_info():
-    thread_info = [_keyword_list('id', 'name', 'status', 'in function', 'CPU', 'run time')]
+    yield _keyword_list('id', 'name', 'status', 'in function', 'CPU', 'run time')
     for thread in threading.enumerate():
         now = time.time()
         p = Process(thread.native_id)
@@ -361,13 +361,12 @@ def thread_info():
         else:
             function_name = inspect.getframeinfo(frame).function
 
-        thread_info.append([thread.native_id,
-                            thread.name,
-                            status,
-                            function_name,
-                            _format_duration(thread_cpu[thread.native_id]),
-                            _format_duration(now - start_time)])
-    return thread_info
+        yield [thread.native_id,
+               thread.name,
+               status,
+               function_name,
+               _format_duration(thread_cpu[thread.native_id]),
+               _format_duration(now - start_time)]
 
 
 def _task_status(task):
@@ -389,7 +388,7 @@ async_task_list = []
 
 
 def async_task_info():
-    async_info = [_keyword_list('name', 'status', 'coroutine')]
+    yield _keyword_list('name', 'status', 'coroutine')
     global async_task_list
     async_task_list = list(asyncio.all_tasks(swank_common.event_loop))
     for task in async_task_list:
@@ -398,8 +397,7 @@ def async_task_info():
         else:
             coro_name = task.get_coro().cr_code.co_name
 
-        async_info.append([task.get_name(), _task_status(task), coro_name])
-    return async_info
+        yield [task.get_name(), _task_status(task), coro_name]
 
 
 list_threads_mode = 'threads'
