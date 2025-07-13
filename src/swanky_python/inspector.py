@@ -91,7 +91,7 @@ class InspectorState:
                 return name.startswith('__') and name.endswith('__')
 
             def isprivate(name):
-                return name[0] == '_' and name[1] != '_'
+                return name[0] == '_' and not isdunder(name)
 
             attrs = filter(lambda attr:
                            ('d' in self.options or not isdunder(attr[0]))
