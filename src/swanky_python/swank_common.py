@@ -8,6 +8,7 @@ import re
 import reprlib
 import sys
 import threading
+from collections import namedtuple
 from dataclasses import dataclass
 from typing import Any
 
@@ -254,3 +255,17 @@ def update_module_times():
 
 def _keyword_list(*strings):
     return [Symbol(':' + s) for s in strings]
+
+
+class Cons(namedtuple('Cons', 'car cdr')):
+    pass
+
+
+@sexpdata.tosexp.register(Cons)
+def _(obj, **kwds):
+    return '({0} . {1})'.format(sexpdata.tosexp(obj.car, **kwds),
+                                sexpdata.tosexp(obj.cdr, **kwds))
+
+
+def dict_to_alist(d):
+    return [Cons(Symbol(':' + key), value) for key, value in d.items()]
