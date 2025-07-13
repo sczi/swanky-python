@@ -82,9 +82,7 @@ def frame_locals(id):
                'value': swank_common.repr(value)}
 
 
-def start_debugger(exception, native_id, frame_walk):
-    frames = [frame for frame, _lineno in frame_walk]
-
+def start_debugger(exception, native_id, frames):
     # filter swank frames from backtrace
     frames = list(takewhile(lambda frame:
                             frame.f_globals['__name__'] != 'swanky_python.swank_common',
@@ -102,7 +100,7 @@ def excepthook(args):
         return
 
     start_debugger(args.exc_value, args.thread.native_id,
-                   reversed(list(traceback.walk_tb(args.exc_traceback))))
+                   reversed([frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]))
 
     if args.thread.name == 'Swank':
         server.spawn_swank_thread()

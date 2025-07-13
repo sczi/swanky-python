@@ -23,7 +23,7 @@ last_result = None
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection = module = initial_module = thread = id = None
+connection = module = initial_module = thread = id = event_loop = None
 
 repl_source: list[str] = []
 

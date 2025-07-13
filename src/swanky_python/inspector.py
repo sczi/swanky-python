@@ -30,7 +30,7 @@ class InspectorState:
     def label_value_line(self, label, value):
         id = len(self.parts)
         self.parts.append(value)
-        self.content.extend([f"{label} = ", [Symbol(":value"), str(value), id], "\n"])
+        self.content.extend([f"{label} = " if label else "", [Symbol(":value"), str(value), id], "\n"])
 
     def prepare_title(self):
         if self.is_verbose:
@@ -40,6 +40,8 @@ class InspectorState:
 
     def prepare_content(self):
         object = self.object
+        self.content = []
+
         if isinstance(object, int):
             self.content = [f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
             if 0 <= object <= 0x10FFFF:
@@ -52,13 +54,14 @@ class InspectorState:
             except OverflowError:
                 pass
         elif isinstance(object, dict):
-            self.content = []
             for key, value in object.items():
                 self.label_value_line(key, value)
         elif isinstance(object, list):
-            self.content = []
             for index, value in enumerate(object):
                 self.label_value_line(index, value)
+        elif isinstance(object, set):
+            for value in object:
+                self.label_value_line('', value)
         elif self.is_verbose and hasattr(object, '__swank_inspect__'):
             object.__swank_inspect__(self)
         else:

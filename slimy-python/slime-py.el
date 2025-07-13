@@ -209,6 +209,12 @@ pathlib.Path('%s').write_text(str(port))
 
 (advice-add 'slime-init-command :override 'slime-py-init-command)
 
+(defun slime-py-toggle-threads-tasks ()
+  "Switch the slime-list-threads view between threads and async tasks."
+  (interactive)
+  (slime-eval-async '(swank:toggle-list-threads-tasks)
+    (lambda (_) (slime-update-threads-buffer))))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

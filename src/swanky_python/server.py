@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import inspect
 import logging
@@ -79,7 +80,6 @@ def spawn_swank_thread():
 def swank_accept_connection(socket):
     socket.listen()
     swank_common.connection = socket.accept()[0]
-    print("swank connection is now", swank_common.connection)
     socket.close()
     spawn_swank_thread()
 
@@ -90,6 +90,12 @@ def start(port=0):
         return
 
     swank_common.initial_module = inspect.currentframe().f_back.f_globals.get('__name__', '__main__')
+
+    try:
+        swank_common.event_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        swank_common.event_loop = None
+
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("127.0.0.1", port))

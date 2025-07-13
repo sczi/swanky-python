@@ -5,9 +5,6 @@
 - help/documentation viewers
 - sldb eval in frame
 
-* long term features
-- async future viewer
-
 * Doc features
 - autodoc
   needs modification on elisp side to send the right text

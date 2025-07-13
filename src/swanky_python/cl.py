@@ -23,6 +23,13 @@ def list(*items):
 def nth_value(n, list):
     return list[n]
 
+
 @defslimefun
 def packagep(name):
     return name in sys.modules
+
+
+@defslimefun
+def mapc(f, list):
+    for item in list:
+        swank_common.swank_environment[f](item)

@@ -1,4 +1,5 @@
 import _thread
+import asyncio
 import inspect
 import io
 import logging
@@ -340,8 +341,7 @@ def _format_duration(seconds):
     return str(timedelta(seconds=round(seconds)))
 
 
-@defslimefun
-def list_threads():
+def thread_info():
     thread_info = [_keyword_list('id', 'name', 'status', 'in function', 'CPU', 'run time')]
     for thread in threading.enumerate():
         now = time.time()
@@ -370,12 +370,78 @@ def list_threads():
     return thread_info
 
 
+def _task_status(task):
+    if task.done():
+        if task.cancelled():
+            return "cancelled"
+        elif task.exception():
+            return "exception"
+        else:
+            return "done"
+    else:
+        if task.get_coro().cr_suspended:
+            return "suspended"
+        else:
+            return "running"
+
+
+async_task_list = []
+
+
+def async_task_info():
+    async_info = [_keyword_list('name', 'status', 'coroutine')]
+    global async_task_list
+    async_task_list = list(asyncio.all_tasks(swank_common.event_loop))
+    for task in async_task_list:
+        if task.done():
+            coro_name = "n/a"
+        else:
+            coro_name = task.get_coro().cr_code.co_name
+
+        async_info.append([task.get_name(), _task_status(task), coro_name])
+    return async_info
+
+
+list_threads_mode = 'threads'
+
+
+@defslimefun
+def toggle_list_threads_tasks():
+    global list_threads_mode
+    if list_threads_mode == 'threads':
+        list_threads_mode = 'tasks'
+    else:
+        list_threads_mode = 'threads'
+
+
+@defslimefun
+def list_threads():
+    if list_threads_mode == 'threads':
+        return thread_info()
+    else:
+        return async_task_info()
+
+
 @defslimefun
 def debug_nth_thread(n):
-    thread = threading.enumerate()[n]
-    try:
-        frame = sys._current_frames()[thread.ident]
-    except KeyError:
-        raise Exception("Frame not found for thread.")
-    swank_common.id = None
-    start_debugger(Exception("Interrupt from Emacs"), thread.native_id, traceback.walk_stack(frame))
+    if list_threads_mode == 'threads':
+        thread = threading.enumerate()[n]
+        try:
+            frame = sys._current_frames()[thread.ident]
+        except KeyError:
+            raise Exception("Frame not found for thread.")
+        swank_common.id = None
+        start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
+                    [frame for frame, _lineno in traceback.walk_stack(frame)])
+    else:
+        task = async_task_list[n]
+        swank_common.id = None
+        start_debugger(Exception("Interrupt from Emacs"), swank_common.thread, reversed(task.get_stack()))
+
+
+@defslimefun
+def kill_nth_thread(n):
+    if list_threads_mode == 'tasks':
+        swank_common.event_loop.call_soon_threadsafe(async_task_list[n].cancel)
+    else:
+        raise Exception("python doesn't support killing threads")
