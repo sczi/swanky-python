@@ -99,7 +99,12 @@ def read_emacs_symbol_info(symbol, type=None):
     else:
         module = swank_common.module
 
-    obj = getattr(sys.modules[module], symbol)
+    try:
+        obj = getattr(sys.modules[module], symbol)
+    except AttributeError:
+        obj = __builtins__[symbol]
+        module = 'builtins'
+
     if type is None:
         return [dict_to_alist({'type': _symbol_type(obj)})]
 
