@@ -34,8 +34,6 @@
   + improve display of keyword arguments
   + trace variables also
   + rest of swank trace dialog functions
-- presentations
-  make into presentations for objects printed with standard printing/logging functions
 - inspector
   custom views for other objects, check all defimplementations of inspect-object
 - eval commands

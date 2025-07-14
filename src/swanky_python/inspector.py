@@ -1,7 +1,8 @@
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from inspect import (getdoc, getmembers, getmembers_static, isbuiltin, ismethod, ismethodwrapper,
-                     isroutine)
+from inspect import (getdoc, getmembers, getmembers_static, isbuiltin,
+                     ismethod, ismethodwrapper, isroutine)
 from typing import Any, Optional
 
 from sexpdata import Symbol
@@ -40,7 +41,7 @@ class InspectorState:
 
     def prepare_content(self):
         object = self.object
-        self.content = []
+        self.content = [f"type: {format_type(type(object))}\n\n"]
 
         if isinstance(object, int):
             self.content = [f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
@@ -53,10 +54,10 @@ class InspectorState:
                 self.label_value_line("Unix time", datetime.fromtimestamp(object))
             except OverflowError:
                 pass
-        elif isinstance(object, dict):
+        elif isinstance(object, Mapping):
             for key, value in object.items():
                 self.label_value_line(key, value)
-        elif isinstance(object, (list, tuple)):
+        elif isinstance(object, Sequence):
             for index, value in enumerate(object):
                 self.label_value_line(index, value)
         elif isinstance(object, set):
@@ -65,8 +66,7 @@ class InspectorState:
         elif self.is_verbose and hasattr(object, '__swank_inspect__'):
             object.__swank_inspect__(self)
         else:
-            self.content = [f"type: {format_type(type(object))}\n"]
-
+            self.content[0] = self.content[0].removesuffix('\n')
             obj_parents = parents(type(object))
             if self.is_verbose and obj_parents:
                 self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
