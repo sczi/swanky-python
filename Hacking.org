@@ -2,7 +2,6 @@
 
 * next features
 - retest autoreload
-- help/documentation viewers
 - sldb eval in frame
 
 * Doc features

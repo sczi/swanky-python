@@ -56,7 +56,7 @@ class InspectorState:
         elif isinstance(object, dict):
             for key, value in object.items():
                 self.label_value_line(key, value)
-        elif isinstance(object, list):
+        elif isinstance(object, (list, tuple)):
             for index, value in enumerate(object):
                 self.label_value_line(index, value)
         elif isinstance(object, set):
@@ -86,9 +86,6 @@ class InspectorState:
                 attrs = getmembers(object, filter_members)
             except Exception:
                 attrs = getmembers_static(object, filter_members)
-
-            def isdunder(name):
-                return name.startswith('__') and name.endswith('__')
 
             def isprivate(name):
                 return name[0] == '_' and not isdunder(name)
@@ -166,3 +163,7 @@ def set_filter_options(options):
     if 'a' in options:
         inspector_state.options |= set("pdmbw")
     return inspector_state.to_elisp()
+
+
+def isdunder(name):
+    return name.startswith('__') and name.endswith('__')
