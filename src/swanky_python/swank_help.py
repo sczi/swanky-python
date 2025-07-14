@@ -102,24 +102,31 @@ def read_emacs_symbol_info(symbol, type=None):
     try:
         obj = getattr(sys.modules[module], symbol)
     except AttributeError:
-        obj = __builtins__[symbol]
+        try:
+            obj = __builtins__[symbol]
+        except KeyError:
+            return None
         module = 'builtins'
 
     if type is None:
         return [dict_to_alist({'type': _symbol_type(obj)})]
 
+    common_properties = {'symbol': module + '.' + symbol,
+                         'name': symbol,
+                         'documentation': inspect.getdoc(obj),
+                         'package': module}
     if type == Symbol(':class'):
-        return dict_to_alist({'symbol': module + '.' + symbol,
-                              'name': symbol,
-                              'documentation': inspect.getdoc(obj),
-                              'slots': _get_slots(obj),
-                              'methods': [dict_to_alist({'name': Symbol(name),
-                                                         'documentation': inspect.getdoc(value)})
-                                          for name, value in
-                                          inspect.getmembers(obj, inspect.isroutine)
-                                          if not isdunder(name)],
-                              'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
-                              'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()],
-                              'package': module})
+        return dict_to_alist(common_properties
+                             | {'slots': _get_slots(obj),
+                                'methods': [dict_to_alist({'name': Symbol(name),
+                                                           'documentation': inspect.getdoc(value)})
+                                            for name, value in
+                                            inspect.getmembers(obj, inspect.isroutine)
+                                            if not isdunder(name)],
+                                'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
+                                'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()]})
+    elif type == Symbol(':function'):
+        return dict_to_alist(common_properties
+                             | {'args': str(inspect.signature(obj))})
     else:
         return "unknown"
