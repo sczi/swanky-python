@@ -122,7 +122,7 @@ def read_emacs_symbol_info(symbol, type=None):
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
-                                            if not isdunder(name)],
+                                            if not isdunder(name) or name == '__init__'],
                                 'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
                                 'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()]})
     elif type == Symbol(':function'):
