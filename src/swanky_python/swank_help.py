@@ -10,7 +10,7 @@ from sexpdata import Symbol
 
 from . import swank_common
 from .inspector import isdunder
-from .swank_common import defslimefun, dict_to_alist
+from .swank_common import defslimefun, dict_to_alist, safe_str
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -128,5 +128,8 @@ def read_emacs_symbol_info(symbol, type=None):
     elif type == Symbol(':function'):
         return dict_to_alist(common_properties
                              | {'args': str(inspect.signature(obj))})
-    else:
-        return "unknown"
+    elif type == Symbol(':variable'):
+        del common_properties['documentation']
+        return dict_to_alist(common_properties
+                             | {'boundp': True,
+                                'value': safe_str(obj)})
