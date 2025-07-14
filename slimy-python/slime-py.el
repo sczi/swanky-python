@@ -22,6 +22,7 @@
 (require 'transient)
 (require 'slime)
 (require 'slime-repl)
+(require 'slime-help)
 
 (defun slime-highlight-sexp-at-point ()
   "Highlight the sexp at point."
@@ -214,6 +215,10 @@ pathlib.Path('%s').write_text(str(port))
   (interactive)
   (slime-eval-async '(swank:toggle-list-threads-tasks)
     (lambda (_) (slime-update-threads-buffer))))
+
+(advice-add 'slime-qualify-cl-symbol-name :override #'identity)
+
+(setq slime-help-parse-docstrings nil)
 
 (define-slime-contrib slime-py
   "SLIME support for python"

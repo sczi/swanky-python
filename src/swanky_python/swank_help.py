@@ -1,13 +1,16 @@
+import dataclasses
 import importlib.metadata
 import inspect
 import sys
 from collections import defaultdict
+from dataclasses import is_dataclass
 
 from packaging.requirements import Requirement
 from sexpdata import Symbol
 
-from .swank_common import defslimefun, dict_to_alist
+from . import swank_common
 from .inspector import isdunder
+from .swank_common import defslimefun, dict_to_alist
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -69,3 +72,49 @@ def read_emacs_package_info(package):
                                                for name, obj in
                                                inspect.getmembers(module)
                                                if not isdunder(name)]})
+
+
+def _class_symbol(c):
+    return Symbol(c.__module__ + '.' + c.__qualname__)
+
+
+def _get_slots(cls):
+    annotations = inspect.get_annotations(cls)
+    if is_dataclass(cls):
+        names = [field.name for field in dataclasses.fields(cls)]
+    else:
+        names = [name for name, _value in
+                 inspect.getmembers_static(cls, inspect.isdatadescriptor)
+                 if not isdunder(name)]
+    return [dict_to_alist({'name': name}
+                          | ({'documentation': str(annotations[name])}
+                             if name in annotations else {}))
+            for name in names]
+
+
+@defslimefun
+def read_emacs_symbol_info(symbol, type=None):
+    if '.' in symbol:
+        module, symbol = symbol.rsplit('.', maxsplit=1)
+    else:
+        module = swank_common.module
+
+    obj = getattr(sys.modules[module], symbol)
+    if type is None:
+        return [dict_to_alist({'type': _symbol_type(obj)})]
+
+    if type == Symbol(':class'):
+        return dict_to_alist({'symbol': module + '.' + symbol,
+                              'name': symbol,
+                              'documentation': inspect.getdoc(obj),
+                              'slots': _get_slots(obj),
+                              'methods': [dict_to_alist({'name': Symbol(name),
+                                                         'documentation': inspect.getdoc(value)})
+                                          for name, value in
+                                          inspect.getmembers(obj, inspect.isroutine)
+                                          if not isdunder(name)],
+                              'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
+                              'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()],
+                              'package': module})
+    else:
+        return "unknown"

@@ -18,7 +18,10 @@ from .swank_common import (Abort, filename_to_module_name, pyname, swank_recv,
 
 def swank_eval(form):
     if isinstance(form, Symbol):
-        return swank_common.swank_environment[form]
+        if form.startswith(':'):
+            return form
+        else:
+            return swank_common.swank_environment[form]
     elif isinstance(form, (int, str, bool)):
         return form
     elif isinstance(form, Quoted):
@@ -29,8 +32,14 @@ def swank_eval(form):
         def not_keyword(form):
             return not (isinstance(form, Symbol) and form.startswith(':'))
 
-        positional_args = takewhile(not_keyword, form[1:])
-        keyword_list = dropwhile(not_keyword, form[1:])
+        positional_args = list(takewhile(not_keyword, form[1:]))
+        keyword_list = list(dropwhile(not_keyword, form[1:]))
+
+        # keyword being passed as optional or positional arg, not keyword list
+        if len(keyword_list) == 1:
+            positional_args += keyword_list
+            keyword_list = []
+
         is_macro = form[0] in swank_common.swank_macros
 
         if not is_macro:

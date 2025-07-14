@@ -33,3 +33,8 @@ def packagep(name):
 def mapc(f, list):
     for item in list:
         swank_common.swank_environment[f](item)
+
+
+@defslimefun
+def read_from_string(s):
+    return s.strip('"')
