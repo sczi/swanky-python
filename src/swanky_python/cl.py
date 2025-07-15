@@ -38,3 +38,10 @@ def mapc(f, list):
 @defslimefun
 def read_from_string(s):
     return s.strip('"')
+
+
+@defslimefun
+def getf(plist, indicator):
+    if plist:
+        index = plist.index(indicator)
+        return plist[index + 1]

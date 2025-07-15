@@ -63,7 +63,7 @@ def read_emacs_package_info(package):
     return dict_to_alist({'type': Symbol(':package'),
                           'name': package,
                           'documentation': inspect.getdoc(module),
-                          'external-symbols': [dict_to_alist({'symbol': package + '.' + name,
+                          'external-symbols': [dict_to_alist({'symbol': Symbol(package + '.' + name),
                                                               'name': name,
                                                               'documentation': inspect.getdoc(obj)
                                                               if _symbol_type(obj) != Symbol(':variable') else None,
@@ -111,7 +111,7 @@ def read_emacs_symbol_info(symbol, type=None):
     if type is None:
         return [dict_to_alist({'type': _symbol_type(obj)})]
 
-    common_properties = {'symbol': module + '.' + symbol,
+    common_properties = {'symbol': Symbol(module + '.' + symbol),
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}

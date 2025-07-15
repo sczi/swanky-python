@@ -4,6 +4,7 @@ import io
 import logging
 import operator
 import os
+import pkgutil
 import re
 import reprlib
 import sys
@@ -310,3 +311,16 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
         location.append(None)
 
     return location
+
+
+def resolve_name(name):
+    """Try to return object for partially or fully qualified name."""
+    for name in [name,
+                 module + '.' + name,
+                 'builtins.' + name]:
+        try:
+            return pkgutil.resolve_name(name)
+        except Exception:
+            continue
+
+    return None

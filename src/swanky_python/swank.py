@@ -23,7 +23,7 @@ from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, _keyword_list, defslimefun, emacs_location,
                            filename_to_module_name, pydict, python_eval, repr,
-                           swank_send)
+                           resolve_name, swank_send)
 from .swank_repl import module_string_for_prompt
 
 
@@ -134,7 +134,10 @@ def operator_arglist(name, module):
 def find_definition_for_thing(lookup_result):
     """Returns source location for object."""
     object, _ = lookup_result
-    file = inspect.getsourcefile(object)
+    try:
+        file = inspect.getsourcefile(object)
+    except TypeError:
+        return None
 
     if file.startswith('<repl'):
         line = object.__code__.co_firstlineno
@@ -417,3 +420,12 @@ def kill_nth_thread(n):
         swank_common.event_loop.call_soon_threadsafe(async_task_list[n].cancel)
     else:
         raise Exception("python doesn't support killing threads")
+
+
+@defslimefun
+def find_definitions_for_emacs(name):
+    if object := resolve_name(name):
+        if location := find_definition_for_thing((object, True)):
+            return [["", location]]
+
+    return None

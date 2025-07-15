@@ -61,11 +61,11 @@ def format_frame_funcall(frame):
     func_name = inspect.getframeinfo(frame).function
 
     args, varargs, keywords, locals = inspect.getargvalues(frame)
-    arglist = [f"{arg} = {safe_str(locals[arg])}" for arg in args]
+    arglist = [f"{arg} = {repr(locals[arg])}" for arg in args]
     if varargs:
-        arglist.append(f"*{varargs} = {safe_str(locals[varargs])}")
+        arglist.append(f"*{varargs} = {repr(locals[varargs])}")
     if keywords:
-        arglist.append(f"**{keywords} = {safe_str(locals[keywords])}")
+        arglist.append(f"**{keywords} = {repr(locals[keywords])}")
 
     return f"{func_name}({', '.join(arglist)})"
 
