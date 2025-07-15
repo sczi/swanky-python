@@ -10,6 +10,7 @@ import sys
 import threading
 from collections import namedtuple
 from dataclasses import dataclass
+from io import StringIO
 from typing import Any
 
 import sexpdata
@@ -276,3 +277,36 @@ def _(obj, **kwds):
 
 def dict_to_alist(d):
     return [Cons(Symbol(':' + key), value) for key, value in d.items()]
+
+
+def emacs_position(filename, line, col=0):
+    """Returns point for emacs for a given file, line, and column."""
+    if source := get_repl_source(filename):
+        f = StringIO(source)
+    else:
+        f = open(filename)
+
+    with f:
+        for _ in range(line - 1):
+            f.readline()
+        return f.tell() + 1 + col
+
+
+def emacs_location(filename, line, col=0, end_line=None, end_col=None):
+    position = emacs_position(filename, line, col)
+
+    if repl_source := get_repl_source(filename):
+        location = [Symbol(':location'),
+                    {'source-form': repl_source},
+                    {'position': position}]
+    else:
+        location = [Symbol(':location'),
+                    {'file': filename},
+                    {'position': position}]
+
+    if end_line:
+        location.append({'end-position': emacs_position(filename, end_line, end_col)})
+    else:
+        location.append(None)
+
+    return location

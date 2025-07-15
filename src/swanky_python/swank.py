@@ -10,7 +10,6 @@ import threading
 import time
 import traceback
 from datetime import timedelta
-from io import StringIO
 from pprint import pprint
 
 import jedi
@@ -22,9 +21,9 @@ from sexpdata import Symbol
 from . import debugger, inspector, server, swank_common
 from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
-from .swank_common import (Abort, _keyword_list, defslimefun,
-                           filename_to_module_name, get_repl_source, pydict,
-                           python_eval, repr, swank_send)
+from .swank_common import (Abort, _keyword_list, defslimefun, emacs_location,
+                           filename_to_module_name, pydict, python_eval, repr,
+                           swank_send)
 from .swank_repl import module_string_for_prompt
 
 
@@ -136,13 +135,13 @@ def find_definition_for_thing(lookup_result):
     """Returns source location for object."""
     object, _ = lookup_result
     file = inspect.getsourcefile(object)
-    line = inspect.getsourcelines(object)[1]
-    snippet = inspect.getsource(object)
 
-    return [Symbol(':location'),
-            {"file": file},
-            {"position": emacs_position(file, line)},
-            {"snippet": snippet}]
+    if file.startswith('<repl'):
+        line = object.__code__.co_firstlineno
+    else:
+        line = inspect.getsourcelines(object)[1]
+
+    return emacs_location(file, line)
 
 
 @defslimefun
@@ -238,37 +237,12 @@ def frame_locals_and_catch_tags(frame_id):
     return [frame_locals(frame_id), None]
 
 
-def emacs_position(filename, line, col=0):
-    """Returns point for emacs for a given file, line, and column."""
-    if source := get_repl_source(filename):
-        f = StringIO(source)
-    else:
-        f = open(filename)
-
-    with f:
-        for _ in range(line - 1):
-            f.readline()
-        return f.tell() + 1 + col
-
-
 @defslimefun
 def frame_source_location(frame_id):
     info = inspect.getframeinfo(debugger.backtraces[swank_common.thread].frames[frame_id])
-    position = emacs_position(info.filename, info.positions.lineno,
-                              info.positions.col_offset)
-    end_position = emacs_position(info.filename, info.positions.end_lineno,
-                                  info.positions.end_col_offset)
 
-    if repl_source := get_repl_source(info.filename):
-        return [Symbol(':location'),
-                {'source-form': repl_source},
-                {'position': position},
-                {'end-position': end_position}]
-    else:
-        return [Symbol(':location'),
-                {'file': info.filename},
-                {'position': position},
-                {'end-position': end_position}]
+    return emacs_location(info.filename, info.positions.lineno, info.positions.col_offset,
+                          info.positions.end_lineno, info.positions.end_col_offset)
 
 
 @defslimefun
@@ -430,7 +404,7 @@ def debug_nth_thread(n):
             raise Exception("Frame not found for thread.")
         swank_common.id = None
         start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
-                    [frame for frame, _lineno in traceback.walk_stack(frame)])
+                       [frame for frame, _lineno in traceback.walk_stack(frame)])
     else:
         task = async_task_list[n]
         swank_common.id = None
