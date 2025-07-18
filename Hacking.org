@@ -2,7 +2,6 @@
 
 * next features
 - retest autoreload
-- sldb eval in frame
 
 * Doc features
 - autodoc

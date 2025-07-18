@@ -23,6 +23,7 @@
 (require 'slime)
 (require 'slime-repl)
 (require 'slime-help)
+(require 'sldb-source-eval)
 
 (defun slime-highlight-sexp-at-point ()
   "Highlight the sexp at point."
@@ -69,6 +70,19 @@
       (slime-eval-region (point) end))))
 
 (advice-add 'slime-eval-defun :override 'slime-py--eval-defun)
+
+(defun slime-py-eval-region-in-frame (start end)
+  "Eval the region from START to END in the selected debugger stack frame."
+  (interactive "r")
+  (unless (numberp slime-current-thread)
+    (user-error "Run this command after selecting a frame from a backtrace,using `sldb-show-source' (bound to ?v by default)"))
+  (let ((package (slime-current-package))
+        (expr (buffer-substring-no-properties start end))
+        (frame sldb-source-eval-frame-number))
+    (slime-eval-async `(swank:eval-string-in-frame ,expr ,frame ,(upcase package))
+      (if current-prefix-arg
+          'slime-write-string
+        'slime-display-eval-result))))
 
 (defun slime-py-eval-class ()
   "Eval the current class, including decorators at the start."
