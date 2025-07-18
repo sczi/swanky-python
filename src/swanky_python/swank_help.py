@@ -8,9 +8,8 @@ from dataclasses import is_dataclass
 from packaging.requirements import Requirement
 from sexpdata import Symbol
 
-from . import swank_common
 from .inspector import isdunder
-from .swank_common import defslimefun, dict_to_alist, safe_str
+from .swank_common import defslimefun, dict_to_alist, resolve_name, safe_str
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -94,24 +93,12 @@ def _get_slots(cls):
 
 @defslimefun
 def read_emacs_symbol_info(symbol, type=None):
-    if '.' in symbol:
-        module, symbol = symbol.rsplit('.', maxsplit=1)
-    else:
-        module = swank_common.module
-
-    try:
-        obj = getattr(sys.modules[module], symbol)
-    except AttributeError:
-        try:
-            obj = __builtins__[symbol]
-        except KeyError:
-            return None
-        module = 'builtins'
+    obj, module = resolve_name(symbol)
 
     if type is None:
         return [dict_to_alist({'type': _symbol_type(obj)})]
 
-    common_properties = {'symbol': Symbol(module + '.' + symbol),
+    common_properties = {'symbol': symbol,
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}

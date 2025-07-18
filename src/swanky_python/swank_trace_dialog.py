@@ -2,8 +2,9 @@ import itertools
 import sys
 from functools import wraps
 
-from . import swank_common
-from .swank_common import defslimefun, pydict, swank_send
+from sexpdata import Symbol
+
+from .swank_common import defslimefun, resolve_name, swank_send
 
 traced_funcs = set()
 id_gen = itertools.count()
@@ -18,33 +19,14 @@ def untrace(module_or_class, func_name):
 
 @defslimefun
 def dialog_toggle_trace(name):
-    module_name, class_name, func_name = '', '', ''
     if '.' in name:
-        module_name, func_name = name.rsplit('.', 1)
-
-        # if it's a Class not a module
-        if module_name.rsplit('.', 1)[-1][0].isupper():
-            if '.' in module_name:
-                module_name, class_name = module_name.rsplit('.', 1)
-            else:
-                module_name, class_name = '', module_name
-
-    if not module_name:
-        if not func_name:
-            func_name = name
-        if class_name and class_name in pydict()[0] or func_name in pydict()[0]:
-            module_name = swank_common.module
-        else:
-            module_name = 'builtins'
-
-    module_or_class = sys.modules[module_name]
-    if class_name:
-        module_or_class = getattr(module_or_class, class_name)
-    func = getattr(module_or_class, func_name)
-    if class_name:
-        full_name = module_name + '.' + class_name + '.' + func_name
+        module_or_class, func_name = name.rsplit('.', maxsplit=-1)
+        module_or_class, _module = resolve_name(module_or_class)
+        func = getattr(module_or_class, func_name)
     else:
-        full_name = module_name + '.' + func_name
+        func_name = name
+        func, module = resolve_name(name)
+        module_or_class = sys.modules[module]
 
     if (module_or_class, func_name) in traced_funcs and hasattr(func, '__wrapped__'):
         return untrace(module_or_class, func_name)
@@ -60,7 +42,7 @@ def dialog_toggle_trace(name):
 
             traces[id] = {'id': id,
                           'parent': parent,
-                          'spec': full_name,
+                          'spec': Symbol(func_name),
                           'args': arg_list,
                           'retlist': ['swank-trace-dialog:still-inside'],
                           'level': level}

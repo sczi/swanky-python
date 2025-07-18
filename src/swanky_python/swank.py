@@ -424,7 +424,8 @@ def kill_nth_thread(n):
 
 @defslimefun
 def find_definitions_for_emacs(name):
-    if object := resolve_name(name):
+    object, _module = resolve_name(name)
+    if object:
         if location := find_definition_for_thing((object, True)):
             return [["", location]]
 

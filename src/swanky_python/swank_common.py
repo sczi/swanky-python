@@ -314,13 +314,19 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
 
 
 def resolve_name(name):
-    """Try to return object for partially or fully qualified name."""
-    for name in [name,
-                 module + '.' + name,
-                 'builtins.' + name]:
+    """Try to return (object, module_name) for partially or fully qualified name."""
+    for mod in ('', module, 'builtins'):
         try:
-            return pkgutil.resolve_name(name)
+            if not mod:
+                mod, _name = name.rsplit('.', maxsplit=1)
+                if mod not in sys.modules:
+                    mod = pkgutil.resolve_name(mod).__module__
+                full_name = name
+            else:
+                full_name = mod + '.' + name
+
+            return pkgutil.resolve_name(full_name), mod
         except Exception:
             continue
 
-    return None
+    return None, None
