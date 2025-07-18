@@ -19,7 +19,7 @@ from more_itertools.recipes import nth
 from psutil import Process
 from sexpdata import Symbol
 
-from . import debugger, inspector, server, swank_common
+from . import debugger, inspector, server, swank_common, swank_help
 from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, _keyword_list, defslimefun, emacs_location,
@@ -436,3 +436,13 @@ def find_definitions_for_emacs(name):
 @defslimefun
 def asdf_system_directory(name):
     return str(importlib.metadata.distribution(name)._path)
+
+
+@defslimefun
+def operate_on_system_for_emacs(name, op_type):
+    if op_type == Symbol('load-op'):
+        for package in swank_help.distribution_packages[name]:
+            importlib.import_module(package)
+        return [Symbol(':compilation-result'), None, True, 0, None, None]
+    else:
+        raise Exception("unimplemented")
