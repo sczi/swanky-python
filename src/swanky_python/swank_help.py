@@ -105,7 +105,7 @@ def read_emacs_symbol_info(symbol, type=None):
     if type == Symbol(':class'):
         return dict_to_alist(common_properties
                              | {'slots': _get_slots(obj),
-                                'methods': [dict_to_alist({'name': Symbol(name),
+                                'methods': [dict_to_alist({'name': Symbol(symbol + '.' + name),
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
