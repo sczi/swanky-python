@@ -1,5 +1,6 @@
 import _thread
 import asyncio
+import importlib
 import inspect
 import io
 import logging
@@ -430,3 +431,8 @@ def find_definitions_for_emacs(name):
             return [["", location]]
 
     return None
+
+
+@defslimefun
+def asdf_system_directory(name):
+    return str(importlib.metadata.distribution(name)._path)
