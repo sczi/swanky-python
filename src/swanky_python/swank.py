@@ -23,7 +23,7 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (Abort, _keyword_list, defslimefun, emacs_location,
-                           filename_to_module_name, pydict, python_eval, repr,
+                           filename_to_module_name, python_eval, repr,
                            resolve_name, swank_send)
 from .swank_repl import module_string_for_prompt
 
@@ -257,7 +257,7 @@ def compile_file_for_emacs(filename, load=False):
 @defslimefun
 def load_file(filename):
     with open(filename) as f:
-        exec(compile(f.read(), filename, 'exec'), *pydict())
+        python_eval(f.read(), filename=filename)
 
 
 @defslimefun

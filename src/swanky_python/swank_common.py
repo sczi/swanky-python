@@ -9,7 +9,8 @@ import re
 import reprlib
 import sys
 import threading
-from collections import namedtuple
+import weakref
+from collections import defaultdict, namedtuple
 from dataclasses import dataclass
 from io import StringIO
 from typing import Any
@@ -18,7 +19,7 @@ import sexpdata
 from sexpdata import Symbol
 
 from . import debugger
-from .IPython.autoreload import ModuleReloader
+from .IPython.autoreload import update_generic
 
 presentations: list[Any] = []
 last_result = None
@@ -30,10 +31,7 @@ connection = module = initial_module = thread = id = event_loop = None
 
 repl_source: list[str] = []
 
-reloader = ModuleReloader()
-reloader.enabled = True
-reloader.check_all = True
-loaded_modules = set(sys.modules)
+all_old_objects = defaultdict(lambda: defaultdict(set))
 
 repr = reprlib.Repr(maxlevel=32, maxtuple=500, maxlist=1000, maxarray=1000,
                     maxdict=1000, maxfrozenset=1000, maxdeque=1000,
@@ -211,10 +209,9 @@ def get_repl_source(filename):
         return repl_source[int(m[1])]
 
 
-def python_eval(string, globals=None, locals=None):
+def python_eval(string, globals=None, locals=None, *, filename=None):
     global last_result
     last_expr, result, io_output = None, None, ""
-    reloader.check()
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
@@ -225,11 +222,18 @@ def python_eval(string, globals=None, locals=None):
         locals = globals
     globals['__swank_presentations__'] = presentations
     globals['_'] = last_result
+    old_objects = all_old_objects[globals['__name__']]
+    for name, obj in globals.items():
+        try:
+            old_objects[name].add(weakref.ref(obj))
+        except TypeError:
+            pass
 
     logging.info("evaling: %s", string)
 
-    filename = f"<repl source #{len(repl_source)}>"
-    repl_source.append(string)
+    if not filename:
+        filename = f"<repl source #{len(repl_source)}>"
+        repl_source.append(string)
 
     parsed = ast.parse(string, filename)
     if parsed.body and isinstance(parsed.body[-1], ast.Expr):
@@ -247,19 +251,26 @@ def python_eval(string, globals=None, locals=None):
     if result is not None:
         last_result = result
 
-    update_module_times()
+    def same_name(obj1, obj2):
+        try:
+            return obj1.__module__ == obj2.__module__ and obj1.__qualname__ == obj2.__qualname__
+        except AttributeError:
+            return False
+
+    # autoreload
+    for name, new_obj in globals.items():
+        try:
+            if weakref.ref(new_obj) not in old_objects[name]:
+                for old_weakref in list(old_objects[name]):
+                    if old_obj := old_weakref():
+                        if same_name(old_obj, new_obj):
+                            logging.info(f"updating: {name}")
+                            update_generic(old_obj, new_obj)
+                    else:
+                        old_objects[name].remove(old_weakref)
+        except TypeError:
+            continue
     return result
-
-
-def update_module_times():
-    """Cache modification times to know when to reload modules."""
-    newly_loaded_modules = set(sys.modules) - loaded_modules
-    for modname in newly_loaded_modules:
-        _, pymtime = reloader.filename_and_mtime(sys.modules[modname])
-        if pymtime is not None:
-            reloader.modules_mtimes[modname] = pymtime
-
-    loaded_modules.update(newly_loaded_modules)
 
 
 def _keyword_list(*strings):
