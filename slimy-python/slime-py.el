@@ -141,13 +141,6 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 (advice-add 'slime-show-source-location :around 'slime-py--show-source-location)
 
-(defun slime-py-set-buffer-package ()
-  "Set `slime-buffer-package' to the filename.
-On the python side it will translate filename to module name."
-  (setq slime-buffer-package (buffer-file-name)))
-
-(add-hook 'python-mode-hook 'slime-py-set-buffer-package)
-
 (defclass slime-py--filter-option (transient-switch)
   ((format :initform " %k %d")
    (argument :initform ""))
@@ -233,6 +226,11 @@ pathlib.Path('%s').write_text(str(port))
 (advice-add 'slime-qualify-cl-symbol-name :override #'identity)
 
 (setq slime-help-parse-docstrings nil)
+
+;; On the python side it will translate filename to module name.
+(advice-add 'slime-repl-init :after
+            (lambda (&rest _args)
+              (setq slime-find-buffer-package-function 'buffer-file-name)))
 
 (define-slime-contrib slime-py
   "SLIME support for python"
