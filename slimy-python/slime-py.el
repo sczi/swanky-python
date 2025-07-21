@@ -232,6 +232,13 @@ pathlib.Path('%s').write_text(str(port))
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'buffer-file-name)))
 
+(defun slime-py--repl-set-package (_package)
+  "Get python modulename for current filename, to use as default choice."
+  (interactive (list (let* ((p (slime-eval `(swank::guess-package ,(slime-current-package))))
+                            (p (and (not (equal p (slime-lisp-package))) p)))
+                       (slime-read-package-name "Package: " p)))))
+(advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
