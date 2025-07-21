@@ -10,7 +10,7 @@ from sexpdata import Symbol
 from . import swank_common
 from .swank_common import defslimefun, safe_str
 
-inspector_state, inspector_history = None, []
+inspector_state, inspector_history, history_ids = None, [], set()
 
 
 @dataclass
@@ -136,8 +136,9 @@ def inspect_object(object):
     else:
         inspector_state = InspectorState(object, True, previous=None)
 
-    if object not in inspector_history:
+    if id(object) not in history_ids:
         inspector_history.append(object)
+        history_ids.add(id(object))
 
     if inspector_state.previous:
         inspector_state.previous.next = inspector_state

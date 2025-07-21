@@ -16,8 +16,6 @@
   just using wat, can use emacs text properties in this and inspector?
 
 * swank features
-- autoreload
-  add options from ipython, to exclude or always reload modules
 - compilation
   report compilation notes rather than just catching SyntaxError in backtrace
 - flow control
@@ -34,7 +32,9 @@
   + trace variables also
   + rest of swank trace dialog functions
 - inspector
-  custom views for other objects, check all defimplementations of inspect-object
+  + custom views for other objects, check all defimplementations of inspect-object
+  + implement inspector-history
+    have the objects be links to inspect rather than plaintext
 - eval commands
   negative and prefix arg should copy output to kill ring or write to buffer
 
