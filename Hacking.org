@@ -1,8 +1,5 @@
 #+title: Hacking
 
-* next features
-- retest autoreload
-
 * Doc features
 - autodoc
   needs modification on elisp side to send the right text
