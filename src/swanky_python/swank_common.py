@@ -13,13 +13,14 @@ import weakref
 from collections import defaultdict, namedtuple
 from dataclasses import dataclass
 from io import StringIO
+from types import CodeType, FunctionType
 from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
 
 from . import debugger
-from .IPython.autoreload import update_generic
+from .IPython.autoreload import isinstance2, update_generic
 
 presentations: list[Any] = []
 last_result = None
@@ -32,6 +33,11 @@ connection = module = initial_module = thread = id = event_loop = None
 repl_source: list[str] = []
 
 all_old_objects = defaultdict(lambda: defaultdict(set))
+
+# needs to be a dict to keep a reference to function, so that it will stay alive
+# in autoreload's old_objects, which holds weakrefs, so autoreload can
+# automatically untrace the old function and trace the new
+traced_funcs: dict[CodeType, FunctionType] = {}
 
 repr = reprlib.Repr(maxlevel=32, maxtuple=500, maxlist=1000, maxarray=1000,
                     maxdict=1000, maxfrozenset=1000, maxdeque=1000,
@@ -265,6 +271,12 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
                     if old_obj := old_weakref():
                         if same_name(old_obj, new_obj):
                             logging.info(f"updating: {name}")
+
+                            if isinstance2(old_obj, new_obj, FunctionType):
+                                if old_obj.__code__ in traced_funcs:
+                                    del traced_funcs[old_obj.__code__]
+                                    traced_funcs[new_obj.__code__] = new_obj
+
                             update_generic(old_obj, new_obj)
                     else:
                         old_objects[name].remove(old_weakref)

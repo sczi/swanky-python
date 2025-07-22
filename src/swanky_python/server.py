@@ -98,6 +98,18 @@ def start(port=0):
         logging.warn("swank is already running")
         return
 
+    tool_name = sys.monitoring.get_tool(3)
+    if tool_name is None:
+        sys.monitoring.use_tool_id(3, "swank")
+    elif tool_name != "swank":
+        raise Exception("sys.monitoring tool id 3 is already in use")
+    sys.monitoring.register_callback(3, sys.monitoring.events.PY_START,
+                                     swank_trace_dialog.trace_entry)
+    sys.monitoring.register_callback(3, sys.monitoring.events.PY_RETURN,
+                                     swank_trace_dialog.trace_return)
+    sys.monitoring.register_callback(3, sys.monitoring.events.PY_UNWIND,
+                                     swank_trace_dialog.trace_unwind)
+
     swank_common.initial_module = inspect.currentframe().f_back.f_globals.get('__name__', '__main__')
 
     try:
@@ -115,3 +127,4 @@ def start(port=0):
 
 def stop():
     swank_common.connection.close()
+    sys.monitoring.free_tool_id(3)
