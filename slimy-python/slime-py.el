@@ -239,6 +239,26 @@ pathlib.Path('%s').write_text(str(port))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
 
+(setq slime-words-of-encouragement
+      (append slime-words-of-encouragement
+              '("Beautiful is better than ugly."
+                "Explicit is better than implicit."
+                "Simple is better than complex."
+                "Complex is better than complicated."
+                "Flat is better than nested."
+                "Sparse is better than dense."
+                "Readability counts."
+                "Special cases aren't special enough to break the rules."
+                "Practicality beats purity."
+                "Errors should never pass silently — unless explicitly silenced."
+                "In the face of ambiguity, refuse the temptation to guess."
+                "There should be one-- and preferably only one --obvious way to do it."
+                "Now is better than never."
+                "Never is often better than *right* now."
+                "If the implementation is hard to explain, it's a bad idea."
+                "If the implementation is easy to explain, it may be a good idea."
+                "Namespaces are one honking great idea -- let's do more of those!")))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
