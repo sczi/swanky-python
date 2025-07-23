@@ -18,9 +18,11 @@ def trace_entry(code, _instruction_offset):
         id = next(id_gen)
         level = len(traced_funcs_stack)
         parent = traced_funcs_stack[-1] if level > 0 else None
-        arg_list = [locals[arg] for arg in args + (varargs or [])]
+        arg_list = [locals[arg] for arg in args]
+        if varargs:
+            arg_list += locals[varargs]
         if keywords:
-            arg_list += [[key, locals[key]] for key in keywords]
+            arg_list += [[key, locals[key]] for key in locals[keywords]]
 
         traces[id] = {'id': id,
                       'parent': parent,
