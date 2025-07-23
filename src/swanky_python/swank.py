@@ -305,8 +305,11 @@ def init_inspector(string, _definition=None):
 
 
 @defslimefun
-def _guess_package(filename):
-    return filename_to_module_name(filename)
+def _guess_package(name):
+    if name in sys.modules:
+        return name
+    else:
+        return filename_to_module_name(name)
 
 
 @defslimefun
