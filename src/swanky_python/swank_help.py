@@ -91,6 +91,13 @@ def _get_slots(cls):
             for name in names]
 
 
+def safe_signature(obj):
+    try:
+        return str(inspect.signature(obj))
+    except ValueError:
+        return obj.__text_signature__
+
+
 @defslimefun
 def read_emacs_symbol_info(symbol, type=None):
     obj, module = resolve_name(symbol)
@@ -117,7 +124,7 @@ def read_emacs_symbol_info(symbol, type=None):
                                 'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()]})
     elif type == Symbol(':function'):
         return dict_to_alist(common_properties
-                             | {'args': str(inspect.signature(obj))})
+                             | {'args': safe_signature(obj)})
     elif type == Symbol(':variable'):
         del common_properties['documentation']
         return dict_to_alist(common_properties
