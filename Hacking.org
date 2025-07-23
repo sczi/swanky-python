@@ -1,8 +1,5 @@
 #+title: Hacking
 
-* Doc features
-- autodoc
-  needs modification on elisp side to send the right text
 
 * swank functions
 - swank::menu-choices-for-presentation-id

@@ -308,6 +308,16 @@ def dict_to_alist(d):
     return [Cons(Symbol(':' + key), value) for key, value in d.items()]
 
 
+def jedi_location(string, position):
+    """Returns 1-based [line, col] for the position in string."""
+    substr = string[:position]
+    line = 1 + substr.count('\n')
+    if line == 1:
+        return [line, position]
+    else:
+        return [line, position - substr.rindex('\n') - 1]
+
+
 def emacs_position(filename, line, col=0):
     """Returns point for emacs for a given file, line, and column."""
     if source := get_repl_source(filename):
