@@ -96,7 +96,10 @@ def read_emacs_symbol_info(symbol, type=None):
     obj, module = resolve_name(symbol)
 
     if type is None:
-        return [dict_to_alist({'type': _symbol_type(obj)})]
+        if module:
+            return [dict_to_alist({'type': _symbol_type(obj)})]
+        else:
+            return
 
     common_properties = {'symbol': Symbol(symbol),
                          'name': symbol,
