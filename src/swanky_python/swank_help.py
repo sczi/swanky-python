@@ -98,7 +98,7 @@ def read_emacs_symbol_info(symbol, type=None):
     if type is None:
         return [dict_to_alist({'type': _symbol_type(obj)})]
 
-    common_properties = {'symbol': symbol,
+    common_properties = {'symbol': Symbol(symbol),
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}
