@@ -260,6 +260,22 @@ pathlib.Path('%s').write_text(str(port))
                 (t (- (point) start))))))
 (advice-add 'slime-autodoc--parse-context :override 'slime-py-surrounding-statement)
 
+(defun slime-py--fontify (string)
+  "Fontify STRING as `font-lock-mode' does in Python mode."
+  (with-temp-buffer
+    (insert string)
+    (delay-mode-hooks (python-mode))
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (when (re-search-forward "===> \\(\\(.\\|\n\\)*\\) <===" nil t)
+      (let ((highlight (match-string 1)))
+        (replace-match "")
+        (slime-insert-propertized '(face eldoc-highlight-function-argument)
+                                  highlight)))
+    (buffer-string)))
+
+(advice-add 'slime-autodoc--fontify :override 'slime-py--fontify)
+
 (setq slime-words-of-encouragement
       (append slime-words-of-encouragement
               '("Beautiful is better than ugly."
