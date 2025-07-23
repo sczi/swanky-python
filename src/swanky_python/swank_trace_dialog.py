@@ -12,7 +12,7 @@ traced_funcs_stack = []
 
 
 def trace_entry(code, _instruction_offset):
-    if code in traced_funcs:
+    if func := traced_funcs.get(code):
         frame = inspect.currentframe().f_back
         args, varargs, keywords, locals = inspect.getargvalues(frame)
         id = next(id_gen)
@@ -26,7 +26,7 @@ def trace_entry(code, _instruction_offset):
 
         traces[id] = {'id': id,
                       'parent': parent,
-                      'spec': Symbol(code.co_name),
+                      'spec': Symbol(func.__qualname__),
                       'args': arg_list,
                       'retlist': ['swank-trace-dialog:still-inside'],
                       'level': level}
@@ -46,10 +46,10 @@ def trace_unwind(code, _instruction_offset, exception):
 
 
 def untrace(code):
-    del traced_funcs[code]
+    func = traced_funcs.pop(code)
     if not traced_funcs:
         monitoring.set_events(3, monitoring.events.NO_EVENTS)
-    return f"{code.co_name} is now untraced for trace dialog"
+    return f"{func.__qualname__} is now untraced for trace dialog"
 
 
 @defslimefun
@@ -64,7 +64,7 @@ def dialog_toggle_trace(name):
         monitoring.set_events(3, monitoring.events.PY_START
                               | monitoring.events.PY_RETURN
                               | monitoring.events.PY_UNWIND)
-        return f"{code.co_name} is now traced for trace dialog"
+        return f"{func.__qualname__} is now traced for trace dialog"
 
 
 def trace_elisp(id):
