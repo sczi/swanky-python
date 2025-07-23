@@ -3,26 +3,15 @@ import sys
 import threading
 import traceback
 from collections import namedtuple
-from dataclasses import dataclass
 from itertools import takewhile
-from types import FrameType
 
+from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import server, swank_common
+from .swank_common import Backtrace, backtraces, defslimefun
 
 initial_frame_count = 20
-
-
-@dataclass
-class Backtrace:
-    exception: Exception
-    frames: list[FrameType]
-    id: int
-
-
-# mapping of thread id to backtrace info
-backtraces: dict[int, Backtrace] = {}
 
 
 def debugger_info_for_emacs(start, end):
@@ -80,6 +69,11 @@ def frame_locals(id):
         yield {'name': key,
                'id': 0,
                'value': swank_common.repr(value)}
+
+
+@defslimefun('swank/backend')
+def frame_var_value(frame_id, var_id):
+    return nth(backtraces[swank_common.thread].frames[frame_id].f_locals.values(), var_id)
 
 
 def start_debugger(exception, native_id, frames):

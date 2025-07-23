@@ -13,13 +13,12 @@ import weakref
 from collections import defaultdict, namedtuple
 from dataclasses import dataclass
 from io import StringIO
-from types import CodeType, FunctionType
+from types import CodeType, FrameType, FunctionType
 from typing import Any
 
 import sexpdata
 from sexpdata import Symbol
 
-from . import debugger
 from .IPython.autoreload import isinstance2, update_generic
 
 presentations: list[Any] = []
@@ -38,6 +37,17 @@ all_old_objects = defaultdict(lambda: defaultdict(set))
 # in autoreload's old_objects, which holds weakrefs, so autoreload can
 # automatically untrace the old function and trace the new
 traced_funcs: dict[CodeType, FunctionType] = {}
+
+
+@dataclass
+class Backtrace:
+    exception: Exception
+    frames: list[FrameType]
+    id: int
+
+
+# mapping of thread id to backtrace info
+backtraces: dict[int, Backtrace] = {}
 
 repr = reprlib.Repr(maxlevel=32, maxtuple=500, maxlist=1000, maxarray=1000,
                     maxdict=1000, maxfrozenset=1000, maxdeque=1000,
@@ -160,17 +170,12 @@ def pydict():
     """Return the __dict__ of attributes for the current module."""
     try:
         if m := re.fullmatch(r"\[frame #(\d+) in thread #(\d+)\]", module):
-            frame = debugger.backtraces[int(m[2])].frames[int(m[1])]
+            frame = backtraces[int(m[2])].frames[int(m[1])]
             return [frame.f_globals, frame.f_locals]
         else:
             return [sys.modules[module].__dict__, None]
     except KeyError:
         raise Abort(f"module not found: {module}")
-
-
-@defslimefun('swank/backend')
-def frame_var_value(frame_id, var_id):
-    return list(debugger.backtraces[thread].frames[frame_id].f_locals.values())[var_id]
 
 
 @dataclass
