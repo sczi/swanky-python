@@ -9,7 +9,7 @@ from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import server, swank_common
-from .swank import interactive_eval
+from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
                            emacs_location, repr, swank_send)
 
@@ -135,6 +135,12 @@ def frame_source_location(frame_id):
 @defslimefun('swank')
 def invoke_nth_restart_for_emacs(_level, _n):
     sldb_abort()
+
+
+@defslimefun('swank')
+def inspect_frame_var(frame, var):
+    return inspect_presentation([Symbol(':frame-var'), swank_common.thread, frame, var],
+                                True)
 
 
 def excepthook(args):
