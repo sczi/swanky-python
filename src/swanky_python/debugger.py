@@ -9,11 +9,14 @@ from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import server, swank_common
-from .swank_common import Backtrace, backtraces, defslimefun, repr
+from .swank import interactive_eval
+from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
+                           emacs_location, repr, swank_send)
 
 initial_frame_count = 20
 
 
+@defslimefun('swank')
 def debugger_info_for_emacs(start, end):
     return [debugger_condition_for_emacs(),
             format_restarts_for_emacs(),
@@ -59,6 +62,7 @@ def format_frame_funcall(frame):
     return f"{func_name}({', '.join(arglist)})"
 
 
+@defslimefun('swank')
 def backtrace(start, end):
     for frame_no, frame in enumerate(backtraces[swank_common.thread].frames[start:end], start=start):
         yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
@@ -87,6 +91,50 @@ def start_debugger(exception, native_id, frames):
     swank_common.swank_send([Symbol(':debug'), swank_common.thread, 1,
                              *debugger_info_for_emacs(0, initial_frame_count)])
     swank_common.swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
+
+
+@defslimefun('swank')
+def sldb_abort():
+    swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
+    swank_send([Symbol(':debug-return'), swank_common.thread, 1, False])
+    swank_common.id = backtraces[swank_common.thread].id
+    msg = repr(backtraces[swank_common.thread].exception)
+    del backtraces[swank_common.thread]
+    raise Abort(msg)
+
+
+@defslimefun('swank')
+def throw_to_toplevel():
+    sldb_abort()
+
+
+@defslimefun('swank')
+def eval_string_in_frame(string, frame_id, package):
+    frame = backtraces[swank_common.thread].frames[frame_id]
+    return interactive_eval(string, frame.f_globals, frame.f_locals)
+
+
+@defslimefun('swank')
+def frame_package_name(frame_id):
+    return backtraces[swank_common.thread].frames[frame_id].f_globals['__name__']
+
+
+@defslimefun('swank')
+def frame_locals_and_catch_tags(frame_id):
+    return [frame_locals(frame_id), None]
+
+
+@defslimefun('swank')
+def frame_source_location(frame_id):
+    info = inspect.getframeinfo(backtraces[swank_common.thread].frames[frame_id])
+
+    return emacs_location(info.filename, info.positions.lineno, info.positions.col_offset,
+                          info.positions.end_lineno, info.positions.end_col_offset)
+
+
+@defslimefun('swank')
+def invoke_nth_restart_for_emacs(_level, _n):
+    sldb_abort()
 
 
 def excepthook(args):

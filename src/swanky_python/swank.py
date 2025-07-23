@@ -19,12 +19,15 @@ from psutil import Process
 from sexpdata import Symbol
 
 from . import debugger, inspector, server, swank_common, swank_help
-from .debugger import frame_locals, start_debugger
 from .inspector import inspect_object, reset_inspector
-from .swank_common import (Abort, _keyword_list, defslimefun, emacs_location,
-                           filename_to_module_name, jedi_location, pydict,
-                           python_eval, repr, resolve_name, swank_send)
+from .swank_common import (_keyword_list, backtraces, defslimefun,
+                           emacs_location, filename_to_module_name,
+                           jedi_location, pydict, python_eval, repr,
+                           resolve_name)
 from .swank_repl import module_string_for_prompt
+
+async_task_list = []
+list_threads_mode = 'threads'
 
 
 @defslimefun
@@ -89,7 +92,7 @@ def lookup_presented_object(id):
             return swank_common.presentations[id], True
         elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
             _thread_id, frame, index = id[1:]
-            return nth(debugger.backtraces[swank_common.thread].frames[frame].f_locals.values(), index), True
+            return nth(backtraces[swank_common.thread].frames[frame].f_locals.values(), index), True
     except IndexError:
         return None, False
 
@@ -219,21 +222,6 @@ def _from_string(string):
 
 
 @defslimefun
-def sldb_abort():
-    swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
-    swank_send([Symbol(':debug-return'), swank_common.thread, 1, False])
-    swank_common.id = debugger.backtraces[swank_common.thread].id
-    msg = repr(debugger.backtraces[swank_common.thread].exception)
-    del debugger.backtraces[swank_common.thread]
-    raise Abort(msg)
-
-
-@defslimefun
-def throw_to_toplevel():
-    sldb_abort()
-
-
-@defslimefun
 def interactive_eval(string, globals=None, locals=None):
     return "=> " + repr(python_eval(string, globals, locals))
 
@@ -241,30 +229,6 @@ def interactive_eval(string, globals=None, locals=None):
 @defslimefun
 def interactive_eval_region(string):
     return interactive_eval(string)
-
-
-@defslimefun
-def eval_string_in_frame(string, frame_id, package):
-    frame = debugger.backtraces[swank_common.thread].frames[frame_id]
-    return interactive_eval(string, frame.f_globals, frame.f_locals)
-
-
-@defslimefun
-def frame_package_name(frame_id):
-    return debugger.backtraces[swank_common.thread].frames[frame_id].f_globals['__name__']
-
-
-@defslimefun
-def frame_locals_and_catch_tags(frame_id):
-    return [frame_locals(frame_id), None]
-
-
-@defslimefun
-def frame_source_location(frame_id):
-    info = inspect.getframeinfo(debugger.backtraces[swank_common.thread].frames[frame_id])
-
-    return emacs_location(info.filename, info.positions.lineno, info.positions.col_offset,
-                          info.positions.end_lineno, info.positions.end_col_offset)
 
 
 @defslimefun
@@ -276,16 +240,6 @@ def compile_file_for_emacs(filename, load=False):
 def load_file(filename):
     with open(filename) as f:
         python_eval(f.read(), filename=filename)
-
-
-@defslimefun
-def backtrace(start, end):
-    return debugger.backtrace(start, end)
-
-
-@defslimefun
-def debugger_info_for_emacs(start, end):
-    return debugger.debugger_info_for_emacs(start, end)
 
 
 @defslimefun
@@ -304,11 +258,6 @@ def set_package(name):
     if '/' in name:
         name = filename_to_module_name(name)
     return [name, module_string_for_prompt(name)]
-
-
-@defslimefun
-def invoke_nth_restart_for_emacs(_level, _n):
-    sldb_abort()
 
 
 @defslimefun
@@ -383,9 +332,6 @@ def _task_status(task):
             return "running"
 
 
-async_task_list = []
-
-
 def async_task_info():
     yield _keyword_list('name', 'status', 'coroutine')
     global async_task_list
@@ -397,9 +343,6 @@ def async_task_info():
             coro_name = task.get_coro().cr_code.co_name
 
         yield [task.get_name(), _task_status(task), coro_name]
-
-
-list_threads_mode = 'threads'
 
 
 @defslimefun
@@ -428,12 +371,14 @@ def debug_nth_thread(n):
         except KeyError:
             raise Exception("Frame not found for thread.")
         swank_common.id = None
-        start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
-                       [frame for frame, _lineno in traceback.walk_stack(frame)])
+        debugger.start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
+                                [frame for frame, _lineno in traceback.walk_stack(frame)])
     else:
         task = async_task_list[n]
         swank_common.id = None
-        start_debugger(Exception("Interrupt from Emacs"), swank_common.thread, reversed(task.get_stack()))
+        debugger.start_debugger(Exception("Interrupt from Emacs"),
+                                swank_common.thread,
+                                reversed(task.get_stack()))
 
 
 @defslimefun
