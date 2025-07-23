@@ -227,10 +227,16 @@ pathlib.Path('%s').write_text(str(port))
 
 (setq slime-help-parse-docstrings nil)
 
-;; On the python side it will translate filename to module name.
+(defun slime-py-find-buffer-package ()
+  "Return the python module for current buffer."
+  (if (derived-mode-p 'python-mode)
+      ;; On the python side it will translate filename to module name.
+      (buffer-file-name)
+    (slime-lisp-package)))
+
 (advice-add 'slime-repl-init :after
             (lambda (&rest _args)
-              (setq slime-find-buffer-package-function 'buffer-file-name)))
+              (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
