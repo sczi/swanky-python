@@ -9,7 +9,7 @@ from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import server, swank_common
-from .swank_common import Backtrace, backtraces, defslimefun
+from .swank_common import Backtrace, backtraces, defslimefun, repr
 
 initial_frame_count = 20
 
@@ -42,7 +42,7 @@ def safe_str(obj):
     try:
         return str(obj)
     except Exception:
-        return swank_common.repr(obj)
+        return repr(obj)
 
 
 def format_frame_funcall(frame):
