@@ -12,7 +12,6 @@ import traceback
 from datetime import timedelta
 from pprint import pprint
 
-import jedi
 import wat
 from more_itertools.recipes import nth
 from psutil import Process
@@ -22,8 +21,8 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name,
-                           jedi_location, python_eval, repr, resolve_name,
-                           safe_signature)
+                           jedi_interpreter, jedi_location, python_eval, repr,
+                           resolve_name, safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -111,14 +110,29 @@ def pprint_inspector_part(part):
 
 
 @defslimefun
-def fuzzy_completions(prefix, module):
+def fuzzy_completion_selected(_original_string, _completion):
+    """This function exists to allow optimizing the completion sort order based on
+    the completions the user selects. Not implemented yet."""
+
+
+@defslimefun
+def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     """Use jedi to get completions."""
+    if '.' in prefix:
+        name_start, _ = prefix.rsplit('.', maxsplit=1)
+        name_start += '.'
+    else:
+        name_start = ""
+
     try:
-        completions = [(completion.name, None, None, completion.type)
-                       for completion in jedi.Script(code=prefix).complete(1, len(prefix), fuzzy=True)]
+        completions = [(name_start + completion.name, None, None, completion.type)
+                       for completion in jedi_interpreter(prefix).complete(1, len(prefix), fuzzy=True)]
     except Exception:
         logging.exception("jedi failed to complete: %s", prefix)
         completions = []
+
+    if limit:
+        completions = completions[:limit]
 
     return [completions,
             # interrupted-p always nil
@@ -202,9 +216,7 @@ def autodoc(context, *, print_right_margin=None):
                 position += 1
             statement = statement[:position] + ' ' + statement[position:]
 
-        namespaces = [namespace for namespace in pydict() if namespace]
-        i = jedi.Interpreter(statement, namespaces)
-        signatures = i.get_signatures(*jedi_location(statement, position))
+        signatures = jedi_interpreter(statement).get_signatures(*jedi_location(statement, position))
         if signatures:
             signature = signatures[0]
             if signature.index is not None:

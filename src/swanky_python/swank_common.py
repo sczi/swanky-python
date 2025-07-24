@@ -17,11 +17,13 @@ from io import StringIO
 from types import CodeType, FrameType, FunctionType
 from typing import Any
 
+import jedi
 import sexpdata
 from sexpdata import Symbol
 
 from .IPython.autoreload import isinstance2, update_generic
 
+jedi.settings.case_insensitive_completion = False
 presentations: list[Any] = []
 last_result = None
 
@@ -379,3 +381,8 @@ def resolve_name(name, mod=None):
             continue
 
     return None, None
+
+
+def jedi_interpreter(string):
+    namespaces = [namespace for namespace in pydict() if namespace]
+    return jedi.Interpreter(string, namespaces)

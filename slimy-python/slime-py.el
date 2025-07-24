@@ -225,7 +225,8 @@ pathlib.Path('%s').write_text(str(port))
 
 (advice-add 'slime-qualify-cl-symbol-name :override #'identity)
 
-(setq slime-help-parse-docstrings nil)
+(setopt slime-help-parse-docstrings nil
+        slime-company-after-completion nil)
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -299,7 +300,8 @@ pathlib.Path('%s').write_text(str(port))
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
-  (:license "GPL"))
+  (:license "GPL")
+  (:slime-dependencies slime-help sldb-source-eval))
 
 (provide 'slime-py)
 ;;; slime-py.el ends here
