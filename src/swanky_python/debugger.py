@@ -9,9 +9,10 @@ from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import server, swank_common
+from .inspector import inspect_object, reset_inspector
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
-                           emacs_location, repr, swank_send)
+                           emacs_location, python_eval, repr, swank_send)
 
 initial_frame_count = 20
 
@@ -141,6 +142,14 @@ def invoke_nth_restart_for_emacs(_level, _n):
 def inspect_frame_var(frame, var):
     return inspect_presentation([Symbol(':frame-var'), swank_common.thread, frame, var],
                                 True)
+
+
+@defslimefun('swank')
+def inspect_in_frame(string, index):
+    frame = backtraces[swank_common.thread].frames[index]
+    obj = python_eval(string, frame.f_globals, frame.f_locals)
+    reset_inspector()
+    return inspect_object(obj)
 
 
 def excepthook(args):
