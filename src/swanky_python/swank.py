@@ -222,13 +222,13 @@ def _from_string(string):
 
 
 @defslimefun
-def interactive_eval(string, globals=None, locals=None):
+def interactive_eval(string, _lines, _width, globals=None, locals=None):
     return "=> " + repr(python_eval(string, globals, locals))
 
 
 @defslimefun
-def interactive_eval_region(string):
-    return interactive_eval(string)
+def interactive_eval_region(string, lines, width):
+    return interactive_eval(string, lines, width)
 
 
 @defslimefun

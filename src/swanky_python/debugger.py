@@ -109,9 +109,9 @@ def throw_to_toplevel():
 
 
 @defslimefun('swank')
-def eval_string_in_frame(string, frame_id, package):
+def eval_string_in_frame(string, frame_id, package, _lines, _width):
     frame = backtraces[swank_common.thread].frames[frame_id]
-    return interactive_eval(string, frame.f_globals, frame.f_locals)
+    return interactive_eval(string, globals=frame.f_globals, locals=frame.f_locals)
 
 
 @defslimefun('swank')
