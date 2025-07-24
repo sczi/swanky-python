@@ -157,8 +157,8 @@ def filename_to_module_name(filename):
     # empty string in sys.path means current directory
     paths = [path if path else os.getcwd() for path in sys.path]
     if matches := [path for path in paths if filename.startswith(path)]:
-        longest_prefix = max(matches)
-        return filename.removeprefix(longest_prefix) \
+        shortest_prefix = min(matches)
+        return filename.removeprefix(shortest_prefix) \
                        .removeprefix('/')            \
                        .removesuffix('.py')          \
                        .replace('/', '.')
