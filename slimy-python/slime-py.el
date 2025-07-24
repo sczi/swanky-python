@@ -274,8 +274,14 @@ pathlib.Path('%s').write_text(str(port))
         (slime-insert-propertized '(face eldoc-highlight-function-argument)
                                   highlight)))
     (buffer-string)))
-
 (advice-add 'slime-autodoc--fontify :override 'slime-py--fontify)
+
+(defun slime-py--company-doc (candidate)
+  "Show help for CANDIDATE."
+  (save-selected-window
+    (slime-help-symbol candidate)
+    (current-buffer)))
+(advice-add 'slime-company--doc-buffer :override 'slime-py--company-doc)
 
 (setq slime-words-of-encouragement
       (append slime-words-of-encouragement
