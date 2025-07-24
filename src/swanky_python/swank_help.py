@@ -9,7 +9,8 @@ from packaging.requirements import Requirement
 from sexpdata import Symbol
 
 from .inspector import isdunder
-from .swank_common import defslimefun, dict_to_alist, resolve_name, safe_str
+from .swank_common import (defslimefun, dict_to_alist, resolve_name,
+                           safe_signature, safe_str)
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -89,13 +90,6 @@ def _get_slots(cls):
                           | ({'documentation': str(annotations[name])}
                              if name in annotations else {}))
             for name in names]
-
-
-def safe_signature(obj):
-    try:
-        return str(inspect.signature(obj))
-    except ValueError:
-        return obj.__text_signature__
 
 
 @defslimefun

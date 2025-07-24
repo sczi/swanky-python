@@ -22,8 +22,8 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name,
-                           jedi_location, pydict, python_eval, repr,
-                           resolve_name)
+                           jedi_location, python_eval, repr, resolve_name,
+                           safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -128,9 +128,10 @@ def fuzzy_completions(prefix, module):
 @defslimefun
 def operator_arglist(name, module):
     """Returns the arglist if name is a function."""
-    name += "("
-    if signatures := jedi.Script(code=name).get_signatures(1, len(name)):
-        return signatures[0].to_string()
+    obj, _module = resolve_name(name, module)
+    if callable(obj):
+        if sig := safe_signature(obj):
+            return name + str(sig)
 
 
 @defslimefun

@@ -1,5 +1,6 @@
 import ast
 import contextlib
+import inspect
 import io
 import logging
 import operator
@@ -59,6 +60,13 @@ def safe_str(obj):
         return str(obj)
     except Exception:
         return repr(obj)
+
+
+def safe_signature(obj):
+    try:
+        return str(inspect.signature(obj))
+    except ValueError:
+        return obj.__text_signature__
 
 
 def lisp_name(func, package=None):
@@ -351,19 +359,22 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
     return location
 
 
-def resolve_name(name):
+def resolve_name(name, mod=None):
     """Try to return (object, module_name) for partially or fully qualified name."""
-    for mod in ('', module, 'builtins'):
+    if mod is None:
+        mod = module
+
+    for m in ('', mod, 'builtins'):
         try:
-            if mod:
-                full_name = mod + '.' + name
+            if m:
+                full_name = m + '.' + name
             else:
-                mod, _name = name.rsplit('.', maxsplit=1)
-                if mod not in sys.modules:
-                    mod = pkgutil.resolve_name(mod).__module__
+                m, _name = name.rsplit('.', maxsplit=1)
+                if m not in sys.m:
+                    m = pkgutil.resolve_name(m).__module__
                 full_name = name
 
-            return pkgutil.resolve_name(full_name), mod
+            return pkgutil.resolve_name(full_name), m
         except Exception:
             continue
 
