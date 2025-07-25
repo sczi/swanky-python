@@ -1,5 +1,7 @@
 from .swank_common import defslimefun, get_jedi
 
+completions = []
+
 
 @defslimefun('swank')
 def fuzzy_completion_selected(_original_string, _completion):
@@ -10,13 +12,22 @@ def fuzzy_completion_selected(_original_string, _completion):
 @defslimefun('swank')
 def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     """Use jedi to get completions."""
+    global completions
+
     j, position = get_jedi()
-    completions = [(completion.name, None, None, completion.type)
-                   for completion in j.complete(*position, fuzzy=True)]
+    completions = j.complete(*position, fuzzy=True)
 
     if limit:
         completions = completions[:limit]
 
-    return [completions,
+    return [[(completion.name, None, None, completion.type)
+             for completion in completions],
             # interrupted-p always nil
             None]
+
+
+@defslimefun
+def full_name_of_candidate(name):
+    for completion in completions:
+        if completion.name == name:
+            return completion.full_name

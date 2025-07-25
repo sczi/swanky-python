@@ -284,11 +284,12 @@ pathlib.Path('%s').write_text(str(port))
 (defun slime-py--doc-helper (name)
   "Helper function to return nil when NAME not found.
 To work with company and doom's +lookup/documentation."
-  (let ((orig-buffer (current-buffer)))
-    (slime-help-symbol name)
+  (let ((orig-buffer (current-buffer))
+        (fullname (slime-eval `(completions:full-name-of-candidate ,name))))
+    (slime-help-symbol fullname)
     ;; currently bug in slime-doc where it only does pop-to-buffer after the
     ;; buffer already exists
-    (slime-help-symbol name)
+    (slime-help-symbol fullname)
     (when (not (eq orig-buffer (current-buffer)))
       (current-buffer))))
 
