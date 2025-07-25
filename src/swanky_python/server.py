@@ -18,12 +18,7 @@ from .swank_common import (Abort, filename_to_module_name, pyname, swank_recv,
 
 
 def swank_eval(form):
-    if isinstance(form, Symbol):
-        if form.startswith(':'):
-            return form
-        else:
-            return swank_common.swank_environment[form]
-    elif isinstance(form, (int, str, bool)):
+    if isinstance(form, (int, str, bool, Symbol)):
         return form
     elif isinstance(form, Quoted):
         return form.x
