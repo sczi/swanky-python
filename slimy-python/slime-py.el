@@ -240,6 +240,7 @@ pathlib.Path('%s').write_text(str(port))
 (advice-add 'slime-repl-init :after
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))
+(add-hook 'slime-repl-mode-hook (lambda () (set-syntax-table python-mode-syntax-table)))
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
