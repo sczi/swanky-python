@@ -387,6 +387,14 @@ def resolve_name(name, mod=None):
         except Exception:
             continue
 
+    j, position = get_jedi()
+    names = j.infer(*position)
+    for name in names:
+        try:
+            return pkgutil.resolve_name(name.full_name), name.module_name
+        except Exception:
+            continue
+
     return None, None
 
 
