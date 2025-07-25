@@ -48,6 +48,14 @@ def swank_eval(form):
         return function(*positional_args, **kwargs)
 
 
+def send_result(result):
+    # the only case this should be None is when Aborting an exception
+    # that occured in code started outside a emacs request, in which case
+    # we don't want to return anything
+    if swank_common.id:
+        swank_send([Symbol(':return'), result, swank_common.id])
+
+
 def handle_msgs():
     while msg := swank_recv():
         if msg[0] == Symbol(':emacs-rex'):
@@ -59,21 +67,23 @@ def handle_msgs():
             if swank_common.thread is True:
                 swank_common.thread = last(debugger.backtraces.keys(), True)
 
-            try:
-                if '/' in swank_common.module:
-                    swank_common.module = filename_to_module_name(swank_common.module)
-                    if swank_common.module not in sys.modules:
-                        importlib.invalidate_caches()
+            if '/' in swank_common.module:
+                swank_common.module = filename_to_module_name(swank_common.module)
+                if swank_common.module not in sys.modules:
+                    importlib.invalidate_caches()
+                    try:
                         importlib.import_module(swank_common.module)
-                result = {'ok': swank_eval(form)}
-            except (Abort, ModuleNotFoundError) as e:
-                result = {'abort': str(e)}
+                    except Exception as e:
+                        if form[0] == Symbol('swank:autodoc'):
+                            send_result({'abort': "Couldn't load module: " + str(e)})
+                            continue
+                        else:
+                            raise
 
-            # the only case this should be None is when Aborting an exception
-            # that occured in code started outside a emacs request, in which case
-            # we don't want to return anything
-            if swank_common.id:
-                swank_send([Symbol(':return'), result, swank_common.id])
+            try:
+                send_result({'ok': swank_eval(form)})
+            except Abort as a:
+                send_result({'abort': str(a)})
         else:
             logging.warn("unknown message: %s", msg)
 

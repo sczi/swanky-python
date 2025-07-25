@@ -228,7 +228,8 @@ pathlib.Path('%s').write_text(str(port))
 
 (setopt slime-help-parse-docstrings nil
         slime-company-after-completion nil
-        slime-operator-before-point-function 'slime-sexp-at-point)
+        slime-operator-before-point-function 'slime-sexp-at-point
+        slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook))
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -333,7 +334,6 @@ To work with company and doom's +lookup/documentation."
 (keymap-unset slime-repl-mode-map "SPC")
 (keymap-set slime-editing-map "(" 'slime-py-open-paren)
 
-(add-hook 'python-mode-hook 'slime-autodoc-mode)
 (add-hook 'python-mode-hook 'slime-editing-mode)
 
 (defslimefun slime-py-rpc-position-contents-filename ()
