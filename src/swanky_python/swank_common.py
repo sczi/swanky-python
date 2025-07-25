@@ -379,7 +379,7 @@ def resolve_name(name, mod=None):
                 full_name = m + '.' + name
             else:
                 m, _name = name.rsplit('.', maxsplit=1)
-                if m not in sys.m:
+                if m not in sys.modules:
                     m = pkgutil.resolve_name(m).__module__
                 full_name = name
 
