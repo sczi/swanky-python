@@ -359,6 +359,25 @@ When in python source file, pass the full file to jedi for better completions."
 (add-hook 'python-mode-hook 'slime-autodoc-mode)
 (add-hook 'python-mode-hook 'slime-editing-mode)
 
+(defslimefun slime-py-rpc-position-contents-filename ()
+             "Return the current position, buffer contents, and filename.  In a
+repl, filename is nil,  buffer is the current input, and position is relative to
+the start of the current prompt."
+             (with-current-buffer (window-buffer (selected-window))
+               (save-restriction
+                 (widen)
+                 (if-let (filename (buffer-file-name))
+                     (list (- (point) (point-min))
+                           (buffer-substring-no-properties (point-min) (point-max))
+                           filename)
+                   (save-excursion
+                     (let* ((start (comint-line-beginning-position))
+                            (point (- (point) start)))
+                       (comint-next-prompt 1)
+                       (list point
+                             (buffer-substring-no-properties start (point))
+                             filename)))))))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

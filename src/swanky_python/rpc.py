@@ -15,3 +15,10 @@ def emacs_rpc(fn, *args):
     response = wait_for_event([Symbol(':emacs-return'), swank_common.thread, tag_id, Any])[3]
     assert response[0] == Symbol(':ok')
     return response[1]
+
+
+def emacs_position_content_filename():
+    """Return the current position, buffer contents, and filename.  In a
+repl, filename is nil,  buffer is the current input, and position is relative to
+the start of the current prompt."""
+    return emacs_rpc('slime-py-rpc-position-contents-filename')
