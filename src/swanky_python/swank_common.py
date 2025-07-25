@@ -271,6 +271,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
 
     if result is not None:
         last_result = result
+        globals['_'] = last_result
 
     def same_name(obj1, obj2):
         try:
