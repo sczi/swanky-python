@@ -351,7 +351,8 @@ the start of the current prompt."
                            filename)
                    (save-excursion
                      (let* ((start (comint-line-beginning-position))
-                            (point (- (point) start)))
+                            (point (- (point) start))
+                            (point (max point 0)))
                        (comint-next-prompt 1)
                        (list point
                              (buffer-substring-no-properties start (point))
