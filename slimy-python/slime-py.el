@@ -247,6 +247,7 @@ pathlib.Path('%s').write_text(str(port))
                             (p (and (not (equal p (slime-lisp-package))) p)))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
+(set-keymap-parent slime-repl-mode-map python-mode-map)
 
 (defun slime-py-surrounding-statement ()
   "Return the python statement surrounding point, and (- POINT start-of-statement)."
