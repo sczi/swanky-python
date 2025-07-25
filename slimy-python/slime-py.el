@@ -303,30 +303,6 @@ To work with company and doom's +lookup/documentation."
                           (save-window-excursion
                             (slime-py--doc-helper name)))))
 
-(defun slime-py--company-fetch-candidates-fuzzy (oldfun prefix)
-  "When in repl, call OLDFUN with PREFIX normally.
-When in python source file, pass the full file to jedi for better completions."
-
-  (if-let ((filename (buffer-file-name))
-           (buffer-contents (save-restriction
-                              (widen)
-                              (buffer-substring-no-properties (point-min) (point-max)))))
-      (cons :async
-            (lambda (callback)
-              (slime-eval-async
-                  `(swank:fuzzy-file-completions ,(- (point) (point-min)) ,buffer-contents ,filename)
-                (lambda (result)
-                  (funcall callback
-                           (mapcar
-                            (lambda (completion)
-                              (cl-destructuring-bind (sym flags)
-                                  completion
-                                (propertize sym 'flags flags)))
-                            result)))
-                (slime-current-package))))
-    (funcall oldfun prefix)))
-(advice-add 'slime-company--fetch-candidates-fuzzy :around 'slime-py--company-fetch-candidates-fuzzy)
-
 (setq slime-words-of-encouragement
       (append slime-words-of-encouragement
               '("Beautiful is better than ugly."

@@ -3,7 +3,6 @@ import contextlib
 import inspect
 import io
 import logging
-import operator
 import os
 import pkgutil
 import re
@@ -314,7 +313,8 @@ def dict_to_alist(d):
 
 
 def jedi_location(string, position):
-    """Returns 1-based [line, col] for the position in string."""
+    """Returns [line, col] for the position in string.
+    Line is 1-based on col zero based, as jedi expects."""
     substr = string[:position]
     line = 1 + substr.count('\n')
     if line == 1:
@@ -354,6 +354,18 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
         location.append(None)
 
     return location
+
+
+def get_jedi():
+    "Returns a jedi Script or Interpreter for the active file or repl input."
+    from .rpc import emacs_position_content_filename
+    position, content, filename = emacs_position_content_filename()
+    position = jedi_location(content, position)
+    if filename:
+        return jedi.Script(content, path=filename), position
+    else:
+        # TODO: inline this
+        return jedi_interpreter(content), position
 
 
 def resolve_name(name, mod=None):
