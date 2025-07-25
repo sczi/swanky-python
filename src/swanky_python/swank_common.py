@@ -364,8 +364,8 @@ def get_jedi():
     if filename:
         return jedi.Script(content, path=filename), position
     else:
-        # TODO: inline this
-        return jedi_interpreter(content), position
+        namespaces = [namespace for namespace in pydict() if namespace]
+        return jedi.Interpreter(content, namespaces), position
 
 
 def resolve_name(name, mod=None):
@@ -396,8 +396,3 @@ def resolve_name(name, mod=None):
             continue
 
     return None, None
-
-
-def jedi_interpreter(string):
-    namespaces = [namespace for namespace in pydict() if namespace]
-    return jedi.Interpreter(string, namespaces)

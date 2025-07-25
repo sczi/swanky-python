@@ -19,9 +19,8 @@ from sexpdata import Symbol
 from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
-                           emacs_location, filename_to_module_name,
-                           jedi_interpreter, jedi_location, python_eval, repr,
-                           resolve_name, safe_signature)
+                           emacs_location, filename_to_module_name, get_jedi,
+                           python_eval, repr, resolve_name, safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -177,24 +176,17 @@ def inspector_reinspect():
 
 @defslimefun
 def autodoc(context, *, print_right_margin=None):
-    statement, position = context
-    if statement:
-        # jedi doesn't return signature when on the opening and closing parenthesis
-        if statement[position] in '()':
-            if statement[position] == '(':
-                position += 1
-            statement = statement[:position] + ' ' + statement[position:]
-
-        signatures = jedi_interpreter(statement).get_signatures(*jedi_location(statement, position))
-        if signatures:
-            signature = signatures[0]
-            if signature.index is not None:
-                params = signature._signature.get_param_names(resolve_stars=True)
-                param = params[signature.index]
-                description = param.to_string()
-                param.to_string = lambda: f"===> {description} <==="
-                signature._signature.get_param_names = lambda resolve_stars: params
-            return [signature.to_string(), True]
+    j, position = get_jedi()
+    signatures = j.get_signatures(*position)
+    if signatures:
+        signature = signatures[0]
+        if signature.index is not None:
+            params = signature._signature.get_param_names(resolve_stars=True)
+            param = params[signature.index]
+            description = param.to_string()
+            param.to_string = lambda: f"===> {description} <==="
+            signature._signature.get_param_names = lambda resolve_stars: params
+        return [signature.to_string(), True]
     return [Symbol(':not-available'), True]
 
 
