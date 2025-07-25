@@ -131,10 +131,7 @@ def msg_matches(msg, pattern):
             return True
 
         first, *rest = pattern
-        if first == operator.or_:
-            return any(msg_matches(msg, pattern) for pattern in rest)
-        else:
-            return msg_matches(msg[0], first) and msg_matches(msg[1:], rest)
+        return msg_matches(msg[0], first) and msg_matches(msg[1:], rest)
     elif pattern == Any:
         return True
     else:
