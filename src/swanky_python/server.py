@@ -66,8 +66,8 @@ def handle_msgs():
                         importlib.invalidate_caches()
                         importlib.import_module(swank_common.module)
                 result = {'ok': swank_eval(form)}
-            except Abort as a:
-                result = {'abort': a}
+            except (Abort, ModuleNotFoundError) as e:
+                result = {'abort': str(e)}
 
             # the only case this should be None is when Aborting an exception
             # that occured in code started outside a emacs request, in which case

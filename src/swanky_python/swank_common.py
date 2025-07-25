@@ -192,9 +192,6 @@ def pydict():
 class Abort(Exception):
     msg: str
 
-    def __to_lisp_as__(self):
-        return self.msg
-
 
 def _pp(object):
     """Print a single object as a presentation."""
