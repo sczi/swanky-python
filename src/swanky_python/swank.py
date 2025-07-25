@@ -3,7 +3,6 @@ import asyncio
 import importlib
 import inspect
 import io
-import logging
 import os
 import sys
 import threading
@@ -107,36 +106,6 @@ def _swank_pprint(values):
 @defslimefun
 def pprint_inspector_part(part):
     return _swank_pprint([[inspector_nth_part(part), True]])
-
-
-@defslimefun
-def fuzzy_completion_selected(_original_string, _completion):
-    """This function exists to allow optimizing the completion sort order based on
-    the completions the user selects. Not implemented yet."""
-
-
-@defslimefun
-def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
-    """Use jedi to get completions."""
-    if '.' in prefix:
-        name_start, _ = prefix.rsplit('.', maxsplit=1)
-        name_start += '.'
-    else:
-        name_start = ""
-
-    try:
-        completions = [(name_start + completion.name, None, None, completion.type)
-                       for completion in jedi_interpreter(prefix).complete(1, len(prefix), fuzzy=True)]
-    except Exception:
-        logging.exception("jedi failed to complete: %s", prefix)
-        completions = []
-
-    if limit:
-        completions = completions[:limit]
-
-    return [completions,
-            # interrupted-p always nil
-            None]
 
 
 @defslimefun
