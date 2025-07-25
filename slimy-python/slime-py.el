@@ -300,6 +300,7 @@ To work with company and doom's +lookup/documentation."
   ;; for doom emacs
   (when (boundp '+company-backend-alist)
     (add-to-list '+company-backend-alist '(python-mode company-slime)))
+  (advice-add 'slime-company--fontify-lisp :override 'slime-py--fontify)
   (advice-add 'slime-company--doc-buffer
               :override (lambda (name)
                           (save-window-excursion
