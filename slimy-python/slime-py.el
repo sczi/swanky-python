@@ -251,21 +251,6 @@ pathlib.Path('%s').write_text(str(port))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
 (set-keymap-parent slime-repl-mode-map python-mode-map)
 
-(defun slime-py-surrounding-statement ()
-  "Return the python statement surrounding point, and (- POINT start-of-statement)."
-  (let* ((start (save-excursion (python-nav-beginning-of-statement) (point)))
-         (start (if (derived-mode-p 'slime-repl-mode)
-                    (max (save-excursion (slime-repl-previous-prompt) (point))
-                         start)
-                  start))
-         (end (save-excursion (python-nav-end-of-statement) (point))))
-    (list (buffer-substring-no-properties start
-                                          end)
-          (cond ((>= (point) end) (max 0 (- end start 1)))
-                ((< (point) start) 0)
-                (t (- (point) start))))))
-(advice-add 'slime-autodoc--parse-context :override 'slime-py-surrounding-statement)
-
 (defun slime-py--fontify (string)
   "Fontify STRING as `font-lock-mode' does in Python mode."
   (with-temp-buffer
