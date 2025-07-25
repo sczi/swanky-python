@@ -24,6 +24,7 @@
 (require 'slime-repl)
 (require 'slime-help)
 (require 'sldb-source-eval)
+(require 'slime-autodoc)
 
 (defun slime-highlight-sexp-at-point ()
   "Highlight the sexp at point."
@@ -226,7 +227,8 @@ pathlib.Path('%s').write_text(str(port))
 (advice-add 'slime-qualify-cl-symbol-name :override #'identity)
 
 (setopt slime-help-parse-docstrings nil
-        slime-company-after-completion nil)
+        slime-company-after-completion nil
+        slime-operator-before-point-function 'slime-sexp-at-point)
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -343,13 +345,24 @@ When in python source file, pass the full file to jedi for better completions."
                 "If the implementation is easy to explain, it may be a good idea."
                 "Namespaces are one honking great idea -- let's do more of those!")))
 
+(defun slime-py-open-paren (n)
+  "Insert N open parenthesis and show autodoc."
+  (interactive "p")
+  (slime-echo-arglist)
+  (self-insert-command n))
+(keymap-unset slime-autodoc-mode-map "SPC")
+(keymap-unset slime-editing-map "SPC")
+(keymap-unset slime-repl-mode-map "SPC")
+(keymap-set slime-editing-map "(" 'slime-py-open-paren)
+
 (add-hook 'python-mode-hook 'slime-autodoc-mode)
+(add-hook 'python-mode-hook 'slime-editing-mode)
 
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
   (:license "GPL")
-  (:slime-dependencies slime-help sldb-source-eval))
+  (:slime-dependencies slime-help sldb-source-eval slime-autodoc))
 
 (provide 'slime-py)
 ;;; slime-py.el ends here
