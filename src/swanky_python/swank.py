@@ -110,6 +110,8 @@ def pprint_inspector_part(part):
 @defslimefun
 def operator_arglist(name, module):
     """Returns the arglist if name is a function."""
+    if '/' in module:
+        module = filename_to_module_name(module)
     obj, _module = resolve_name(name, module)
     if callable(obj):
         if sig := safe_signature(obj):
