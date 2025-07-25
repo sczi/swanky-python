@@ -276,12 +276,28 @@ pathlib.Path('%s').write_text(str(port))
     (buffer-string)))
 (advice-add 'slime-autodoc--fontify :override 'slime-py--fontify)
 
-(defun slime-py--company-doc (candidate)
-  "Show help for CANDIDATE."
-  (save-selected-window
-    (slime-help-symbol candidate)
-    (current-buffer)))
-(advice-add 'slime-company--doc-buffer :override 'slime-py--company-doc)
+(defun slime-py--doc-helper (name)
+  "Helper function to return nil when NAME not found.
+To work with company and doom's +lookup/documentation."
+  (let ((orig-buffer (current-buffer)))
+    (slime-help-symbol name)
+    ;; currently bug in slime-doc where it only does pop-to-buffer after the
+    ;; buffer already exists
+    (slime-help-symbol name)
+    (when (not (eq orig-buffer (current-buffer)))
+      (current-buffer))))
+
+(when (require 'slime-company nil t)
+  (slime-company-init)
+  (add-to-list 'slime-company-major-modes 'python-mode)
+  (add-to-list 'company-backends 'company-slime)
+  ;; for doom emacs
+  (when (boundp '+company-backend-alist)
+    (add-to-list '+company-backend-alist '(python-mode company-slime)))
+  (advice-add 'slime-company--doc-buffer
+              :override (lambda (name)
+                          (save-window-excursion
+                            (slime-py--doc-helper name)))))
 
 (setq slime-words-of-encouragement
       (append slime-words-of-encouragement
