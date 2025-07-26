@@ -251,6 +251,20 @@ pathlib.Path('%s').write_text(str(port))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
 (set-keymap-parent slime-repl-mode-map python-mode-map)
 
+(defun slime-py--arglist ()
+  "Return text inside parenthesis or nil not inside."
+  (save-restriction
+    (save-excursion
+      (narrow-to-region (python-nav-beginning-of-statement)
+                        (python-nav-end-of-statement)))
+    (let ((syntax-ppss-table lisp-mode-syntax-table))
+      (when-let (open-paren (cadr (syntax-ppss)))
+        (save-excursion
+          (goto-char open-paren)
+          (forward-sexp)
+          (buffer-substring-no-properties open-paren (point)))))))
+(advice-add 'slime-autodoc--parse-context :override 'slime-py--arglist)
+
 (defun slime-py--fontify (string)
   "Fontify STRING as `font-lock-mode' does in Python mode."
   (with-temp-buffer
