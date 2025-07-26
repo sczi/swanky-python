@@ -1,0 +1,60 @@
+* Installation
+In the long term, this will be packaged for [[https://melpa.org/][MELPA]] and PyPI for easy
+installation, but at present this project is nowhere near stable enough for that.
+** Emacs/elisp
+Install [[https://github.com/slime/slime][slime]] and [[https://github.com/mmontone/slime-star][slime-star]] and clone this git repository.
+Then in your emacs config add:
+#+begin_src elisp
+(add-to-list 'load-path "~/path/to/swanky_python/slimy-python")
+(push 'slime-py slime-contribs)
+#+end_src
+
+[[file:swanky-config.el][This]] is the configuration that I use, with vim style keybindings and using [[https://github.com/doomemacs/doomemacs][doom
+emacs]], [[https://github.com/minad/consult][consult]], and [[https://company-mode.github.io/][company]]. It'd be much appreciated if people could contribute
+sample configurations based on vanilla emacs with standard keybindings, and
+integrating with other completion frameworks besides company.
+** Python
+With pip:
+~pip install -e \~/research/swanky_python/~
+With uv:
+~uv pip install -e \~/path/to/swanky_python/~
+
+You probably want ~uv pip~ rather than ~uv add~ as the rest of your team might not
+be happy with the weird new dependency. Though if you're working alone or
+somehow all collaborators are emacs users ok with trying experimental unstable
+software, you could use ~uv add --dev~
+
+The =-e= flag is to install in editable mode, as this is in very early-stage
+development, and you will inevitably run into bugs in the course of normal usage
+that you will need to edit and fix.
+** Conflicts with Common Lisp (CL)
+Right now we just clobber the behavior of slime that needs to be different for
+python than CL. You need to start a separate emacs process and make sure
+=slime-py= is not in =slime-contribs= before starting slime, in order to have it
+work normally for CL again. Long term I'd like to make a system where SLIME can
+enable different language specific behavior based on the backend implementation
+you're connected to or the language mode of the active buffer, so that different
+language backends for SLIME can coexist within the same emacs process. For now
+though, when you load =slime-py= it just overwrites some parts of slime to behave
+as needed for python rather than for CL. See [[*Why SLIME?]] for more on why I
+decided not to fork slime and make a separate python specific package.
+
+* Why SLIME?
+In it's beginning, although developed for CL, SLIME was seen with the potential
+to support multiple languages, and basic proof-of-concept backends were written
+for ruby, R, javascript, and more. But they supported a small subset of the
+functionality of the CL backend, and were abandoned. Currently, much of slime
+will set buffers to =lisp-mode=, assume you're dealing with s-expressions, and
+make other lisp and CL specific assumptions. Even other lisp dialects (clojure,
+scheme, racket), have borrowed some code from SLIME but made their own
+language-specific implementations (CIDER, Geiser, Racket mode).
+
+I still think that slime can make a great generic emacs frontend to other
+dynamic languages, or even static languages that support hot code reloading and
+runtime introspection. I'd like to make full-featured backends for not just
+python, but also javascript, ruby, elixir, and more. Some bug fixes and features
+I add to slime as part of this project will also apply to CL and other language
+backends. That's why I decided not to fork slime and make a separate python
+specific package, but to build on top, using ~advice-add~ to change behavior as
+needed for python. I had to make surprisingly few changes on the elisp side,
+almost all the code for this project is in the python backend.
