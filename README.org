@@ -98,6 +98,15 @@ display documentation, and more. You can also add custom actions to the right
 click menu for presentations of different kinds of objects.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/presentations.mp4" controls></video>
+** Inspector
+Any presentation can be opened in the inspector, which for most objects will
+show their attributes, although you can write [[file:tests/custom_inspector.py][custom inspector displays]] for
+your classes. =slime-inspector-filter= will bring up a transient menu where you
+can toggle the display of different attribute types like dunder and private
+ones. A useful shortcut is =slime-inspect-last-result= which will open the
+inspector on the last evaluation result.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/inspector.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
