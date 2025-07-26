@@ -198,7 +198,7 @@ def _from_string(string):
 
 
 @defslimefun
-def interactive_eval(string, _lines, _width, globals=None, locals=None):
+def interactive_eval(string, _lines=None, _width=None, globals=None, locals=None):
     return "=> " + repr(python_eval(string, globals, locals))
 
 

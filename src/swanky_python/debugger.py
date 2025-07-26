@@ -12,7 +12,8 @@ from . import server, swank_common
 from .inspector import inspect_object, reset_inspector
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
-                           emacs_location, python_eval, repr, swank_send)
+                           emacs_location, python_eval, repr, swank_send,
+                           swank_write_string)
 
 initial_frame_count = 20
 
@@ -82,6 +83,11 @@ def frame_var_value(frame_id, var_id):
 
 
 def start_debugger(exception, native_id, frames):
+    if len(backtraces) > 12:
+        swank_write_string(traceback.format_exc(5))
+        server.send_result({'abort': "Exception, but too many sldb buffers already open"})
+        return
+
     # filter swank frames from backtrace
     frames = list(takewhile(lambda frame:
                             frame.f_globals['__name__'] != 'swanky_python.swank_common',
