@@ -66,10 +66,13 @@ enable different language specific behavior based on the backend implementation
 you're connected to or the language mode of the active buffer, so that different
 language backends for SLIME can coexist within the same emacs process. For now
 though, when you load =slime-py= it just overwrites some parts of slime to behave
-as needed for python rather than for CL. See [[*Why SLIME?]] for more on why I
+as needed for python rather than for CL. See [[#84a20120-9241-432c-a2ca-84470ae9e56a][Why SLIME?]] for more on why I
 decided to build on top of slime rather than forking it.
 
 * Why SLIME?
+:PROPERTIES:
+:CUSTOM_ID:       84a20120-9241-432c-a2ca-84470ae9e56a
+:END:
 In its beginning, although developed for CL, SLIME was seen with the potential
 to support multiple languages, and basic proof-of-concept backends were written
 for ruby, R, javascript, and more. But they supported a small subset of the
@@ -107,6 +110,26 @@ ones. A useful shortcut is =slime-inspect-last-result= which will open the
 inspector on the last evaluation result.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/inspector.mp4" controls></video>
+** Evaluation
+When editing python code you can evaluate the whole file
+(=slime-compile-and-load-file=), the current class (=slime-py-eval-class=), current
+function (=slime-eval-defun=), current block (=slime-eval-python-block-at-point=),
+current selection (=slime-eval-region=), current statement
+(=slime-eval-python-statement-at-point=), or current identifier
+(=slime-eval-sexp-at-point=). This will evaluate within the context of the module
+associated with the active file. The module that the REPL evaluates within can
+be changed with =slime-repl-set-package=.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/eval.mp4" controls></video>
+** Backtraces
+On any uncaught exception, slime opens an interactive backtrace buffer. Here you
+can see all stack frames with their arguments and local variables as
+presentations. With the cursor on a stack frame, =sldb-show-source= will show the
+source code with the expression that triggered the exception highlighted, after
+which you can select a region and run =slime-py-eval-region-in-frame=, or
+=sldb-set-repl-to-frame= will spawn a repl in the context of that stack frame.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/backtrace.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
