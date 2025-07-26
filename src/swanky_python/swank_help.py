@@ -95,6 +95,8 @@ def _get_slots(cls):
 @defslimefun
 def read_emacs_symbol_info(symbol, type=None):
     obj, module = resolve_name(symbol)
+    if obj is None:
+        return
 
     if type is None:
         if module:
