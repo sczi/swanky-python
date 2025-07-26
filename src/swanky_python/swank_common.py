@@ -216,6 +216,8 @@ def pp(*args):
         _pp(object)
 
     swank_write_string('\n')
+    if len(args) == 1:
+        return args[0]
 
 
 def get_repl_source(filename):
