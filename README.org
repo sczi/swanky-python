@@ -98,3 +98,7 @@ display documentation, and more. You can also add custom actions to the right
 click menu for presentations of different kinds of objects.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/presentations.mp4" controls></video>
+** Integrated AI
+It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/AI.mp4" controls></video>
