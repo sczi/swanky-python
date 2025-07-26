@@ -1,6 +1,12 @@
 * Installation
 In the long term, this will be packaged for [[https://melpa.org/][MELPA]] and PyPI for easy
-installation, but at present this project is nowhere near stable enough for that.
+installation, but at present this project is nowhere near stable enough.
+
+As of now, this is a new project in the "works on my machine" stage of
+development. If you run into problems installing it, or it installs but some
+features are broken, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]] or [[mailto:sczi@disroot.org][write me an email]] and I'll try and
+help debug it.
+
 ** Emacs/elisp
 Install [[https://github.com/slime/slime][slime]] and [[https://github.com/mmontone/slime-star][slime-star]] and clone this git repository.
 Then in your emacs config add:
@@ -15,9 +21,11 @@ sample configurations based on vanilla emacs with standard keybindings, and
 integrating with other completion frameworks besides company.
 ** Python
 With pip:
-~pip install -e \~/research/swanky_python/~
+
+=pip install -e ~/research/swanky_python/=
 With uv:
-~uv pip install -e \~/path/to/swanky_python/~
+
+=uv pip install -e ~/path/to/swanky_python/=
 
 You probably want ~uv pip~ rather than ~uv add~ as the rest of your team might not
 be happy with the weird new dependency. Though if you're working alone or
@@ -27,6 +35,28 @@ software, you could use ~uv add --dev~
 The =-e= flag is to install in editable mode, as this is in very early-stage
 development, and you will inevitably run into bugs in the course of normal usage
 that you will need to edit and fix.
+** Connecting
+*** Automatically
+Run =M-x slime= which will start a new python process in the current directory,
+load the swank python backend, and connect to it from emacs.
+
+To configure this, set =slime-lisp-implementations= which by default contains
+=python= and =uv-python= which run ~python3 -i~ or ~uv run python -i~. Then run =M-- M-x
+slime= (with a negative argument), for it to prompt you with the list of
+implementations to select from, or set =slime-default-lisp= with the name of the
+implementation to use by default.
+*** Manually
+In your python program run:
+#+begin_src python
+import swanky_python
+swanky_python.start()
+#+end_src
+~start()~ optionally takes one argument, a port number to listen on. If not provided
+it will choose a random available port, and return the port number it chose. It
+starts a background thread listening on localhost for a connection from emacs.
+
+In emacs run =M-x slime-connect=, enter the host (localhost) and port number, and
+you should be connected!
 ** Conflicts with Common Lisp (CL)
 Right now we just clobber the behavior of slime that needs to be different for
 python than CL. You need to start a separate emacs process and make sure
@@ -37,24 +67,34 @@ you're connected to or the language mode of the active buffer, so that different
 language backends for SLIME can coexist within the same emacs process. For now
 though, when you load =slime-py= it just overwrites some parts of slime to behave
 as needed for python rather than for CL. See [[*Why SLIME?]] for more on why I
-decided not to fork slime and make a separate python specific package.
+decided to build on top of slime rather than forking it.
 
 * Why SLIME?
-In it's beginning, although developed for CL, SLIME was seen with the potential
+In its beginning, although developed for CL, SLIME was seen with the potential
 to support multiple languages, and basic proof-of-concept backends were written
 for ruby, R, javascript, and more. But they supported a small subset of the
-functionality of the CL backend, and were abandoned. Currently, much of slime
-will set buffers to =lisp-mode=, assume you're dealing with s-expressions, and
-make other lisp and CL specific assumptions. Even other lisp dialects (clojure,
-scheme, racket), have borrowed some code from SLIME but made their own
-language-specific implementations (CIDER, Geiser, Racket mode).
+functionality of the CL backend, and were abandoned. Currently it is only being
+developed for CL and makes many lisp or CL specific assumptions. Even other lisp
+dialects (clojure, scheme, racket), have borrowed some code from SLIME but made
+their own language-specific implementations (CIDER, Geiser, Racket mode).
 
 I still think that slime can make a great generic emacs frontend to other
 dynamic languages, or even static languages that support hot code reloading and
 runtime introspection. I'd like to make full-featured backends for not just
-python, but also javascript, ruby, elixir, and more. Some bug fixes and features
-I add to slime as part of this project will also apply to CL and other language
-backends. That's why I decided not to fork slime and make a separate python
-specific package, but to build on top, using ~advice-add~ to change behavior as
-needed for python. I had to make surprisingly few changes on the elisp side,
-almost all the code for this project is in the python backend.
+python, but also javascript/typescript, ruby, elixir, and more. It makes since
+to share code rather than having separate projects for each one. To work with
+python, I've had to make surprisingly few changes in the elisp frontend, almost
+all the code for this project is in the python backend.
+
+* Features
+** Presentations
+Python objects are displayed as presentations rather than as plaintext. This
+includes results in the repl, function arguments and local variables in
+backtrace buffers, values within the object inspector, and function arguments
+and return values in trace buffers. This means it shows a text representation of
+the object, but keeps a reference to the actual python object on the backend, so
+you can open it in the inspector, copy it to the repl, assign it to a variable,
+display documentation, and more. You can also add custom actions to the right
+click menu for presentations of different kinds of objects.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/presentations.mp4" controls></video>
