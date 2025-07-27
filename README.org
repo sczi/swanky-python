@@ -204,6 +204,14 @@ example in the video despite function =foo= being untyped, it sees that it's
 called with a =str= and provides =str= completion options.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/completion_and_autodoc.mp4" controls></video>
+** Autoreload
+We use code adapted from the autoreload extension for IPython to update old
+references to functions and classes with the new version when code is changed.
+The goal is to enable interactive development where you never need to restart
+your program on changes. If you run into situations where you do need to
+restart python for changes to take effect, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]].
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoreload.mp4" controls></video>
 ** Integrated AI
 :PROPERTIES:
 :CUSTOM_ID:       10142bd2-0b23-479d-9d5b-d557f12c2a21
