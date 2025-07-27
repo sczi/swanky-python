@@ -1,37 +1,53 @@
 #+title: Hacking
 
+* Features
+** completions
++ need to edit for python: slime-beginning-of-symbol and slime-end-of-symbol
++ complete with ( and params ) as jedi-lsp does
++ get module right and all completions
++ work for non-fuzzy completion style
++ see how ipython or other repl using jedi does it, so it knows about local vars etc
+** inspector
++ custom views for other objects, check all defimplementations of inspect-object
++ implement inspector-history
+  have the objects be links to inspect rather than plaintext
+** tracing
++ improve display of keyword arguments
++ trace writes to a variable, everything in a module, just methods called or
+  attributes written on a specific instance of a class, specific threads or
+  async tasks, etc
++ export to chrome trace viewer or firefox profiler
++ implement the rest of swank trace dialog functions
++ make safe for multithreaded tracing
+  this is actually hard? how can we tell which return is from which entry when a
+  function is being called simultaneously in multiple threads?
++ add a way to clear traces from memory
+** testing
+integrate [[https://github.com/wbolster/emacs-python-pytest][emacs-python-pytest]] and for failed tests display the result as an
+inspectable presentation
+** compilation
+report compilation notes rather than just catching SyntaxError in backtrace
+** flow control
+in swank.lisp, to not send messages faster than emacs can receive
+** eval commands
+negative and prefix arg should copy output to kill ring or write to buffer
 
 * swank functions
 - swank::menu-choices-for-presentation-id
   add custom presentations
-  cl swank has for dissassemble menu option for functions, and edit, load, dired for pathname
+  cl swank has dissassemble menu option for functions, and edit, load, dired for pathname
 - swank::describe-to-string
   take into account width of display and show colors, maybe custom instead of
   just using wat, can use emacs text properties in this and inspector?
 
-* swank features
-- compilation
-  report compilation notes rather than just catching SyntaxError in backtrace
-- flow control
-  in swank.lisp, to not send messages faster than emacs can receive
-- completions
-  + need to edit for python: slime-beginning-of-symbol and slime-end-of-symbol
-  + use colors in operator-arglist as jedi-lsp does
-  + complete with ( and params ) as jedi-lsp does
-  + get module right and all completions
-  + work for non-fuzzy completion style
-  + see how ipython or other repl using jedi does it, so it knows about local vars etc
-- trace dialog
-  + improve display of keyword arguments
-  + trace variables also
-  + rest of swank trace dialog functions
-- inspector
-  + custom views for other objects, check all defimplementations of inspect-object
-  + implement inspector-history
-    have the objects be links to inspect rather than plaintext
-- eval commands
-  negative and prefix arg should copy output to kill ring or write to buffer
-
-* small changes
-- t vs :repl-thread, see doc for slime-current-thread
-  releated, spawn some eval in another thread or non-blocking
+* Other projects (inspiration)
+** tracing
+*** [[https://github.com/ionelmc/python-hunter][GitHub - ionelmc/python-hunter: Hunter is a flexible code tracing toolkit.]]
+*** [[https://github.com/elem-app/pled][GitHub - elem-app/pled: print-less debugging]]
+*** [[https://github.com/Crunch-io/diagnose][GitHub - Crunch-io/diagnose: A system to Instrument running Python code]]
+*** [[HTTPS://stackoverflow.com/questions/71574980/low-overhead-tracing-function-in-python-by-modify-the-code-object][stack overflow: low overhead tracing by modifying code object]]
+somewhat hacky but probably lower overhead when only tracing a couple functions
+** debugging
+*** [[https://github.com/alexmojaki/birdseye][GitHub - alexmojaki/birdseye: Graphical Python debugger which lets you easily...]]
+*** [[https://github.com/alexmojaki/snoop][GitHub - alexmojaki/snoop: A powerful set of Python debugging tools, based on...]]
+*** [[https://github.com/cool-RR/pysnooper][GitHub - cool-RR/PySnooper: Never use print for debugging again]]
