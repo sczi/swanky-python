@@ -214,8 +214,12 @@ def compile_file_for_emacs(filename, load=False):
 
 @defslimefun
 def load_file(filename):
-    with open(filename) as f:
-        python_eval(f.read(), filename=filename)
+    if swank_common.module in sys.modules:
+        with open(filename) as f:
+            python_eval(f.read(), filename=filename)
+    else:
+        importlib.invalidate_caches()
+        importlib.import_module(swank_common.module)
 
 
 @defslimefun

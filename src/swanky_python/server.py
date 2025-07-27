@@ -1,5 +1,4 @@
 import asyncio
-import importlib
 import inspect
 import logging
 import socket
@@ -70,15 +69,9 @@ def handle_msgs():
             if '/' in swank_common.module:
                 swank_common.module = filename_to_module_name(swank_common.module)
                 if swank_common.module not in sys.modules:
-                    importlib.invalidate_caches()
-                    try:
-                        importlib.import_module(swank_common.module)
-                    except Exception as e:
-                        if form[0] == Symbol('swank:autodoc'):
-                            send_result({'abort': "Couldn't load module: " + str(e)})
-                            continue
-                        else:
-                            raise
+                    if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file']:
+                        send_result({'abort': "module not loaded: " + swank_common.module})
+                        continue
 
             try:
                 send_result({'ok': swank_eval(form)})
