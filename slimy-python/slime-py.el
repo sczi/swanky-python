@@ -343,20 +343,21 @@ To work with company and doom's +lookup/documentation."
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."
              (with-current-buffer (window-buffer (selected-window))
-               (save-restriction
-                 (widen)
-                 (if-let (filename (buffer-file-name))
-                     (list (- (point) (point-min))
-                           (buffer-substring-no-properties (point-min) (point-max))
-                           filename)
-                   (save-excursion
-                     (let* ((start (comint-line-beginning-position))
-                            (point (- (point) start))
-                            (point (max point 0)))
-                       (comint-next-prompt 1)
-                       (list point
-                             (buffer-substring-no-properties start (point))
-                             filename)))))))
+               (when (derived-mode-p '(python-mode slime-repl-mode))
+                 (save-restriction
+                   (widen)
+                   (if-let (filename (buffer-file-name))
+                       (list (- (point) (point-min))
+                             (buffer-substring-no-properties (point-min) (point-max))
+                             filename)
+                     (save-excursion
+                       (let* ((start (comint-line-beginning-position))
+                              (point (- (point) start))
+                              (point (max point 0)))
+                         (comint-next-prompt 1)
+                         (list point
+                               (buffer-substring-no-properties start (point))
+                               filename))))))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"
