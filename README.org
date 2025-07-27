@@ -196,6 +196,14 @@ or:
 
 When passed a single object it returns the same object, so that any expression
 can be substituted with ~pp(expression)~
+** Completion and Autodoc
+When the cursor is within any function call, =slime-autodoc-mode= shows the
+function signature in the echo buffer, with the current argument highlighted.
+For completion we use [[https://jedi.readthedocs.io/en/latest/][jedi]], which does suprisingly good type inference. For
+example in the video despite function =foo= being untyped, it sees that it's
+called with a =str= and provides =str= completion options.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/completion_and_autodoc.mp4" controls></video>
 ** Integrated AI
 :PROPERTIES:
 :CUSTOM_ID:       10142bd2-0b23-479d-9d5b-d557f12c2a21
