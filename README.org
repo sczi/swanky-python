@@ -142,6 +142,11 @@ information like where inherited behavior comes from, as in the [[https://ccbv.c
 Class-Based-View Inspector]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/help.mp4" controls></video>
+** Thread View
+=slime-list-threads= presents a table with information on all running threads. From
+there you can press =d= or =slime-thread-debug= to get a backtrace buffer for any thread.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/threads.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
