@@ -120,8 +120,10 @@ def start(port=0):
 
     try:
         swank_common.event_loop = asyncio.get_running_loop()
+        swank.list_threads_mode = 'tasks'
     except RuntimeError:
         swank_common.event_loop = None
+        swank.list_threads_mode = 'threads'
 
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

@@ -24,7 +24,7 @@ from .swank_common import (_keyword_list, backtraces, defslimefun,
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
-list_threads_mode = 'threads'
+list_threads_mode = None
 
 
 @defslimefun
