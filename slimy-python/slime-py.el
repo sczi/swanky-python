@@ -359,6 +359,18 @@ the start of the current prompt."
                                (buffer-substring-no-properties start (point))
                                filename))))))))
 
+(defun slime-py-generate-slime-secret ()
+  "Generate a random ~/.slime-secret file if it doesn't already exist."
+  (with-temp-buffer
+    (unless (file-exists-p "~/.slime-secret")
+      (let ((chars "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+        (dotimes (_ 32)
+          (insert (string (aref chars (random (length chars)))))))
+      (set-visited-file-name "~/.slime-secret")
+      (with-file-modes #o600
+        (save-buffer)))))
+(slime-py-generate-slime-secret)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

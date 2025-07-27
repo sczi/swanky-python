@@ -4,6 +4,7 @@ import logging
 import socket
 import sys
 from itertools import batched, dropwhile, takewhile
+from pathlib import Path
 from threading import Thread
 
 from more_itertools import last
@@ -91,7 +92,16 @@ def swank_accept_connection(socket):
     socket.listen()
     swank_common.connection = socket.accept()[0]
     socket.close()
-    spawn_swank_thread()
+
+    try:
+        slime_secret = Path("~/.slime-secret").expanduser().read_text().rstrip()
+    except FileNotFoundError:
+        raise Exception("Set a random ~/.slime-secret for security.")
+
+    if str(swank_recv()) == slime_secret:
+        spawn_swank_thread()
+    else:
+        raise Exception("~/.slime-secret needs to be the same for both emacs and python")
 
 
 def start(port=0):
