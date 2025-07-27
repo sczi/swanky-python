@@ -176,7 +176,30 @@ the time you inspect the presentation it may have mutated. For example in the
 video the file object is closed by the time we inspect it.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/trace.mp4" controls></video>
+** Debugging
+At present there's no full debugger. The options for debugging are the repl and
+backtrace buffer, the trace, thread, and async views, improved print debugging
+with =pp= (print presentation), and the [[#10142bd2-0b23-479d-9d5b-d557f12c2a21][integrated AI]]. In the future I plan to
+integrate with [[https://github.com/svaante/dape][dape]] for traditional step debugging, and add more advanced
+tracing debugging.
+
+To use =pp= import it with ~from swanky_python.swank_common import pp~. It's like
+basic print debugging except that it prints a presentation of the objects rather
+than text, so you can go back and inspect it, copy it to the repl, and more. Use
+it by:
+
+~pp(object)~
+
+or:
+
+~pp("text description", obj1, obj2, ...)~
+
+When passed a single object it returns the same object, so that any expression
+can be substituted with ~pp(expression)~
 ** Integrated AI
+:PROPERTIES:
+:CUSTOM_ID:       10142bd2-0b23-479d-9d5b-d557f12c2a21
+:END:
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/AI.mp4" controls></video>

@@ -204,7 +204,8 @@ def _pp(object):
 
 def pp(*args):
     """Prints args as presentations to emacs repl. If multiple args are given
-    the first is printed as a descriptive label."""
+    the first is printed as a descriptive label. If a single object is passed,
+    returns that object."""
 
     args = list(args)
     if len(args) > 1:
