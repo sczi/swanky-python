@@ -22,7 +22,9 @@ def swank_eval(form):
     elif isinstance(form, Quoted):
         return form.x
     elif form:
-        function = swank_common.swank_environment[form[0]]
+        function = swank_common.swank_environment.get(form[0])
+        if function is None:
+            raise NotImplementedError("swank function not implemented: " + form[0])
 
         def not_keyword(form):
             return not (isinstance(form, Symbol) and form.startswith(':'))
