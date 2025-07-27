@@ -147,6 +147,24 @@ Class-Based-View Inspector]].
 there you can press =d= or =slime-thread-debug= to get a backtrace buffer for any thread.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/threads.mp4" controls></video>
+** Async Task View
+If an async event loop is running, =slime-list-threads= will default to presenting
+a table with information on all asyncio tasks, and =slime-py-toggle-threads-tasks=
+switches between viewing threads and tasks. Here you can press =x= or
+=slime-thread-kill= to cancel a task, subject to the [[https://sailor.li/asyncio#major-1][limitations of task
+cancellation in asyncio]]. In the video you can see hung requests finally return
+with "Internal Server Error" when we cancel the associated Task. As for threads
+you can open a backtrace buffer, but it's considerably less useful as async in
+python is stackless. It uses =Task.get_stack()= which for suspended coroutines
+just returns the stack frame where that task was created, and for running
+coroutines returns the call stack up to the frame where the task was created,
+but not the currently executing frame inside the Task. To get that we can toggle
+to the thread view and get the backtrace for the event loop thread.
+
+To use this, the swank backend must to be started after the event loop has
+started, from the same thread.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/async.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
