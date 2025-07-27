@@ -15,7 +15,7 @@ Then in your emacs config add:
 (push 'slime-py slime-contribs)
 #+end_src
 
-[[file:swanky-config.el][This]] is the configuration that I use, with vim style keybindings and using [[https://github.com/doomemacs/doomemacs][doom
+[[file:sample-configs/swanky-config.el][This]] is the configuration that I use, with vim style keybindings and using [[https://github.com/doomemacs/doomemacs][doom
 emacs]], [[https://github.com/minad/consult][consult]], and [[https://company-mode.github.io/][company]]. It'd be much appreciated if people could contribute
 sample configurations based on vanilla emacs with standard keybindings, and
 integrating with other completion frameworks besides company.
@@ -169,7 +169,7 @@ started, from the same thread.
 You can trace functions and methods with =slime-trace-dialog-toggle-trace=, and
 untrace all traced functions with =slime-trace-dialog-untrace-all=. All arguments
 and return values for traced functions will be shown as presentations in the
-=*slime-trace*=  buffer. However, the presentations work by simply holding on to a
+=*slime-trace*= buffer. However, the presentations work by simply holding on to a
 reference of the object, not by making a deep copy of it. So while the text in
 the =*slime-trace*= buffer is the =repr= of the object at the time it was passed, by
 the time you inspect the presentation it may have mutated. For example in the
@@ -219,3 +219,41 @@ restart python for changes to take effect, please [[https://codeberg.org/sczi/sw
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/AI.mp4" controls></video>
+
+* Contributing
+** [[file:Hacking.org][Hacking.org]]
+Contains a haphazard dump of information on how things work, limitations of
+current features, ideas for improving them and future features, and links to
+other projects to get ideas from.
+** Documentation
+So far I've just had time to make a brief overview and video demo of the main
+features. Really we need comprehensive documentation like the [[https://elpa.nongnu.org/nongnu-devel/doc/slime.html][slime]] and [[https://joaotavora.github.io/sly/][sly]]
+manuals.
+** Artwork
+A swanky environment for python should be swanky. At a minimum we need a non-AI
+generated logo for the project, and ascii art greetings like in [[https://joaotavora.github.io/sly/images/tutorial-1.png][sly]] when a repl
+is spawned.
+** Emacs configurations
+My [[file:sample-configs/swanky-config.el][configuration]] for using this is based on doom emacs with vim keybindings and
+using company for completions. I'd like to include a variety of sample
+configurations so people can start with something that works well with their setup.
+** Ideas
+Do you have experience with other development environments like Jupyter
+notebooks, PyCharm, VSCode, [[https://lisp-journey.gitlab.io/blog/discovering-the-lispworks-ide/][LispWorks]], or [[https://gtoolkit.com/][gtoolkit]]? Let us know what
+functionality you find useful that we're missing. Did you just fix some tricky
+bug in your software and have an idea how your development environment could
+have made it faster to track down the cause? Any and all ideas are welcome.
+** Testing
+At present you don't even have to try to uncover issues, you're bound to run
+into some just in the course of using this for normal python development. Please
+report all issues so that in the long term we can make this a stable environment
+like SLIME is for CL.
+** Coding
+There's an endless list of bugs to fix and features to add. If you're just
+familiar with python and not elisp or emacs development that's no problem. Right
+now about 90% of the code is in python and 10% in elisp. If you want to work on
+some feature that requires elisp just let me know and I can handle the elisp
+part.
+** Contact
+As codeberg doesn't have separate discussion functionality like github, feel
+free to use the [[https://codeberg.org/sczi/swanky-python/issues][issue tracker]] for general discussions. You can also [[mailto:sczi@disroot.org][email me]].
