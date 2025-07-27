@@ -165,6 +165,17 @@ To use this, the swank backend must to be started after the event loop has
 started, from the same thread.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/async.mp4" controls></video>
+** Tracing
+You can trace functions and methods with =slime-trace-dialog-toggle-trace=, and
+untrace all traced functions with =slime-trace-dialog-untrace-all=. All arguments
+and return values for traced functions will be shown as presentations in the
+=*slime-trace*=  buffer. However, the presentations work by simply holding on to a
+reference of the object, not by making a deep copy of it. So while the text in
+the =*slime-trace*= buffer is the =repr= of the object at the time it was passed, by
+the time you inspect the presentation it may have mutated. For example in the
+video the file object is closed by the time we inspect it.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/trace.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
