@@ -4,7 +4,7 @@ from sys import monitoring
 
 from sexpdata import Symbol
 
-from .swank_common import defslimefun, resolve_name, swank_send, traced_funcs
+from .swank_common import defslimefun, resolve_name, swank_send, traced_funcs, repr
 
 id_gen = itertools.count()
 traces = {}
@@ -69,8 +69,8 @@ def dialog_toggle_trace(name):
 
 def trace_elisp(id):
     trace = traces[id].copy()
-    trace['args'] = map(str, trace['args'])
-    trace['retlist'] = map(str, trace['retlist'])
+    trace['args'] = map(repr, trace['args'])
+    trace['retlist'] = map(repr, trace['retlist'])
     return trace
 
 
