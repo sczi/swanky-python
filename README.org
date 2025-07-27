@@ -220,6 +220,43 @@ It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_d
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/AI.mp4" controls></video>
 
+* Security
+** ~/.slime-secret
+When the swanky python backend listens for a connection on TCP, the first
+message it receives needs to contain the contents of =~/.slime-secret=
+
+When you are running python and emacs as the same user, you don't need to worry
+about this, as emacs will generate a random =~/.slime-secret= file if it doesn't
+exist, readable only by the current user.
+
+For remote development, you'll need to manually create a =~/.slime-secret= file
+where python is running, with the same contents as =~/.slime-secret= for your
+emacs user. This is to ensure some other user can't connect to your python
+process and run code in it.
+** All features require loading the code in python
+Swanky python will not automatically run python code you open, you need to
+explicitly load it with =slime-compile-and-load-file=. But all features like go to
+definition depend on having the code loaded, so this won't be the best tool for
+reading untrusted python code.
+** Exploiting SLIME from swank
+If you're connected via swank to a python process on some server or in some
+untrusted container, you don't want it having access to your emacs process. The
+python process can send elisp for emacs to evaluate if
+=slime-enable-evaluate-in-emacs= is enabled, although it's off by default. Also in
+order to let jedi infer types and provide better completions, we allow python to
+request the contents of the active emacs buffer. Emacs will only send it if it's
+in =python-mode= or =slime-repl-mode=, but be aware that if you're connected to
+swank running in an untrusted container or environment you shouldn't open
+sensitive python code from another project.
+
+If you find any other way that the swank backend can run code in or retrieve
+information from emacs, I consider it a security issue so please let me know.
+** Sandboxed development
+A way swanky python can improve your security is by making it easier to develop
+inside a container or other sandbox. You just need to forward the TCP port to
+connect to it from emacs, set =~/.slime-secret=, and you can have your python
+environment fully sandboxed.
+
 * Contributing
 ** [[file:Hacking.org][Hacking.org]]
 Contains a haphazard dump of information on how things work, limitations of
