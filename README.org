@@ -130,6 +130,18 @@ which you can select a region and run =slime-py-eval-region-in-frame=, or
 =sldb-set-repl-to-frame= will spawn a repl in the context of that stack frame.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/backtrace.mp4" controls></video>
+** Documentation Browser
+The various =slime-help= functions show documentation. This is mostly done by
+introspection on doc strings, type signatures, and attributes in the running
+process. So for example you can see in the video that python tells us the =click=
+package distribution is installed and a short description, but we need to import
+it before we can see documentation on its classes and methods. Also you can see
+it calls click a 'Common Lisp ASDF system', and upcases names as for CL. For now
+it's a bit rough around the edges. Eventually I'll have it display more
+information like where inherited behavior comes from, as in the [[https://ccbv.co.uk/][Django
+Class-Based-View Inspector]].
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/help.mp4" controls></video>
 ** Integrated AI
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
