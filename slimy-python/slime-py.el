@@ -26,6 +26,11 @@
 (require 'sldb-source-eval)
 (require 'slime-autodoc)
 
+(defun slime-eval-sexp-at-point ()
+  "Eval the sexp the point is in."
+  (interactive)
+  (slime-interactive-eval (slime-sexp-at-point)))
+
 (defun slime-highlight-sexp-at-point ()
   "Highlight the sexp at point."
   (cl-destructuring-bind (start . end)
