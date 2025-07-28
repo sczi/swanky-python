@@ -2,6 +2,7 @@ import dataclasses
 import importlib.metadata
 import inspect
 import sys
+import typing
 from collections import defaultdict
 from dataclasses import is_dataclass
 
@@ -79,7 +80,7 @@ def _class_symbol(c):
 
 
 def _get_slots(cls):
-    annotations = inspect.get_annotations(cls)
+    annotations = typing.get_type_hints(cls)
     if is_dataclass(cls):
         names = [field.name for field in dataclasses.fields(cls)]
     else:
