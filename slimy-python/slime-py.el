@@ -306,6 +306,10 @@ To work with company and doom's +lookup/documentation."
                   (slime-py--doc-helper
                    (slime-eval `(completions:full-name-of-candidate ,name)))))))
 
+(when (require 'consult nil t)
+  (add-to-list 'consult-mode-histories '(slime-repl-mode slime-repl-input-history
+                                         slime-repl-input-history-index comint-bol)))
+
 (setq slime-words-of-encouragement
       (append slime-words-of-encouragement
               '("Beautiful is better than ugly."
