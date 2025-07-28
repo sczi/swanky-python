@@ -1,53 +1,330 @@
 #+title: Hacking
 
+* Terminology
+The swank protocol was written for CL, so it uses CL names for concepts. Here
+are some CL terms used and their rough equivalents in python:
+| Common Lisp | Python               |
+|-------------+----------------------|
+| ASDF System | Package Distribution |
+| Package     | Module               |
+| Slots       | Attributes           |
+| Symbol      | Identifier           |
+
+* Swank Protocol
+The swank protocol is undocumented, read the =*slime-events*= buffer, the slime
+elisp code and the swank CL code.
+
+Slime communicates with swank by sending it lisp code to evaluate. To speak it
+we need to write a lisp interpreter in python, which was quite straightforward,
+30 lines of code in =server.swank_eval=. The ~@defslimefun~ decorator will register
+a python function as a lisp function callable within the lisp interpreter,
+handling converting arguments and return values between python types and the
+s-expressions expected by elisp, along with converting the function name from
+python's snake_case to lisp's kebab-case. By default it treats the python module
+as the CL package name for the function, though you can optionally provide a
+package name to better organize code. For example the majority of functions are
+in the =swank= CL package, but rather than put lots of unrelated stuff in =swank.py=
+I put the debugger code in =debugger.py= with the ~@defslimefun('swank')~ decorator.
+Also ~::~ meaning private in CL will be converted to ~_~ in python, so
+=_guess_package= in =swank.py= with the =@defslimefun= decorator is registered in the
+lisp interpreter as =swank::guess-package=.
+
+For an example let's say we want to implement the =M-x slime-repl-set-package=
+command. We connect slime to the CL backend, run the command and check the
+=*slime-events*= buffer and see it sent:
+#+begin_src lisp
+(:emacs-rex (swank:list-all-package-names t) ":graph-utils-system" t 7)
+(:return
+ (:ok
+  ("sxql.statement" "com.inuoe.jzon" ...))
+ 7)
+#+end_src
+We check the source for =list-all-package-names= in =swank.lisp= and see the =t=
+argument is an optional argument for whether it should include package nicknames
+in the response, which don't exist in python so we can ignore it. We implement
+it in python by adding to =swank.py=:
+#+begin_src python
+@defslimefun
+def list_all_package_names(_nicknames):
+    return sys.modules.keys()
+#+end_src
+We don't bother converting the =dict_keys= type to a =list=, as it will
+automatically serialize any generator as a list s-expression.
+
+* Testing
+We badly need both unit tests for the python code (have a couple tests with
+pytest so far), and end to end tests of the slime frontend working with the
+python backend. Can use =slime-tests=, see =contrib/test= in slime for examples.
+
 * Features
-** completions
-+ need to edit for python: slime-beginning-of-symbol and slime-end-of-symbol
-+ complete with ( and params ) as jedi-lsp does
-+ get module right and all completions
+** [[https://github.com/alecthomas/importmagic][importmagic]]
+[[https://github.com/anachronic/importmagic.el][GitHub - anachronic/importmagic.el: An Emacs package that resolves unimported...]]
+** Refactoring
+integrate [[https://github.com/python-rope/rope/][rope]]
+
+it also sorts imports, so once we add rope as a dependency we can remove
+external isort
+** jedi
 + work for non-fuzzy completion style
-+ see how ipython or other repl using jedi does it, so it knows about local vars etc
++ references, binders, setters
++ if we ever run into performance issues with sending the full buffer, maybe
+  switch to sending it once and then an LSP style =textDocument/didChange= on updates
+** type hints
+add to autodoc, use jedi to infer type of variable and show as autodoc
+*** integrate to auto add types?
+- [[https://github.com/RightTyper/RightTyper][GitHub - RightTyper/RightTyper: A fast and efficient type assistant for Pytho...]]
+- [[https://github.com/Instagram/MonkeyType][GitHub - Instagram/MonkeyType: A Python library that generates static type an...]]
 ** inspector
 + custom views for other objects, check all defimplementations of inspect-object
 + implement inspector-history
   have the objects be links to inspect rather than plaintext
++ inspector should have views for plotting and graphics, and be easy to implement new
+  graphical views like gtoolkit's inspector
++ take more ideas from [[#c7f509b2-34ae-4c98-b506-7e5a256d60b9][all the others]]
 ** tracing
 + improve display of keyword arguments
 + trace writes to a variable, everything in a module, just methods called or
   attributes written on a specific instance of a class, specific threads or
   async tasks, etc
++ [[https://explog.in/notes/panopticon.html][Panopticon - a Python tracer]]
 + export to chrome trace viewer or firefox profiler
 + implement the rest of swank trace dialog functions
 + make safe for multithreaded tracing
+
   this is actually hard? how can we tell which return is from which entry when a
   function is being called simultaneously in multiple threads?
 + add a way to clear traces from memory
+** apropos commands
+*** =apropos-value=
+use =gc.get_objects= to search the value and return all matching objects
+*** =apropos-documentation=
+search all docstrings for matches
+** profiling
+basic with =slime-sprof=
+
+more advanced that exports to [[https://ui.perfetto.dev/][perfetto]] or some visualization tool
+** debugging
+probably integrate with [[https://github.com/svaante/dape][dape]].
+
+can do things like in the backtrace buffer on an exception, select some frame to
+rerun with the same arguments while stepping through it in the debugger
+
+if we are using dape instead of slime-breakpoints we can remove
+=breakpoints:find-breakpoint= and maybe =cl:getf=
+
+take ideas from [[https://hackernoon.com/the-blind-spots-of-debugging-in-vs-code][The Blind Spots of Debugging in VS Code | HackerNoon]]
+
+debug printing commands from [[https://github.com/mmontone/slime-breakpoints][slime-breakpoints]]
+*** [[https://github.com/vvvvalvalval/scope-capture-nrepl][scopecapture]] type integration?
+*** steppers
+- [[https://pyviz.vercel.app/][pyviz]]
+- edebug stepper
+- lightable mode from cider/lightable?
+*** integrate time travel debugging?
+- [[https://pytrace.com/][PyTrace - Time Travel Debugger for Python]]
+- [[https://www.flow-storm.org/][FlowStorm, a Clojure and ClojureScript debugger with some unique features]]
+  has [[https://github.com/flow-storm/cider-storm][emacs frontend already]] although jpmonettas doesn't use it himself so it's
+  much less developed than the JavaFX GUI
+
+  flowstorm is able to efficiently record all past values because clojure uses
+  immutable data structures with structural sharing. We could do this in python
+  by adding a persistent dict to every object, that will share structure rather
+  than having to deepcopy everything?
+- [[https://github.com/dedale-dev/ariana][GitHub - ariana-dot-dev/ariana: Observability and runtime visualization for J...]]
+- [[https://github.com/metacraft-labs/codetracer][GitHub - metacraft-labs/codetracer: CodeTracer is a user-friendly time-travel...]]
+- if have time travel debugging, can bisect on the program state to quickly find
+  where it went bad?
+- watch variable and save whole stack trace each time it's changed?
+  so can go back and fully see what happened when the bad change happened
+** Usage as a shell
+[[https://web.archive.org/web/20210207182019/https://ambrevar.xyz/lisp-repl-shell/index.html][A Lisp REPL as my main shell]] and [[https://old.reddit.com/r/lisp/comments/lerv71/a_lisp_repl_as_my_main_shell_article/][discussion]]
+
+- [[https://xon.sh/][The Xonsh Shell — Python-powered shell. Python shell. Python in the shell. Sh...]]
+- [[https://www.marceltheshell.org/][Home | marcel]]
+- [[https://github.com/benrutter/clamshell][GitHub - benrutter/clamshell: experimenting with a python based shell]]
+- [[https://ipython.readthedocs.io/en/stable/interactive/shell.html][IPython as a system shell — IPython 9.4.0 documentation]]
+- [[https://github.com/matan-h/scriptpy][GitHub - matan-h/ScriptPy: python syntax for live scripting]]
+- [[https://github.com/pdalloz/pobshell][GitHub - pdalloz/pobshell: A Bash-like shell for live Python objects]]
+** [[https://tenacity.readthedocs.io/en/latest/][tenacity]] integration
+extend it so after some number of failed retries of the decorated function it
+opens backtrace buffer where you can see the problem, and fix the function
+before retrying again
+** slime-help-class
+show where inherited stuff comes from as in [[https://www.cdrf.co/][Django REST Framework 3.14 --
+Classy DRF]] and [[https://ccbv.co.uk/][Django Class-Based-View Inspector -- Classy CBV]]
+** visualize dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
+** Autoreload
+on reloading a module, if some variable is imported into another with =from
+module import var=, ipython will update this everywhere else by walking the ast
+of all evaled code to check for =from _ import _ as _= statements and add to a
+mapping of dependent modules that it needs to update when one is reloaded. I
+haven't added this for now as functions and classes are taken care of, just
+variables aren't reloaded, and you often don't even want to reload variables, ie
+the difference between declaring as =defvar= or =defparameter= in CL, =defvar= for
+things like a db connection or something permanent you don't want to reset when
+you reload the module. we'll need to add something equivalent for python
+
+for reloading classes, for some like dataclasses when a new attribute is added
+with a default value we can update all old instances by adding the new attribute
+with it's default. For more complex changes to attributes of a class, we need
+something like CL's =update-instance-for-redefined-class=
+** Logging
+see slime integration done by [[https://github.com/7max/log4cl][log4cl]]
+- have each log level output to separate emacs buffer?
+- data passed with extra= should be inspectable presentations
+- exceptions passed with exc_info or logged by logging.exception should have a link to open backtrace buffer
+- [[https://github.com/Quiark/overlog][GitHub - Quiark/overlog: Debug & develop Python easier by looking at data str...]]
+** Linting
+integrate ruff?
+or flake8/mypy etc as slime notes?
+or better to just leave as flycheck?
+** Structural Editing
+[[https://github.com/mickeynp/combobulate][GitHub - mickeynp/combobulate: Structured Editing and Navigation in Emacs wit...]]
+** advice-add
+already libraries that do this? aspect oriented programming? aspectlib, has some ideas but is more limited than emacs or clos
+
+could combine with uvld to advice based on types
+
+add :after advice to create_task to add reference to parent for better asyncio debugging
+** async support
+- show task groups?
+- toggle asyncio debug mode
+- _source_traceback is traceback of where the task was created when event loop is in debug mode
+- can also report stack trace for tasks that finished with exception
+- integrate [[https://github.com/deepankarm/pyleak][pyleak]]?
+- ipython supports yield from in repl, maybe autoawait promises in repl
+** integrate with [[https://github.com/benrutter/wipeout][wipeout]]
+should be able to load exceptions saved with wipeout in production in the
+interactive backtrace buffers
+** Heap/memory analysis
+- [[https://launchpad.net/meliae][Meliae in Launchpad]]
+- [[https://pyrasite.readthedocs.io/en/latest/MemoryViewer.html][pyrasite-memory-viewer - View the largest objects in your process — pyrasite ...]]
+- [[https://pyrasite.readthedocs.io/en/latest/GUI.html][pyrasite-gui - A graphical interface for Pyrasite — pyrasite 2.0beta document...]]
+- pyrasite shows some other info on the running program, screenshots [[https://web.archive.org/web/20170201100501/http://lewk.org/img/pyrasite/pyrasite-info.png][1]] [[https://web.archive.org/web/20171111131415/http://lewk.org/img/pyrasite/pyrasite-stacks.png][2]] [[https://web.archive.org/web/20170201161115/http://lewk.org/img/pyrasite/pyrasite-objects.png][3]] [[https://web.archive.org/web/20170201161108/http://lewk.org/img/pyrasite/pyrasite-shell.png][4]] [[https://web.archive.org/web/20170201161119/http://lewk.org/img/pyrasite/pyrasite-callgraph.png][5]]
+
+in inspector, or as presentation action, bring up xref list for gc.get_referrers
+of object
+** Stack unwinding on exceptions
+Exceptions can turn a interactive language with a fast feedback loop like python
+into one with an extremely slow feedback loop. Everyone knows the pain of
+writing a script and running it only for it to die 10 minutes in of some
+exception. Then fixing the exception, restarting the script, waiting 10 minutes
+for it to reach the same point and hoping this time it will run to completion
+and not die with some other exception. Part of the tradeoff with dynamic
+languages is that you will get more errors at runtime, so dynamic languages like
+Common Lisp and Smalltalk provide facilities for fixing those errors at runtime
+when they happen and resuming execution without having to restart the program
+and lose its state. [[https://code.lardcave.net/2020/12/29/1/][Implementing ON ERROR RESUME NEXT in Python]] is the best
+attempt I know of to resume after an exception in python but probably to work
+well we would need to patch CPython.
+
+Pycharm implements break on uncaught exception by breaking on every exception.
+In pydevd_frame.py, is_unhandled_exception it walks up the call stack and
+checking if it's inside a try except that will catch it. This is not possible in
+general as the except clause doesn't need to be a Exception class name, but can
+be any python code, ie a function that returns one exception class or another
+depending on the weather. But in real code it is always a class name. However
+this still wouldn't give us the option to restart execution from a given stack
+frame after fixing the function.
+** find definition
+if file edited since python loaded the module it will give wrong position, maybe
+switch to using jedi for this, or only if file is modified since module was
+loaded as jedi is probably slower than inspect
+
+jedi can also find definition for local variables within a function?
+** autodoc
+for long complex type signatures it's more helpful to just show default
+arguments and leave out types
+** System browser from slime star
 ** testing
-integrate [[https://github.com/wbolster/emacs-python-pytest][emacs-python-pytest]] and for failed tests display the result as an
+- integrate [[https://github.com/wbolster/emacs-python-pytest][emacs-python-pytest]] and for failed tests display the result as an
 inspectable presentation
+- [[https://research.swtch.com/diffcover][research!rsc: Differential Coverage for Debugging]]
 ** compilation
 report compilation notes rather than just catching SyntaxError in backtrace
+** set swank as default for =breakpoint()=?
 ** flow control
 in swank.lisp, to not send messages faster than emacs can receive
 ** eval commands
 negative and prefix arg should copy output to kill ring or write to buffer
+** =*slime-vars*= buffer?
+show all local and global variables as presentations
+** [[https://youtu.be/HOuZyOKa91o?si=5n3EKNdGs7QIfcF7&t=318][Pharo smalltalk finder]]
+can find method by giving example output, it just tries all methods on the
+object and sees which matches the output
+
+[[https://stackoverflow.com/questions/30177559/how-does-find-by-example-work-in-the-pharo-finder][How does find-by-example work in the Pharo Finder?]] -- they maintain a list of what methods are safe to call
+
+maybe we could do copy.deepcopy, and files, db objects, etc that aren't safe to
+call on aren't deepcopyable?
+** integrate [[https://grammatech.gitlab.io/Mnemosyne/docs/][Mnemosyne?]]
+** read through slime and swank source, and slime manual
 
 * swank functions
-- swank::menu-choices-for-presentation-id
-  add custom presentations
-  cl swank has dissassemble menu option for functions, and edit, load, dired for pathname
-- swank::describe-to-string
-  take into account width of display and show colors, maybe custom instead of
-  just using wat, can use emacs text properties in this and inspector?
+- =swank::menu-choices-for-presentation-id=
+  + add custom presentations
+  + cl swank has dissassemble menu option for functions, and edit, load, dired for pathname
+- =swank::describe-to-string=
 
-* Other projects (inspiration)
+  take into account width of display and show colors, maybe custom instead of
+  just using wat, can use emacs text properties in this and in inspector?
+
+* Other projects or resources
 ** tracing
 *** [[https://github.com/ionelmc/python-hunter][GitHub - ionelmc/python-hunter: Hunter is a flexible code tracing toolkit.]]
 *** [[https://github.com/elem-app/pled][GitHub - elem-app/pled: print-less debugging]]
 *** [[https://github.com/Crunch-io/diagnose][GitHub - Crunch-io/diagnose: A system to Instrument running Python code]]
+*** [[https://github.com/kangtegong/pyftrace][GitHub - kangtegong/pyftrace: Python function tracer]]
 *** [[HTTPS://stackoverflow.com/questions/71574980/low-overhead-tracing-function-in-python-by-modify-the-code-object][stack overflow: low overhead tracing by modifying code object]]
 somewhat hacky but probably lower overhead when only tracing a couple functions
 ** debugging
 *** [[https://github.com/alexmojaki/birdseye][GitHub - alexmojaki/birdseye: Graphical Python debugger which lets you easily...]]
 *** [[https://github.com/alexmojaki/snoop][GitHub - alexmojaki/snoop: A powerful set of Python debugging tools, based on...]]
 *** [[https://github.com/cool-RR/pysnooper][GitHub - cool-RR/PySnooper: Never use print for debugging again]]
+*** [[https://github.com/ionelmc/python-manhole][GitHub - ionelmc/python-manhole: Debugging manhole for python applications.]]
+** inspectors
+:PROPERTIES:
+:CUSTOM_ID:       c7f509b2-34ae-4c98-b506-7e5a256d60b9
+:END:
+*** [[https://github.com/google-deepmind/penzai][GitHub - google-deepmind/penzai: A JAX research toolkit for building, editing...]]
+*** [[https://nornir.readthedocs.io/en/latest/howto/ipdb_how_to_inspect_complex_structures.html][ipdb: How to inspect complex structures — nornir 3.5.0 documentation]]
+*** [[https://github.com/it-is-wednesday/pyinspect.el][GitHub - it-is-wednesday/pyinspect.el: Python object inspector for Emacs]]
+*** [[https://github.com/Textualize/rich?tab=readme-ov-file#rich-inspect][GitHub - Textualize/rich: Rich is a Python library for rich text and beautifu...]]
+*** [[https://github.com/igrek51/wat][GitHub - igrek51/wat: Deep inspection of Python objects]]
+*** [[http://millejoh.github.io/emacs-ipython-notebook/][The Emacs IPython Notebook — Emacs IPython Notebook 0.16.1 documentation]]
+*** [[https://github.com/emacs-jupyter/jupyter][GitHub - emacs-jupyter/jupyter: An interface to communicate with Jupyter kern...]]
+*** [[https://github.com/jupyterlab/jupyterlab/issues/7873][jupyterlab/jupyterlab#7873 Python object inspector for the Jupyter Notebook]]
+*** [[https://github.com/lkhphuc/jupyter-kernel.nvim][jupyter-kernel.nvim]]
+for neovim, uses JupyterInspect
+*** other IDEs?
+How does PyCharm, Jupyter, marimo, show objects? [[https://www.spyder-ide.org/][spyder]] reportedly has a good
+variable viewer
+** Other Python
+*** [[https://lucumr.pocoo.org/2011/2/1/exec-in-python/][Be careful with exec and eval in Python | Armin Ronacher's Thoughts and Writings]]
+*** [[https://github.com/Qix-/better-exceptions][GitHub - Qix-/better-exceptions: Pretty and useful exceptions in Python, auto...]]
+*** [[https://github.com/FedeClaudi/pyinspect][GitHub - FedeClaudi/pyinspect: find functions when you can't remember their name]]
+** Other interactive development environments
+*** [[https://gtoolkit.com//][Glamorous Toolkit]]
+*** [[https://www.youtube.com/watch?v=7RNbIEJvjUA][#rC3 - What have we lost? - YouTube]]
+*** [[https://www.youtube.com/watch?v=-1LzFxTbU9E][Clouseau - The McCLIM inspector - Online Lisp Meeting #6, 05.08.2020 - YouTube]]
+*** [[https://www.youtube.com/watch?v=o4-YnLpLgtk][Symbolics Lisp Machine demo Jan 2013 - YouTube]]
+*** [[https://lem-project.github.io/][Lem]]
+*** [[https://github.com/lem-project/lem/discussions/1225][Instead of replicating Emacs, how about replicating the actual Genera Lisp ma...]]
+*** [[https://lisp-journey.gitlab.io/blog/discovering-the-lispworks-ide/][Discovering the Lispworks IDE - Lisp journey]]
+*** [[https://scymtym.github.io/content/second-climacs-9.mp4][climacs demo]]
+** Emacs
+*** [[https://codeberg.org/mmontone/interactive-lang-tools][mmontone/interactive-lang-tools: Emacs tools for interactive programming lang...]]
+*** [[https://web.archive.org/web/20221222115233/https://avocadosh.xyz/repl-driven-development-in-python][maror - Attempting REPL-Driven Development in Python]]
+*** [[https://github.com/abo-abo/lpy][GitHub - abo-abo/lpy: Minimal Python IDE for GNU Emacs]]
+*** [[https://github.com/fgallina/swank-python][GitHub - fgallina/swank-python: Swank server for python]]
+*** [[https://github.com/astoff/drepl][GitHub - astoff/drepl: REPL protocol for the dumb terminal]]
+*** nrepl
+I thought of using it as the nrepl protocol is documented and intended to be
+language-agnostic and not just for lisps, but in the end it wasn't much work to
+figure out the parts of the swank protocol I needed and implement in python.
+While reimplementing all of SLIME's functionality like inspector, interactive
+backtraces, presentations, etc, would have been far more work.
++ [[https://github.com/abcdw/emacs-arei][GitHub - abcdw/emacs-arei: Asynchronous Reliable Extensible IDE for Guile Scheme]]
+  specialized on Guile, but intended also as a generic nrepl client.
++ [[https://github.com/Sasanidas/Rail][GitHub - Sasanidas/Rail: A generic NREPL client for Emacs, based on monroe]]
++ [[https://gitlab.com/sasanidas/python-nrepl][FMF / nrepl-python · GitLab]]
