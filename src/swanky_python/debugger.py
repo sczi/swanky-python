@@ -90,7 +90,8 @@ def start_debugger(exception, native_id, frames):
 
     # filter swank frames from backtrace
     frames = list(takewhile(lambda frame:
-                            frame.f_globals['__name__'] != 'swanky_python.swank_common',
+                            frame.f_globals['__name__'] not in ['swanky_python.swank_common',
+                                                                'importlib._bootstrap'],
                             frames))
     swank_common.thread = native_id
     backtraces[swank_common.thread] = Backtrace(exception, frames, swank_common.id)
