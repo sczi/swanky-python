@@ -23,6 +23,7 @@ integrating with other completion frameworks besides company.
 With pip:
 
 =pip install -e ~/research/swanky_python/=
+
 With uv:
 
 =uv pip install -e ~/path/to/swanky_python/=
@@ -199,9 +200,25 @@ restart python for changes to take effect, please [[https://codeberg.org/sczi/sw
 It comes with a local AI model which is [[https://en.wikipedia.org/wiki/Rubber_duck_debugging][quite effective for debugging]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/AI.mp4" controls></video>
+** Remote Development
+:PROPERTIES:
+:CUSTOM_ID:       f25c24f5-1d09-44a7-a97b-00128654b23c
+:END:
+Set [[#e85974a9-289d-4f80-8b00-5bc7b3000fdc][~/.slime-secret]], add =slime-tramp= to =slime-contribs=, and add to your config:
+#+begin_src elisp
+(add-to-list 'slime-filename-translations
+             (slime-create-filename-translator
+              ;; machine-instance is `uname -n` on the remote
+              :machine-instance "remote"
+              :remote-host "remote.example.com"
+              :username "user"))
+#+end_src
 
 * Security
 ** ~/.slime-secret
+:PROPERTIES:
+:CUSTOM_ID:       e85974a9-289d-4f80-8b00-5bc7b3000fdc
+:END:
 When the swanky python backend listens for a connection on TCP, the first
 message it receives needs to contain the contents of =~/.slime-secret=
 
@@ -233,9 +250,8 @@ If you find any other way that the swank backend can run code in or retrieve
 information from emacs, I consider it a security issue so please let me know.
 ** Sandboxed development
 A way swanky python can improve your security is by making it easier to develop
-inside a container or other sandbox. You just need to forward the TCP port to
-connect to it from emacs, set =~/.slime-secret=, and you can have your python
-environment fully sandboxed.
+inside a container and have your python environment fully sandboxed. See the
+section on setting up [[#f25c24f5-1d09-44a7-a97b-00128654b23c][remote development]].
 
 * Why SLIME?
 :PROPERTIES:
