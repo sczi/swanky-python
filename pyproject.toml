@@ -5,7 +5,7 @@ authors = [
   { name="Scott Zimmermann", email="sczi@disroot.org" },
 ]
 description = "Swank backend for python"
-readme = "README.org"
+readme = {file = "README.org", content-type = "text/plain"}
 requires-python = ">=3.12"
 dependencies = [
     "jedi>=0.19.2",
