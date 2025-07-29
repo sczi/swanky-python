@@ -240,7 +240,7 @@ pathlib.Path('%s').write_text(str(port))
   "Return the python module for current buffer."
   (if (derived-mode-p 'python-mode)
       ;; On the python side it will translate filename to module name.
-      (buffer-file-name)
+      (slime-to-lisp-filename (buffer-file-name))
     (slime-lisp-package)))
 
 (advice-add 'slime-repl-init :after
@@ -355,7 +355,7 @@ the start of the current prompt."
                (when (derived-mode-p '(python-mode slime-repl-mode))
                  (save-restriction
                    (widen)
-                   (if-let (filename (buffer-file-name))
+                   (if-let (filename (slime-to-lisp-filename (buffer-file-name)))
                        (list (- (point) (point-min))
                              (buffer-substring-no-properties (point-min) (point-max))
                              filename)
