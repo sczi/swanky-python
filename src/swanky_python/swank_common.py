@@ -106,12 +106,15 @@ def defslimemacro(func):
     return func
 
 
-def format_type(type):
-    mod = type.__module__
-    if mod == 'builtins' or mod == module:
-        return type.__qualname__
+def format_type(t):
+    if isinstance(t, type):
+        mod = t.__module__
+        if mod == 'builtins' or mod == module:
+            return t.__qualname__
+        else:
+            return mod + '.' + t.__qualname__
     else:
-        return mod + '.' + type.__qualname__
+        return str(t)
 
 
 @defslimefun

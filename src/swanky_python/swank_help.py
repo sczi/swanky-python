@@ -10,8 +10,8 @@ from packaging.requirements import Requirement
 from sexpdata import Symbol
 
 from .inspector import isdunder
-from .swank_common import (defslimefun, dict_to_alist, resolve_name,
-                           safe_signature, safe_str)
+from .swank_common import (defslimefun, dict_to_alist, format_type,
+                           resolve_name, safe_signature, safe_str)
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -88,7 +88,7 @@ def _get_slots(cls):
                  inspect.getmembers_static(cls, inspect.isdatadescriptor)
                  if not isdunder(name)]
     return [dict_to_alist({'name': name}
-                          | ({'documentation': str(annotations[name])}
+                          | ({'documentation': format_type(annotations[name])}
                              if name in annotations else {}))
             for name in names]
 
