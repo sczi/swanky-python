@@ -297,6 +297,11 @@ To work with company and doom's +lookup/documentation."
     (when (not (eq orig-buffer (current-buffer)))
       (current-buffer))))
 
+(defun slime-trace-dialog-untrace-all ()
+  "Untrace everything."
+  (interactive)
+  (slime-eval '(swank-trace-dialog:dialog-untrace-all)))
+
 (when (require 'slime-company nil t)
   (slime-company-init)
   (add-to-list 'slime-company-major-modes 'python-mode)
