@@ -25,6 +25,7 @@
 (require 'slime-help)
 (require 'sldb-source-eval)
 (require 'slime-autodoc)
+(require 'slime-presentations)
 
 (defun slime-eval-sexp-at-point ()
   "Eval the sexp the point is in."
@@ -368,6 +369,20 @@ the start of the current prompt."
                                (buffer-substring-no-properties start (point))
                                nil))))))))
 
+(defun slime-py-describe-presentation (presentation)
+  "Open slime-help for the type of PRESENTATION."
+  (slime-help-symbol (slime-eval `(swank-common:type-name
+                                   (cl:nth-value 0
+                                                 (swank:lookup-presented-object
+                                                  ',(slime-presentation-id presentation)))))))
+(advice-add 'slime-describe-presentation :override 'slime-py-describe-presentation)
+
+(defun slime-py-inspector-describe ()
+  "Open slime-help for the type of the currently inspected object."
+  (interactive)
+  (slime-help-symbol (slime-eval `(inspector:inspectee-type))))
+(advice-add 'slime-inspector-describe :override 'slime-py-inspector-describe)
+
 (defun slime-py-generate-slime-secret ()
   "Generate a random ~/.slime-secret file if it doesn't already exist."
   (with-temp-buffer
@@ -384,7 +399,7 @@ the start of the current prompt."
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
   (:license "GPL")
-  (:slime-dependencies slime-help sldb-source-eval slime-autodoc))
+  (:slime-dependencies slime-help slime-presentations sldb-source-eval slime-autodoc))
 
 (provide 'slime-py)
 ;;; slime-py.el ends here

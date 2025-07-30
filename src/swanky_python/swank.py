@@ -11,7 +11,6 @@ import traceback
 from datetime import timedelta
 from pprint import pprint
 
-import wat
 from more_itertools.recipes import nth
 from psutil import Process
 from sexpdata import Symbol
@@ -64,21 +63,6 @@ def init_presentations():
 @defslimefun
 def _menu_choices_for_presentation_id(id):
     pass
-
-
-def describe_to_string(object):
-    return wat.str.gray(object)
-
-
-@defslimefun
-def _describe_to_string(presentation_lookup):
-    """Return string describing object."""
-    return describe_to_string(presentation_lookup[0])
-
-
-@defslimefun
-def describe_inspectee():
-    return describe_to_string(inspector.inspector_state.object)
 
 
 @defslimefun

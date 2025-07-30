@@ -7,8 +7,7 @@ from typing import Any, Optional
 
 from sexpdata import Symbol
 
-from . import swank_common
-from .swank_common import defslimefun, safe_str
+from .swank_common import defslimefun, format_type, safe_str, type_name
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -42,7 +41,7 @@ class InspectorState:
     def prepare_content(self):
         object = self.object
         self.parts = [object]
-        self.content = [f"type: {format_type(type(object))}\n"]
+        self.content = [f"type: {type_name(object)}\n"]
         if isinstance(object, (Mapping, Sequence)):
             self.content.append(f"len: {len(object)}\n")
 
@@ -146,14 +145,6 @@ def inspect_object(object):
     return inspector_state.to_elisp()
 
 
-def format_type(type):
-    module = type.__module__
-    if module == 'builtins' or module == swank_common.module:
-        return type.__qualname__
-    else:
-        return module + '.' + type.__qualname__
-
-
 def parents(type):
     return [parent for parent in type.__mro__[1:] if parent != object]
 
@@ -164,6 +155,11 @@ def set_filter_options(options):
     if 'a' in options:
         inspector_state.options |= set("pdmbw")
     return inspector_state.to_elisp()
+
+
+@defslimefun
+def inspectee_type():
+    return type_name(inspector_state.object)
 
 
 def isdunder(name):

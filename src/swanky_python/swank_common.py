@@ -106,6 +106,19 @@ def defslimemacro(func):
     return func
 
 
+def format_type(type):
+    mod = type.__module__
+    if mod == 'builtins' or mod == module:
+        return type.__qualname__
+    else:
+        return mod + '.' + type.__qualname__
+
+
+@defslimefun
+def type_name(obj):
+    return format_type(type(obj))
+
+
 def current_thread_id():
     return threading.get_native_id()
 
