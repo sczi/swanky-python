@@ -105,7 +105,7 @@ def read_emacs_symbol_info(symbol, type=None):
         else:
             return
 
-    common_properties = {'symbol': Symbol(symbol),
+    common_properties = {'symbol': Symbol(module + '.' + obj.__qualname__),
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}
