@@ -13,6 +13,7 @@ dependencies = [
     "sexpdata>=1.0.2",
     "psutil>=7.0.0",
     "packaging>=25.0",
+    "typeshed-client>=2.8.2",
 ]
 classifiers = ["License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"]
 

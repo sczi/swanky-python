@@ -7,7 +7,8 @@ from typing import Any, Optional
 
 from sexpdata import Symbol
 
-from .swank_common import defslimefun, format_type, safe_str, type_name
+from .swank_common import (defslimefun, format_type, isdunder, safe_str,
+                           type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -160,7 +161,3 @@ def set_filter_options(options):
 @defslimefun
 def inspectee_type():
     return type_name(inspector_state.object)
-
-
-def isdunder(name):
-    return name.startswith('__') and name.endswith('__')

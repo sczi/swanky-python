@@ -117,6 +117,10 @@ def format_type(t):
         return str(t)
 
 
+def isdunder(name):
+    return name.startswith('__') and name.endswith('__')
+
+
 @defslimefun
 def type_name(obj):
     return format_type(type(obj))

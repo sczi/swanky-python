@@ -1,16 +1,18 @@
+import ast
 import dataclasses
 import importlib.metadata
 import inspect
 import sys
 import typing
-from collections import defaultdict
+from ast import AnnAssign, FunctionDef
+from collections import ChainMap, defaultdict
 from dataclasses import is_dataclass
 
 from packaging.requirements import Requirement
 from sexpdata import Symbol
+from typeshed_client.parser import get_stub_names
 
-from .inspector import isdunder
-from .swank_common import (defslimefun, dict_to_alist, format_type,
+from .swank_common import (defslimefun, dict_to_alist, format_type, isdunder,
                            resolve_name, safe_signature, safe_str)
 
 distribution_packages = defaultdict(set)
@@ -79,8 +81,26 @@ def _class_symbol(c):
     return Symbol(c.__module__ + '.' + c.__qualname__)
 
 
+def get_type_hints(cls):
+    "Get type hints from cls if available, try typeshed if not."
+    if annotations := typing.get_type_hints(cls):
+        return annotations
+
+    def ast_type(name_info):
+        a = name_info.ast
+        if isinstance(a, AnnAssign):
+            return ast.unparse(a.annotation)
+        if isinstance(a, FunctionDef):
+            return ast.unparse(a.returns)
+
+    all_child_nodes = ChainMap(*(get_stub_names(c.__module__)[c.__qualname__].child_nodes
+                                 for c in cls.mro()))
+    return {name: ast_type(name_info) for name, name_info in all_child_nodes.items()
+            if ast_type(name_info)}
+
+
 def _get_slots(cls):
-    annotations = typing.get_type_hints(cls)
+    annotations = get_type_hints(cls)
     if is_dataclass(cls):
         names = [field.name for field in dataclasses.fields(cls)]
     else:
