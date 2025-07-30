@@ -355,10 +355,10 @@ the start of the current prompt."
                (when (derived-mode-p '(python-mode slime-repl-mode))
                  (save-restriction
                    (widen)
-                   (if-let (filename (slime-to-lisp-filename (buffer-file-name)))
+                   (if-let (filename (buffer-file-name))
                        (list (- (point) (point-min))
                              (buffer-substring-no-properties (point-min) (point-max))
-                             filename)
+                             (slime-to-lisp-filename filename))
                      (save-excursion
                        (let* ((start (comint-line-beginning-position))
                               (point (- (point) start))
@@ -366,7 +366,7 @@ the start of the current prompt."
                          (comint-next-prompt 1)
                          (list point
                                (buffer-substring-no-properties start (point))
-                               filename))))))))
+                               nil))))))))
 
 (defun slime-py-generate-slime-secret ()
   "Generate a random ~/.slime-secret file if it doesn't already exist."
