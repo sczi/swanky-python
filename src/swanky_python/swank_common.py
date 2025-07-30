@@ -403,9 +403,13 @@ def resolve_name(name, mod=None):
             if m:
                 full_name = m + '.' + name
             else:
-                m, _name = name.rsplit('.', maxsplit=1)
-                if m not in sys.modules:
-                    m = pkgutil.resolve_name(m).__module__
+                if '.' in name:
+                    m, _name = name.rsplit('.', maxsplit=1)
+                    if m not in sys.modules:
+                        m = pkgutil.resolve_name(m).__module__
+                else:
+                    m = name
+
                 full_name = name
 
             return pkgutil.resolve_name(full_name), m
