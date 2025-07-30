@@ -25,11 +25,11 @@ class InspectorState:
     content: list[Any] = field(default_factory=list)
     options: set[str] = field(default_factory=set)
 
-    def __post_init__(self):
-        self.parts = [self.object]
-
     def label_value_line(self, label, value):
         id = len(self.parts)
+
+        if id == 1:
+            self.content.append('\n')
         self.parts.append(value)
         self.content.extend([f"{label} = " if label != "" else "", [Symbol(":value"), safe_str(value), id], "\n"])
 
@@ -41,10 +41,13 @@ class InspectorState:
 
     def prepare_content(self):
         object = self.object
-        self.content = [f"type: {format_type(type(object))}\n\n"]
+        self.parts = [object]
+        self.content = [f"type: {format_type(type(object))}\n"]
+        if isinstance(object, (Mapping, Sequence)):
+            self.content.append(f"len: {len(object)}\n")
 
         if isinstance(object, int):
-            self.content = [f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n"]
+            self.content.append(f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n")
             if 0 <= object <= 0x10FFFF:
                 self.label_value_line("chr()", chr(object))
 
@@ -66,12 +69,9 @@ class InspectorState:
         elif self.is_verbose and hasattr(object, '__swank_inspect__'):
             object.__swank_inspect__(self)
         else:
-            self.content[0] = self.content[0].removesuffix('\n')
             obj_parents = parents(type(object))
             if self.is_verbose and obj_parents:
                 self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
-
-            self.content.append('\n')
 
             if 'D' in self.options:
                 if doc := getdoc(self.object):
