@@ -183,10 +183,11 @@ def filename_to_module_name(filename):
     # empty string in sys.path means current directory
     paths = [path if path else os.getcwd() for path in sys.path]
     if matches := [path for path in paths if filename.startswith(path)]:
-        shortest_prefix = min(matches)
-        return filename.removeprefix(shortest_prefix) \
+        longest_prefix = max(matches)
+        return filename.removeprefix(longest_prefix) \
                        .removeprefix('/')            \
                        .removesuffix('.py')          \
+                       .removesuffix('/__init__')    \
                        .replace('/', '.')
     else:
         raise Abort(f"module not found for file: {filename}")
