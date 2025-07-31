@@ -419,7 +419,8 @@ the start of the current prompt."
       (save-excursion
         (goto-char (point-min))
         (insert statement ?\n)
-        (py-isort-buffer)))))
+        (py-isort-buffer)
+        (slime-interactive-eval statement)))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"
