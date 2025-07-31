@@ -418,6 +418,8 @@ the start of the current prompt."
                                 (let ((candidates (slime-eval
                                                    `(autoimport:get-candidates
                                                      ,name))))
+                                  (unless candidates
+                                    (error "No candidates found"))
                                   (if (= 1 (length candidates))
                                       (progn
                                         (setf msg (cl-first candidates))
