@@ -93,9 +93,14 @@ def get_type_hints(cls):
         if isinstance(a, FunctionDef):
             return ast.unparse(a.returns)
 
-    all_child_nodes = ChainMap(*(get_stub_names(c.__module__)[c.__qualname__].child_nodes
-                                 for c in cls.mro()))
-    return {name: ast_type(name_info) for name, name_info in all_child_nodes.items()
+    all_child_nodes = []
+    for c in cls.mro():
+        stubs = get_stub_names(c.__module__)
+        if stubs:
+            if name_info := stubs.get(c.__qualname__):
+                all_child_nodes.append(name_info.child_nodes)
+
+    return {name: ast_type(name_info) for name, name_info in ChainMap(*all_child_nodes).items()
             if ast_type(name_info)}
 
 
