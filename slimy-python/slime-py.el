@@ -404,11 +404,11 @@ the start of the current prompt."
 (defun slime-py-import-symbol-at-point ()
   "Prompt with candidates and import symbol at point."
   (interactive)
-  (let* ((name (slime-sexp-at-point))
+  (let* ((name (s-chop-prefix "@" (slime-sexp-at-point)))
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
                       (concat "import " name))
-                     ((slime-eval `(importmagic:is_relative ,name))
+                     ((slime-eval `(importmagic:is-relative ,name))
                       (concat "from . import " name))
                      (t (format "from %s import %s"
                                 (completing-read (concat "Modules with " name ": ")
