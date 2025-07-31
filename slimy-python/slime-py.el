@@ -20,6 +20,7 @@
 
 (require 'py-isort)
 (require 'python)
+(require 's)
 (require 'sldb-source-eval)
 (require 'slime)
 (require 'slime-autodoc)
@@ -401,10 +402,12 @@ the start of the current prompt."
         (save-buffer)))))
 (slime-py-generate-slime-secret)
 
-(defun slime-py-import-symbol-at-point ()
-  "Prompt with candidates and import symbol at point."
-  (interactive)
-  (let* ((name (s-chop-prefix "@" (slime-sexp-at-point)))
+(defun slime-py-import-symbol-at-point (start end)
+  "Prompt with candidates and import symbol at point or region from START to END."
+  (interactive "r")
+  (let* ((name (s-chop-prefix "@" (if (use-region-p)
+                                      (s-trim (buffer-substring-no-properties start end))
+                                    (slime-sexp-at-point))))
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
                       (concat "import " name))
