@@ -405,12 +405,15 @@ the start of the current prompt."
   "Prompt with candidates and import symbol at point."
   (interactive)
   (let* ((name (slime-sexp-at-point))
-         (statement (if (slime-eval `(cl:packagep ,name))
-                        (concat "import " name)
-                      (format "from %s import %s"
-                              (completing-read (concat "Modules with " name ": ")
-                                               (slime-eval `(importmagic:get-candidates ,name)))
-                              name))))
+         (statement (cond
+                     ((slime-eval `(cl:packagep ,name))
+                      (concat "import " name))
+                     ((slime-eval `(importmagic:is_relative ,name))
+                      (concat "from . import " name))
+                     (t (format "from %s import %s"
+                                (completing-read (concat "Modules with " name ": ")
+                                                 (slime-eval `(importmagic:get-candidates ,name)))
+                                name)))))
     (save-restriction
       (widen)
       (save-excursion
