@@ -441,9 +441,10 @@ the start of the current prompt."
     (save-restriction
       (widen)
       (save-excursion
-        (goto-char (point-min))
-        (insert statement ?\n)
-        (py-isort-buffer)
+        (unless (derived-mode-p 'slime-repl-mode)
+          (goto-char (point-min))
+          (insert statement ?\n)
+          (py-isort-buffer))
         (slime-eval-async `(swank:interactive-eval ,statement))
         (message "added: %s" statement)))))
 
