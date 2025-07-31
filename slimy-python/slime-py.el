@@ -18,14 +18,15 @@
 ;;; Commentary:
 ;;; Code:
 
+(require 'py-isort)
 (require 'python)
-(require 'transient)
-(require 'slime)
-(require 'slime-repl)
-(require 'slime-help)
 (require 'sldb-source-eval)
+(require 'slime)
 (require 'slime-autodoc)
+(require 'slime-help)
 (require 'slime-presentations)
+(require 'slime-repl)
+(require 'transient)
 
 (defun slime-eval-sexp-at-point ()
   "Eval the sexp the point is in."
@@ -399,6 +400,23 @@ the start of the current prompt."
       (with-file-modes #o600
         (save-buffer)))))
 (slime-py-generate-slime-secret)
+
+(defun slime-py-import-symbol-at-point ()
+  "Prompt with candidates and import symbol at point."
+  (interactive)
+  (let* ((name (slime-sexp-at-point))
+         (statement (if (slime-eval `(cl:packagep ,name))
+                        (concat "import " name)
+                      (format "from %s import %s"
+                              (completing-read (concat "Modules with " name ": ")
+                                               (slime-eval `(importmagic:get-candidates ,name)))
+                              name))))
+    (save-restriction
+      (widen)
+      (save-excursion
+        (goto-char (point-min))
+        (insert statement ?\n)
+        (py-isort-buffer)))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"

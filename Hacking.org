@@ -153,6 +153,11 @@ before retrying again
 show where inherited stuff comes from as in [[https://www.cdrf.co/][Django REST Framework 3.14 --
 Classy DRF]] and [[https://ccbv.co.uk/][Django Class-Based-View Inspector -- Classy CBV]]
 ** visualize dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
+** jupyter notebook integration
+integrate with one of the emacs plugins for editing jupyter notebooks, so slime
+inspector, backtrace, etc work
+** emacs-vega-view integration
+** slime-media integration
 ** Autoreload
 on reloading a module, if some variable is imported into another with =from
 module import var=, ipython will update this everywhere else by walking the ast
