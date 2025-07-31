@@ -407,22 +407,22 @@ the start of the current prompt."
   "Complete from a list of candidates that NAME can be imported from."
   (let* ((candidates (slime-eval
                       `(autoimport:get-candidates
-                        ,name)))
-         (candidate-size (seq-max (mapcar (-compose 'length 'car)
-                                          candidates)))
-         (completion-extra-properties
-          `(:annotation-function
-            ,(lambda (candidate)
-               (concat (s-repeat (+ 5 (- candidate-size
-                                         (length candidate)))
-                                 " ")
-                       (cadr (assoc candidate candidates #'string=)))))))
+                        ,name))))
     (unless candidates
       (error "No candidates found"))
     (if (= 1 (length candidates))
         (caar candidates)
-      (completing-read (concat "Modules with " name ": ")
-                       candidates nil t))))
+      (let* ((candidate-size (seq-max (mapcar (-compose 'length 'car)
+                                              candidates)))
+             (completion-extra-properties
+              `(:annotation-function
+                ,(lambda (candidate)
+                   (concat (s-repeat (+ 5 (- candidate-size
+                                             (length candidate)))
+                                     " ")
+                           (cadr (assoc candidate candidates #'string=)))))))
+        (completing-read (concat "Modules with " name ": ")
+                         candidates nil t)))))
 
 (defun slime-py-import-symbol-at-point (start end)
   "Prompt with candidates and import symbol at point or region from START to END."
@@ -433,8 +433,7 @@ the start of the current prompt."
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
                       (concat "import " name))
-                     ((slime-eval `(autoimport:is-relative ,name))
-                      (concat "from . import " name))
+                     ((slime-eval `(autoimport:get-relative ,name)))
                      (t (format "from %s import %s"
                                 (slime-py--read-import-candidates name)
                                 name)))))
