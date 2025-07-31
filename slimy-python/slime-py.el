@@ -403,11 +403,12 @@ the start of the current prompt."
         (save-buffer)))))
 (slime-py-generate-slime-secret)
 
-(defun slime-py--read-import-candidates (name)
-  "Complete from a list of candidates that NAME can be imported from."
+(defun slime-py--read-import-candidates (name allp)
+  "Complete from a list of candidates that NAME can be imported from.
+If ALLP return all possible candidates."
   (let* ((candidates (slime-eval
                       `(autoimport:get-candidates
-                        ,name))))
+                        ,name ',allp))))
     (unless candidates
       (error "No candidates found"))
     (if (= 1 (length candidates))
@@ -424,9 +425,10 @@ the start of the current prompt."
         (completing-read (concat "Modules with " name ": ")
                          candidates nil t)))))
 
-(defun slime-py-import-symbol-at-point (start end)
-  "Prompt with candidates and import symbol at point or region from START to END."
-  (interactive "r")
+(defun slime-py-import-symbol-at-point (prefix start end)
+  "Prompt with candidates and import symbol at point or region from START to END.
+If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
+  (interactive "P\nr")
   (let* ((name (s-chop-prefix "@" (if (use-region-p)
                                       (s-trim (buffer-substring-no-properties start end))
                                     (slime-sexp-at-point))))
@@ -435,7 +437,7 @@ the start of the current prompt."
                       (concat "import " name))
                      ((slime-eval `(autoimport:get-relative ,name)))
                      (t (format "from %s import %s"
-                                (slime-py--read-import-candidates name)
+                                (slime-py--read-import-candidates name prefix)
                                 name)))))
     (save-restriction
       (widen)

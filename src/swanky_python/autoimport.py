@@ -1,4 +1,5 @@
 import inspect
+import re
 import sys
 from os.path import commonprefix
 
@@ -7,14 +8,21 @@ from .swank_common import defslimefun
 
 
 @defslimefun
-def get_candidates(name):
+def get_candidates(name, all=False):
     "Return a list of modules containing name."
     for mod_name, mod in sys.modules.items():
-        if name in mod.__dict__ \
-           and '._' not in mod_name:
-            doc = inspect.getdoc(mod.__dict__[name])
-            if doc:
-                doc = doc.splitlines()[0]
+        if name in mod.__dict__:
+            # if not all, we check:
+            # '._' is not present to avoid private modules
+            # that its __module__ starts with mod_name,
+            # to avoid showing other modules that reimported it
+            if all \
+               or re.match(mod_name + r'(\.|$)',
+                           getattr(mod.__dict__[name], '__module__', '')) \
+               and '._' not in mod_name:
+                doc = inspect.getdoc(mod.__dict__[name])
+                if doc:
+                    doc = doc.splitlines()[0]
 
                 prefix = commonprefix([swank_common.module, mod_name])
                 if prefix:
