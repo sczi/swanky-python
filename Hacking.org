@@ -57,8 +57,6 @@ pytest so far), and end to end tests of the slime frontend working with the
 python backend. Can use =slime-tests=, see =contrib/test= in slime for examples.
 
 * Features
-** [[https://github.com/alecthomas/importmagic][importmagic]]
-[[https://github.com/anachronic/importmagic.el][GitHub - anachronic/importmagic.el: An Emacs package that resolves unimported...]]
 ** Refactoring
 integrate [[https://github.com/python-rope/rope/][rope]]
 
@@ -69,6 +67,7 @@ external isort
 + references, binders, setters
 + if we ever run into performance issues with sending the full buffer, maybe
   switch to sending it once and then an LSP style =textDocument/didChange= on updates
+** generate class hierarchy diagrams
 ** type hints
 add to autodoc, use jedi to infer type of variable and show as autodoc
 *** integrate to auto add types?
@@ -123,6 +122,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 *** integrate time travel debugging?
 - [[https://pytrace.com/][PyTrace - Time Travel Debugger for Python]]
 - [[https://www.flow-storm.org/][FlowStorm, a Clojure and ClojureScript debugger with some unique features]]
+
   has [[https://github.com/flow-storm/cider-storm][emacs frontend already]] although jpmonettas doesn't use it himself so it's
   much less developed than the JavaFX GUI
 
@@ -186,11 +186,10 @@ or better to just leave as flycheck?
 ** Structural Editing
 [[https://github.com/mickeynp/combobulate][GitHub - mickeynp/combobulate: Structured Editing and Navigation in Emacs wit...]]
 ** advice-add
-already libraries that do this? aspect oriented programming? aspectlib, has some ideas but is more limited than emacs or clos
-
-could combine with uvld to advice based on types
-
-add :after advice to create_task to add reference to parent for better asyncio debugging
+- already libraries that do this? aspect oriented programming? aspectlib, has some ideas but is more limited than emacs or clos
+- could combine with uvld to advice based on types
+- add :after advice to create_task to add reference to parent for better asyncio debugging
+- also record start time on task creation to report run time for tasks as for threads
 ** async support
 - show task groups?
 - toggle asyncio debug mode
@@ -276,60 +275,64 @@ call on aren't deepcopyable?
 
 * Other projects or resources
 ** tracing
-*** [[https://github.com/ionelmc/python-hunter][GitHub - ionelmc/python-hunter: Hunter is a flexible code tracing toolkit.]]
-*** [[https://github.com/elem-app/pled][GitHub - elem-app/pled: print-less debugging]]
-*** [[https://github.com/Crunch-io/diagnose][GitHub - Crunch-io/diagnose: A system to Instrument running Python code]]
-*** [[https://github.com/kangtegong/pyftrace][GitHub - kangtegong/pyftrace: Python function tracer]]
-*** [[HTTPS://stackoverflow.com/questions/71574980/low-overhead-tracing-function-in-python-by-modify-the-code-object][stack overflow: low overhead tracing by modifying code object]]
-somewhat hacky but probably lower overhead when only tracing a couple functions
+- [[https://github.com/ionelmc/python-hunter][GitHub - ionelmc/python-hunter: Hunter is a flexible code tracing toolkit.]]
+- [[https://github.com/elem-app/pled][GitHub - elem-app/pled: print-less debugging]]
+- [[https://github.com/Crunch-io/diagnose][GitHub - Crunch-io/diagnose: A system to Instrument running Python code]]
+- [[https://github.com/kangtegong/pyftrace][GitHub - kangtegong/pyftrace: Python function tracer]]
+- [[HTTPS://stackoverflow.com/questions/71574980/low-overhead-tracing-function-in-python-by-modify-the-code-object][stack overflow: low overhead tracing by modifying code object]]
+
+  somewhat hacky but probably lower overhead when only tracing a couple functions
 ** debugging
-*** [[https://github.com/alexmojaki/birdseye][GitHub - alexmojaki/birdseye: Graphical Python debugger which lets you easily...]]
-*** [[https://github.com/alexmojaki/snoop][GitHub - alexmojaki/snoop: A powerful set of Python debugging tools, based on...]]
-*** [[https://github.com/cool-RR/pysnooper][GitHub - cool-RR/PySnooper: Never use print for debugging again]]
-*** [[https://github.com/ionelmc/python-manhole][GitHub - ionelmc/python-manhole: Debugging manhole for python applications.]]
+- [[https://github.com/alexmojaki/birdseye][GitHub - alexmojaki/birdseye: Graphical Python debugger which lets you easily...]]
+- [[https://github.com/alexmojaki/snoop][GitHub - alexmojaki/snoop: A powerful set of Python debugging tools, based on...]]
+- [[https://github.com/cool-RR/pysnooper][GitHub - cool-RR/PySnooper: Never use print for debugging again]]
+- [[https://github.com/ionelmc/python-manhole][GitHub - ionelmc/python-manhole: Debugging manhole for python applications.]]
 ** inspectors
 :PROPERTIES:
 :CUSTOM_ID:       c7f509b2-34ae-4c98-b506-7e5a256d60b9
 :END:
-*** [[https://github.com/google-deepmind/penzai][GitHub - google-deepmind/penzai: A JAX research toolkit for building, editing...]]
-*** [[https://nornir.readthedocs.io/en/latest/howto/ipdb_how_to_inspect_complex_structures.html][ipdb: How to inspect complex structures — nornir 3.5.0 documentation]]
-*** [[https://github.com/it-is-wednesday/pyinspect.el][GitHub - it-is-wednesday/pyinspect.el: Python object inspector for Emacs]]
-*** [[https://github.com/Textualize/rich?tab=readme-ov-file#rich-inspect][GitHub - Textualize/rich: Rich is a Python library for rich text and beautifu...]]
-*** [[https://github.com/igrek51/wat][GitHub - igrek51/wat: Deep inspection of Python objects]]
-*** [[http://millejoh.github.io/emacs-ipython-notebook/][The Emacs IPython Notebook — Emacs IPython Notebook 0.16.1 documentation]]
-*** [[https://github.com/emacs-jupyter/jupyter][GitHub - emacs-jupyter/jupyter: An interface to communicate with Jupyter kern...]]
-*** [[https://github.com/jupyterlab/jupyterlab/issues/7873][jupyterlab/jupyterlab#7873 Python object inspector for the Jupyter Notebook]]
-*** [[https://github.com/lkhphuc/jupyter-kernel.nvim][jupyter-kernel.nvim]]
-for neovim, uses JupyterInspect
-*** other IDEs?
-How does PyCharm, Jupyter, marimo, show objects? [[https://www.spyder-ide.org/][spyder]] reportedly has a good
-variable viewer
+- [[https://github.com/google-deepmind/penzai][GitHub - google-deepmind/penzai: A JAX research toolkit for building, editing...]]
+- [[https://nornir.readthedocs.io/en/latest/howto/ipdb_how_to_inspect_complex_structures.html][ipdb: How to inspect complex structures — nornir 3.5.0 documentation]]
+- [[https://github.com/it-is-wednesday/pyinspect.el][GitHub - it-is-wednesday/pyinspect.el: Python object inspector for Emacs]]
+- [[https://github.com/Textualize/rich?tab=readme-ov-file#rich-inspect][GitHub - Textualize/rich: Rich is a Python library for rich text and beautifu...]]
+- [[https://github.com/igrek51/wat][GitHub - igrek51/wat: Deep inspection of Python objects]]
+- [[http://millejoh.github.io/emacs-ipython-notebook/][The Emacs IPython Notebook — Emacs IPython Notebook 0.16.1 documentation]]
+- [[https://github.com/emacs-jupyter/jupyter][GitHub - emacs-jupyter/jupyter: An interface to communicate with Jupyter kern...]]
+- [[https://github.com/jupyterlab/jupyterlab/issues/7873][jupyterlab/jupyterlab#7873 Python object inspector for the Jupyter Notebook]]
+- [[https://github.com/lkhphuc/jupyter-kernel.nvim][jupyter-kernel.nvim]]
+
+  for neovim, uses JupyterInspect
+- other IDEs?
+
+  How does PyCharm, Jupyter, marimo, show objects? [[https://www.spyder-ide.org/][spyder]] reportedly has a good
+  variable viewer
 ** Other Python
-*** [[https://lucumr.pocoo.org/2011/2/1/exec-in-python/][Be careful with exec and eval in Python | Armin Ronacher's Thoughts and Writings]]
-*** [[https://github.com/Qix-/better-exceptions][GitHub - Qix-/better-exceptions: Pretty and useful exceptions in Python, auto...]]
-*** [[https://github.com/FedeClaudi/pyinspect][GitHub - FedeClaudi/pyinspect: find functions when you can't remember their name]]
+- [[https://lucumr.pocoo.org/2011/2/1/exec-in-python/][Be careful with exec and eval in Python | Armin Ronacher's Thoughts and Writings]]
+- [[https://github.com/Qix-/better-exceptions][GitHub - Qix-/better-exceptions: Pretty and useful exceptions in Python, auto...]]
+- [[https://github.com/FedeClaudi/pyinspect][GitHub - FedeClaudi/pyinspect: find functions when you can't remember their name]]
 ** Other interactive development environments
-*** [[https://gtoolkit.com//][Glamorous Toolkit]]
-*** [[https://www.youtube.com/watch?v=7RNbIEJvjUA][#rC3 - What have we lost? - YouTube]]
-*** [[https://www.youtube.com/watch?v=-1LzFxTbU9E][Clouseau - The McCLIM inspector - Online Lisp Meeting #6, 05.08.2020 - YouTube]]
-*** [[https://www.youtube.com/watch?v=o4-YnLpLgtk][Symbolics Lisp Machine demo Jan 2013 - YouTube]]
-*** [[https://lem-project.github.io/][Lem]]
-*** [[https://github.com/lem-project/lem/discussions/1225][Instead of replicating Emacs, how about replicating the actual Genera Lisp ma...]]
-*** [[https://lisp-journey.gitlab.io/blog/discovering-the-lispworks-ide/][Discovering the Lispworks IDE - Lisp journey]]
-*** [[https://scymtym.github.io/content/second-climacs-9.mp4][climacs demo]]
+- [[https://gtoolkit.com//][Glamorous Toolkit]]
+- [[https://www.youtube.com/watch?v=7RNbIEJvjUA][#rC3 - What have we lost? - YouTube]]
+- [[https://www.youtube.com/watch?v=-1LzFxTbU9E][Clouseau - The McCLIM inspector - Online Lisp Meeting #6, 05.08.2020 - YouTube]]
+- [[https://www.youtube.com/watch?v=o4-YnLpLgtk][Symbolics Lisp Machine demo Jan 2013 - YouTube]]
+- [[https://lem-project.github.io/][Lem]]
+- [[https://github.com/lem-project/lem/discussions/1225][Instead of replicating Emacs, how about replicating the actual Genera Lisp ma...]]
+- [[https://lisp-journey.gitlab.io/blog/discovering-the-lispworks-ide/][Discovering the Lispworks IDE - Lisp journey]]
+- [[https://scymtym.github.io/content/second-climacs-9.mp4][climacs demo]]
 ** Emacs
-*** [[https://codeberg.org/mmontone/interactive-lang-tools][mmontone/interactive-lang-tools: Emacs tools for interactive programming lang...]]
-*** [[https://web.archive.org/web/20221222115233/https://avocadosh.xyz/repl-driven-development-in-python][maror - Attempting REPL-Driven Development in Python]]
-*** [[https://github.com/abo-abo/lpy][GitHub - abo-abo/lpy: Minimal Python IDE for GNU Emacs]]
-*** [[https://github.com/fgallina/swank-python][GitHub - fgallina/swank-python: Swank server for python]]
-*** [[https://github.com/astoff/drepl][GitHub - astoff/drepl: REPL protocol for the dumb terminal]]
-*** nrepl
-I thought of using it as the nrepl protocol is documented and intended to be
-language-agnostic and not just for lisps, but in the end it wasn't much work to
-figure out the parts of the swank protocol I needed and implement in python.
-While reimplementing all of SLIME's functionality like inspector, interactive
-backtraces, presentations, etc, would have been far more work.
-+ [[https://github.com/abcdw/emacs-arei][GitHub - abcdw/emacs-arei: Asynchronous Reliable Extensible IDE for Guile Scheme]]
-  specialized on Guile, but intended also as a generic nrepl client.
-+ [[https://github.com/Sasanidas/Rail][GitHub - Sasanidas/Rail: A generic NREPL client for Emacs, based on monroe]]
-+ [[https://gitlab.com/sasanidas/python-nrepl][FMF / nrepl-python · GitLab]]
+- [[https://codeberg.org/mmontone/interactive-lang-tools][mmontone/interactive-lang-tools: Emacs tools for interactive programming lang...]]
+- [[https://web.archive.org/web/20221222115233/https://avocadosh.xyz/repl-driven-development-in-python][maror - Attempting REPL-Driven Development in Python]]
+- [[https://github.com/abo-abo/lpy][GitHub - abo-abo/lpy: Minimal Python IDE for GNU Emacs]]
+- [[https://github.com/fgallina/swank-python][GitHub - fgallina/swank-python: Swank server for python]]
+- [[https://github.com/astoff/drepl][GitHub - astoff/drepl: REPL protocol for the dumb terminal]]
+- nrepl
+
+  I thought of using it as the nrepl protocol is documented and intended to be
+  language-agnostic and not just for lisps, but in the end it wasn't much work to
+  figure out the parts of the swank protocol I needed and implement in python.
+  While reimplementing all of SLIME's functionality like inspector, interactive
+  backtraces, presentations, etc, would have been far more work.
+  + [[https://github.com/abcdw/emacs-arei][GitHub - abcdw/emacs-arei: Asynchronous Reliable Extensible IDE for Guile Scheme]]
+    specialized on Guile, but intended also as a generic nrepl client.
+  + [[https://github.com/Sasanidas/Rail][GitHub - Sasanidas/Rail: A generic NREPL client for Emacs, based on monroe]]
+  + [[https://gitlab.com/sasanidas/python-nrepl][FMF / nrepl-python · GitLab]]

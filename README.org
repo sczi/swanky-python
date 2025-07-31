@@ -1,3 +1,13 @@
+* Motivation
+This project aims to bring a Lisp and Smalltalk inspired style of development to
+Python. You get a faster feedback loop by developing inside a running python
+process without needing to restart your program and lose state on changes,
+allowing you to immediately inspect the results of code you write. We can also
+provide more advanced tooling based on runtime introspection, as we have more
+information available at runtime than is available to traditional tools based on
+static analysis of source code, chiefly we have the actual values of variables
+rather than just their types.
+
 * Installation
 In the long term, this will be packaged for [[https://melpa.org/][MELPA]] and PyPI for easy
 installation, but at present this project is nowhere near stable enough.
@@ -58,17 +68,6 @@ starts a background thread listening on localhost for a connection from emacs.
 
 In emacs run =M-x slime-connect=, enter the host (localhost) and port number, and
 you should be connected!
-** Conflicts with Common Lisp (CL)
-Right now we just clobber the behavior of slime that needs to be different for
-python than CL. You need to start a separate emacs process and make sure
-=slime-py= is not in =slime-contribs= before starting slime, in order to have it
-work normally for CL again. Long term I'd like to make a system where SLIME can
-enable different language specific behavior based on the backend implementation
-you're connected to or the language mode of the active buffer, so that different
-language backends for SLIME can coexist within the same emacs process. For now
-though, when you load =slime-py= it just overwrites some parts of slime to behave
-as needed for python rather than for CL. See [[#84a20120-9241-432c-a2ca-84470ae9e56a][Why SLIME?]] for more on why I
-decided to build on top of slime rather than forking it.
 
 * Features
 ** Presentations
@@ -117,9 +116,9 @@ introspection on doc strings, type signatures, and attributes in the running
 process. So for example you can see in the video that python tells us the =click=
 package distribution is installed and a short description, but we need to import
 it before we can see documentation on its classes and methods. Also you can see
-it calls click a 'Common Lisp ASDF system', and upcases names as for CL. For now
-it's a bit rough around the edges. Eventually I'll have it display more
-information like where inherited behavior comes from, as in the [[https://ccbv.co.uk/][Django
+it calls click a 'Common Lisp ASDF system', and upcases names as for Common
+Lisp. For now it's a bit rough around the edges. Eventually I'll have it display
+more information like where inherited behavior comes from, as in the [[https://ccbv.co.uk/][Django
 Class-Based-View Inspector]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/help.mp4" controls></video>
@@ -176,11 +175,11 @@ or:
 ~pp("text description", obj1, obj2, ...)~
 
 When passed a single object it returns the same object, so that any expression
-can be substituted with ~pp(expression)~
+can be wrapped with ~pp(expression)~.
 ** Completion and Autodoc
 When the cursor is within any function call, =slime-autodoc-mode= shows the
 function signature in the echo buffer, with the current argument highlighted.
-For completion we use [[https://jedi.readthedocs.io/en/latest/][jedi]], which does suprisingly good type inference. For
+For completion we use [[https://jedi.readthedocs.io/en/latest/][jedi]], which does surprisingly good type inference. For
 example in the video despite function =foo= being untyped, it sees that it's
 called with a =str= and provides =str= completion options.
 
@@ -252,6 +251,18 @@ information from emacs, I consider it a security issue so please let me know.
 A way swanky python can improve your security is by making it easier to develop
 inside a container and have your python environment fully sandboxed. See the
 section on setting up [[#f25c24f5-1d09-44a7-a97b-00128654b23c][remote development]].
+
+* Coexisting with slime for Common Lisp (CL)
+Right now we just clobber the behavior of slime that needs to be different for
+python than CL. If you are also using slime for CL development, you need to
+start a separate emacs process and make sure =slime-py= is not in =slime-contribs=
+before starting slime. Long term I'd like to make a system where SLIME can
+enable different language specific behavior based on the backend implementation
+you're connected to or the language mode of the active buffer, so that different
+language backends for SLIME can coexist within the same emacs process. For now
+though, when you load =slime-py= it just overwrites some parts of slime to behave
+as needed for python rather than for CL. See [[#84a20120-9241-432c-a2ca-84470ae9e56a][Why SLIME?]] for more on why I
+decided to build on top of slime rather than forking it.
 
 * Why SLIME?
 :PROPERTIES:

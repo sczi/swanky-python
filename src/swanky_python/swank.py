@@ -257,7 +257,7 @@ def _format_duration(seconds):
 
 
 def thread_info():
-    yield _keyword_list('id', 'name', 'status', 'in function', 'CPU', 'run time')
+    yield _keyword_list('id', 'name', 'status', 'in function', 'CPU time', 'run time')
     for thread in threading.enumerate():
         now = time.time()
         p = Process(thread.native_id)
