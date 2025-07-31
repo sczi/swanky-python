@@ -1,3 +1,4 @@
+import inspect
 import re
 import sys
 
@@ -14,11 +15,15 @@ def get_candidates(name):
         if name in mod.__dict__ \
            and '._' not in mod_name \
            and re.match(mod_name + r'(\.|$)',
-                        getattr(mod.__dict__.get(name), '__module__', '')):
+                        getattr(mod.__dict__[name], '__module__', '')):
+            doc = inspect.getdoc(mod.__dict__[name])
+            if doc:
+                doc = doc.splitlines()[0]
+
             if package and mod_name.startswith(package):
-                yield mod_name.removeprefix(package)
+                yield mod_name.removeprefix(package), doc
             else:
-                yield mod_name
+                yield mod_name, doc
 
 
 @defslimefun

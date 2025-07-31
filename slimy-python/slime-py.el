@@ -18,6 +18,7 @@
 ;;; Commentary:
 ;;; Code:
 
+(require 'dash)
 (require 'py-isort)
 (require 'python)
 (require 's)
@@ -402,11 +403,31 @@ the start of the current prompt."
         (save-buffer)))))
 (slime-py-generate-slime-secret)
 
+(defun slime-py--read-import-candidates (name)
+  "Complete from a list of candidates that NAME can be imported from."
+  (let* ((candidates (slime-eval
+                      `(autoimport:get-candidates
+                        ,name)))
+         (candidate-size (seq-max (mapcar (-compose 'length 'car)
+                                          candidates)))
+         (completion-extra-properties
+          `(:annotation-function
+            ,(lambda (candidate)
+               (concat (s-repeat (+ 5 (- candidate-size
+                                         (length candidate)))
+                                 " ")
+                       (cadr (assoc candidate candidates #'string=)))))))
+    (unless candidates
+      (error "No candidates found"))
+    (if (= 1 (length candidates))
+        (caar candidates)
+      (completing-read (concat "Modules with " name ": ")
+                       candidates nil t))))
+
 (defun slime-py-import-symbol-at-point (start end)
   "Prompt with candidates and import symbol at point or region from START to END."
   (interactive "r")
-  (let* (msg
-         (name (s-chop-prefix "@" (if (use-region-p)
+  (let* ((name (s-chop-prefix "@" (if (use-region-p)
                                       (s-trim (buffer-substring-no-properties start end))
                                     (slime-sexp-at-point))))
          (statement (cond
@@ -415,17 +436,7 @@ the start of the current prompt."
                      ((slime-eval `(autoimport:is-relative ,name))
                       (concat "from . import " name))
                      (t (format "from %s import %s"
-                                (let ((candidates (slime-eval
-                                                   `(autoimport:get-candidates
-                                                     ,name))))
-                                  (unless candidates
-                                    (error "No candidates found"))
-                                  (if (= 1 (length candidates))
-                                      (progn
-                                        (setf msg (cl-first candidates))
-                                        (cl-first candidates))
-                                    (completing-read (concat "Modules with " name ": ")
-                                                     candidates)))
+                                (slime-py--read-import-candidates name)
                                 name)))))
     (save-restriction
       (widen)
@@ -434,8 +445,7 @@ the start of the current prompt."
         (insert statement ?\n)
         (py-isort-buffer)
         (slime-eval-async `(swank:interactive-eval ,statement))
-        (when msg
-          (message "Imported from: %s" msg))))))
+        (message "added: %s" statement)))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"

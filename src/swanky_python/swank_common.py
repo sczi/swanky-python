@@ -86,6 +86,7 @@ def pyname(name):
 
 
 def defslimefun(package_or_func):
+    "Decorator to register function in swank's lisp environment."
     package = None
 
     def register_slime_fun(func):
