@@ -166,13 +166,16 @@ def autodoc(context, *, print_right_margin=None):
     signatures = j.get_signatures(*position)
     if signatures:
         signature = signatures[0]
-        if signature.index is not None:
-            params = signature._signature.get_param_names(resolve_stars=True)
-            param = params[signature.index]
-            description = param.to_string()
-            param.to_string = lambda: f"===> {description} <==="
-            signature._signature.get_param_names = lambda resolve_stars: params
-        return [signature.to_string(), True]
+        try:
+            if signature.index is not None:
+                params = signature._signature.get_param_names(resolve_stars=True)
+                param = params[signature.index]
+                description = param.to_string()
+                param.to_string = lambda: f"===> {description} <==="
+                signature._signature.get_param_names = lambda resolve_stars: params
+            return [signature.to_string(), True]
+        except Exception:
+            pass
     return [Symbol(':not-available'), True]
 
 
