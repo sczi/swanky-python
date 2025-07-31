@@ -405,17 +405,25 @@ the start of the current prompt."
 (defun slime-py-import-symbol-at-point (start end)
   "Prompt with candidates and import symbol at point or region from START to END."
   (interactive "r")
-  (let* ((name (s-chop-prefix "@" (if (use-region-p)
+  (let* (msg
+         (name (s-chop-prefix "@" (if (use-region-p)
                                       (s-trim (buffer-substring-no-properties start end))
                                     (slime-sexp-at-point))))
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
                       (concat "import " name))
-                     ((slime-eval `(importmagic:is-relative ,name))
+                     ((slime-eval `(autoimport:is-relative ,name))
                       (concat "from . import " name))
                      (t (format "from %s import %s"
-                                (completing-read (concat "Modules with " name ": ")
-                                                 (slime-eval `(importmagic:get-candidates ,name)))
+                                (let ((candidates (slime-eval
+                                                   `(autoimport:get-candidates
+                                                     ,name))))
+                                  (if (= 1 (length candidates))
+                                      (progn
+                                        (setf msg (cl-first candidates))
+                                        (cl-first candidates))
+                                    (completing-read (concat "Modules with " name ": ")
+                                                     candidates)))
                                 name)))))
     (save-restriction
       (widen)
@@ -423,7 +431,9 @@ the start of the current prompt."
         (goto-char (point-min))
         (insert statement ?\n)
         (py-isort-buffer)
-        (slime-interactive-eval statement)))))
+        (slime-eval-async `(swank:interactive-eval ,statement))
+        (when msg
+          (message "Imported from: %s" msg))))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"

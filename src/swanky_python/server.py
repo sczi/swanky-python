@@ -10,8 +10,8 @@ from threading import Thread
 from more_itertools import last
 from sexpdata import Quoted, Symbol
 
-from . import (breakpoints, cl, completions, debugger,  # noqa: F401
-               importmagic, swank, swank_common, swank_help, swank_repl,
+from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
+               debugger, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, filename_to_module_name, pyname, swank_recv,
                            swank_send)
