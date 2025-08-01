@@ -13,8 +13,8 @@ from sexpdata import Quoted, Symbol
 from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
-from .swank_common import (Abort, filename_to_module_name, pyname, swank_recv,
-                           swank_send)
+from .swank_common import (Abort, filename_to_module_name, is_connected,
+                           pyname, swank_recv, swank_send)
 
 
 def swank_eval(form):
@@ -99,13 +99,14 @@ def swank_accept_connection(socket):
         raise Exception("Set a random ~/.slime-secret for security.")
 
     if str(swank_recv()) == slime_secret:
+        debugger.set_excepthook()
         spawn_swank_thread()
     else:
         raise Exception("~/.slime-secret needs to be the same for both emacs and python")
 
 
 def start(port=0):
-    if swank_common.connection and not swank_common.connection._closed:
+    if is_connected():
         logging.warn("swank is already running")
         return
 
@@ -139,5 +140,6 @@ def start(port=0):
 
 
 def stop():
-    swank_common.connection.close()
+    debugger.unset_excepthook()
     sys.monitoring.free_tool_id(3)
+    swank_common.connection.close()

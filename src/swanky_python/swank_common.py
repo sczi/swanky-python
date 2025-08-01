@@ -70,6 +70,11 @@ def safe_signature(obj):
         return obj.__text_signature__
 
 
+def is_connected():
+    "Return True if there is an active swank connection."
+    return connection and not connection._closed
+
+
 def lisp_name(func, package=None):
     name = func.__name__
     if name.startswith('_'):
@@ -138,7 +143,7 @@ def swank_recv():
     if recv_queue:
         return recv_queue.pop()
 
-    if not connection._closed:
+    if is_connected():
         if length := connection.recv(6):
             length = int(length.decode(), 16)
             msg = connection.recv(length).decode()
@@ -169,7 +174,7 @@ def wait_for_event(pattern):
 
 
 def swank_send(response):
-    if not connection._closed:
+    if is_connected():
         encoded = sexpdata.dumps(response).encode()
         connection.sendall(f"{len(encoded):06x}".encode())
         connection.sendall(encoded)

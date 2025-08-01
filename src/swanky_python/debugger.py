@@ -16,6 +16,7 @@ from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
                            swank_write_string)
 
 initial_frame_count = 20
+Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
 
 
 @defslimefun('swank')
@@ -170,7 +171,15 @@ def excepthook(args):
         server.spawn_swank_thread()
 
 
-threading.excepthook = excepthook
+def sys_excepthook(type, value, traceback):
+    excepthook(Args(type, value, traceback, threading.current_thread()))
 
-Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
-sys.excepthook = lambda type, value, traceback: excepthook(Args(type, value, traceback, threading.current_thread()))
+
+def set_excepthook():
+    threading.excepthook = excepthook
+    sys.excepthook = sys_excepthook
+
+
+def unset_excepthook():
+    threading.excepthook = threading.__excepthook__
+    sys.excepthook = sys.__excepthook__
