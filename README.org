@@ -192,6 +192,19 @@ your program on changes. If you run into situations where you do need to
 restart python for changes to take effect, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]].
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoreload.mp4" controls></video>
+** Autoimport
+=slime-py-import-symbol-at-point= speeds up handling imports. By default it uses
+name the  under the cursor, but it will use the region if selected, to allow
+importing modules with a dot in the name. If the name is a module, it will use
+~import name~. Otherwise it will search for the name in all modules and use
+~from module import name~, prompting if found in multiple modules. By default it
+tries to filter to avoid showing options in private modules or where a name has
+been reimported outside of its package. To show all possible modules, call with
+a prefix argument. It will add the import statement to the current file, sort
+the imports, and evaluate the import statement. When run in the repl, it will
+just evaluate the import statement as there's no file to add it to.
+
+#+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoimport.mp4" controls></video>
 ** Integrated AI
 :PROPERTIES:
 :CUSTOM_ID:       10142bd2-0b23-479d-9d5b-d557f12c2a21
