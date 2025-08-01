@@ -145,6 +145,8 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - [[https://ipython.readthedocs.io/en/stable/interactive/shell.html][IPython as a system shell — IPython 9.4.0 documentation]]
 - [[https://github.com/matan-h/scriptpy][GitHub - matan-h/ScriptPy: python syntax for live scripting]]
 - [[https://github.com/pdalloz/pobshell][GitHub - pdalloz/pobshell: A Bash-like shell for live Python objects]]
+- use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
+  on it?
 ** [[https://tenacity.readthedocs.io/en/latest/][tenacity]] integration
 extend it so after some number of failed retries of the decorated function it
 opens backtrace buffer where you can see the problem, and fix the function

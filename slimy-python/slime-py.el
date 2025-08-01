@@ -425,12 +425,14 @@ If ALLP return all possible candidates."
         (completing-read (concat "Modules with " name ": ")
                          candidates nil t)))))
 
-(defun slime-py-import-symbol-at-point (prefix start end)
-  "Prompt with candidates and import symbol at point or region from START to END.
+(defun slime-py-import-symbol-at-point (prefix)
+  "Prompt with candidates and import symbol at point or region if selected.
 If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
-  (interactive "P\nr")
+  (interactive "P")
   (let* ((name (s-chop-prefix "@" (if (use-region-p)
-                                      (s-trim (buffer-substring-no-properties start end))
+                                      (s-trim (buffer-substring-no-properties
+                                               (region-beginning)
+                                               (region-end)))
                                     (slime-sexp-at-point))))
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
