@@ -163,7 +163,7 @@ with =pp= (print presentation), and the [[#10142bd2-0b23-479d-9d5b-d557f12c2a21]
 integrate with [[https://github.com/svaante/dape][dape]] for traditional step debugging, and add more advanced
 tracing debugging.
 
-To use =pp= import it with ~from swanky_python.swank_common import pp~. It's like
+To use =pp= import it with ~from swanky_python import pp~. It's like
 basic print debugging except that it prints a presentation of the objects rather
 than text, so you can go back and inspect it, copy it to the repl, and more. Use
 it by:
