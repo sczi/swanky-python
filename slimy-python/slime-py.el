@@ -451,6 +451,11 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
         (slime-eval-async `(swank:interactive-eval ,statement))
         (message "added: %s" statement)))))
 
+(defun slime-py-whos ()
+  "Show the current global variables."
+  (interactive)
+  (slime-inspect "globals()"))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

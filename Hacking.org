@@ -253,8 +253,6 @@ report compilation notes rather than just catching SyntaxError in backtrace
 in swank.lisp, to not send messages faster than emacs can receive
 ** eval commands
 negative and prefix arg should copy output to kill ring or write to buffer
-** =*slime-vars*= buffer?
-show all local and global variables as presentations
 ** [[https://youtu.be/HOuZyOKa91o?si=5n3EKNdGs7QIfcF7&t=318][Pharo smalltalk finder]]
 can find method by giving example output, it just tries all methods on the
 object and sees which matches the output
