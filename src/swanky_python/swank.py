@@ -9,6 +9,7 @@ import threading
 import time
 import traceback
 from datetime import timedelta
+from dis import Bytecode
 from pprint import pprint
 
 from more_itertools.recipes import nth
@@ -379,3 +380,12 @@ def operate_on_system_for_emacs(name, op_type):
         return [Symbol(':compilation-result'), None, True, 0, None, None]
     else:
         raise Exception("unimplemented")
+
+
+@defslimefun
+def disassemble_form(name):
+    name = name.removeprefix("'")
+    obj, _module = resolve_name(name)
+    if obj is None:
+        raise NameError(f"'{name}' not found")
+    return f"Bytecode for {name}:\n\n{Bytecode(obj).dis()}"
