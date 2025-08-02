@@ -123,6 +123,8 @@ def read_emacs_symbol_info(symbol, type=None):
     obj, module = resolve_name(symbol)
     if obj is None:
         return
+    if hasattr(obj, '__module__'):
+        module = obj.__module__
 
     if type is None:
         if module:
@@ -130,14 +132,15 @@ def read_emacs_symbol_info(symbol, type=None):
         else:
             return
 
-    common_properties = {'symbol': Symbol(module + '.' + obj.__qualname__),
+    full_name = module + '.' + obj.__qualname__
+    common_properties = {'symbol': Symbol(full_name),
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}
     if type == Symbol(':class'):
         return dict_to_alist(common_properties
                              | {'slots': _get_slots(obj),
-                                'methods': [dict_to_alist({'name': Symbol(symbol + '.' + name),
+                                'methods': [dict_to_alist({'name': Symbol(full_name + '.' + name),
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
