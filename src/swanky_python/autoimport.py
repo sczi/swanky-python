@@ -25,6 +25,9 @@ def get_candidates(name, all=False):
                     doc = doc.splitlines()[0]
 
                 prefix = commonprefix([swank_common.module, mod_name])
+                if sys.modules[mod_name].__package__ == mod_name == prefix:
+                    prefix += '.'
+                    mod_name = ''
                 if '.' in prefix:
                     dots = swank_common.module.removeprefix(prefix).count('.') + 1
                     yield '.' * dots + mod_name.rsplit('.', maxsplit=1)[-1], doc
