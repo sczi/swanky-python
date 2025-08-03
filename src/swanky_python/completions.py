@@ -30,4 +30,4 @@ def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
 def full_name_of_candidate(name):
     for completion in completions:
         if completion.name == name:
-            return completion.full_name
+            return completion.full_name or completion.name
