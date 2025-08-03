@@ -16,6 +16,8 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
 from .swank_common import (Abort, filename_to_module_name, is_connected,
                            pyname, swank_recv, swank_send)
 
+sock = None
+
 
 def swank_eval(form):
     if isinstance(form, (int, str, bool, Symbol)):
@@ -88,10 +90,18 @@ def spawn_swank_thread():
     Thread(target=handle_msgs, name="Swank").start()
 
 
-def swank_accept_connection(socket):
-    socket.listen()
-    swank_common.connection = socket.accept()[0]
-    socket.close()
+def swank_accept_connection():
+    sock.listen()
+    sock.settimeout(1)
+    while True:
+        try:
+            swank_common.connection = sock.accept()[0]
+            break
+        except socket.timeout:
+            continue
+        except OSError:
+            return
+    sock.close()
 
     try:
         slime_secret = Path("~/.slime-secret").expanduser().read_text().rstrip()
@@ -106,6 +116,8 @@ def swank_accept_connection(socket):
 
 
 def start(port=0):
+    global sock
+
     if is_connected():
         logging.warn("swank is already running")
         return
@@ -131,15 +143,20 @@ def start(port=0):
         swank_common.event_loop = None
         swank.list_threads_mode = 'threads'
 
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(("127.0.0.1", port))
-    port = s.getsockname()[1]
-    Thread(target=swank_accept_connection, name="Swank connection listener", args=(s,)).start()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", port))
+    port = sock.getsockname()[1]
+    Thread(target=swank_accept_connection, name="Swank connection listener").start()
     return port
 
 
 def stop():
-    debugger.unset_excepthook()
     sys.monitoring.free_tool_id(3)
-    swank_common.connection.close()
+
+    if sock:
+        sock.close()
+
+    if swank_common.connection:
+        debugger.unset_excepthook()
+        swank_common.connection.close()
