@@ -10,8 +10,8 @@ from .swank_common import defslimefun
 @defslimefun
 def get_candidates(name, all=False):
     "Return a list of modules containing name."
-    for mod_name, mod in sys.modules.items():
-        if name in mod.__dict__:
+    for mod_name, mod in list(sys.modules.items()):
+        if name in (n for n, _ in inspect.getmembers(mod)):
             # if not all, we check:
             # '._' is not present to avoid private modules
             # that its __module__ starts with mod_name,
