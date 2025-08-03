@@ -160,6 +160,7 @@ integrate with one of the emacs plugins for editing jupyter notebooks, so slime
 inspector, backtrace, etc work
 ** emacs-vega-view integration
 ** slime-media integration
+** work with pypy
 ** Autoreload
 on reloading a module, if some variable is imported into another with =from
 module import var=, ipython will update this everywhere else by walking the ast

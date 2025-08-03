@@ -14,7 +14,7 @@ from sexpdata import Symbol
 from typeshed_client.parser import get_stub_names
 
 from .swank_common import (defslimefun, dict_to_alist, format_type, isdunder,
-                           resolve_name, safe_signature, safe_str)
+                           resolve_name, safe_signature, safe_str, type_name)
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -60,30 +60,12 @@ def _symbol_type(obj):
         return Symbol(':variable')
 
 
-@defslimefun
-def read_emacs_package_info(package):
-    module = sys.modules[package]
-
-    return dict_to_alist({'type': Symbol(':package'),
-                          'name': package,
-                          'documentation': inspect.getdoc(module),
-                          'external-symbols': [dict_to_alist({'symbol': Symbol(package + '.' + name),
-                                                              'name': name,
-                                                              'documentation': inspect.getdoc(obj)
-                                                              if _symbol_type(obj) != Symbol(':variable') else None,
-                                                              'package': package,
-                                                              'type': _symbol_type(obj)})
-                                               for name, obj in
-                                               inspect.getmembers(module)
-                                               if not isdunder(name)]})
-
-
 def _class_symbol(c):
     return Symbol(c.__module__ + '.' + c.__qualname__)
 
 
 def get_type_hints(cls):
-    "Get type hints from cls if available, try typeshed if not."
+    "Get type hints from cls or module if available, try typeshed if not."
     if annotations := typing.get_type_hints(cls):
         return annotations
 
@@ -95,14 +77,46 @@ def get_type_hints(cls):
             return ast.unparse(a.returns)
 
     all_child_nodes = []
-    for c in cls.__mro__:
-        stubs = get_stub_names(c.__module__)
+    if inspect.ismodule(cls):
+        stubs = get_stub_names(cls.__name__)
         if stubs:
-            if name_info := stubs.get(c.__qualname__):
-                all_child_nodes.append(name_info.child_nodes)
+            all_child_nodes.append(stubs)
+    else:
+        for c in cls.__mro__:
+            stubs = get_stub_names(c.__module__)
+            if stubs:
+                if name_info := stubs.get(c.__qualname__):
+                    all_child_nodes.append(name_info.child_nodes)
 
     return {name: ast_type(name_info) for name, name_info in ChainMap(*all_child_nodes).items()
             if ast_type(name_info)}
+
+
+@defslimefun
+def read_emacs_package_info(package):
+    module = sys.modules[package]
+    annotations = get_type_hints(module)
+
+    def _documentation(name, obj):
+        if _symbol_type(obj) != Symbol(':variable'):
+            return inspect.getdoc(obj)
+        else:
+            if name in annotations:
+                return format_type(annotations[name])
+            else:
+                return type_name(obj)
+
+    return dict_to_alist({'type': Symbol(':package'),
+                          'name': package,
+                          'documentation': inspect.getdoc(module),
+                          'external-symbols': [dict_to_alist({'symbol': Symbol(package + '.' + name),
+                                                              'name': name,
+                                                              'documentation': _documentation(name, obj),
+                                                              'package': package,
+                                                              'type': _symbol_type(obj)})
+                                               for name, obj in
+                                               inspect.getmembers(module)
+                                               if not isdunder(name)]})
 
 
 def _get_slots(cls):
