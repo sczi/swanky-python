@@ -93,11 +93,9 @@ def pprint_inspector_part(part):
 
 
 @defslimefun
-def operator_arglist(name, module):
+def operator_arglist(name, _module):
     """Returns the arglist if name is a function."""
-    if '/' in module:
-        module = filename_to_module_name(module)
-    obj, _module = resolve_name(name, module)
+    obj, _name = resolve_name(name)
     if callable(obj):
         if sig := safe_signature(obj):
             return name + str(sig)
@@ -359,7 +357,7 @@ def kill_nth_thread(n):
 
 @defslimefun
 def find_definitions_for_emacs(name):
-    object, _module = resolve_name(name)
+    object, _name = resolve_name(name)
     if object:
         if location := find_definition_for_thing((object, True)):
             return [["", location]]
@@ -385,7 +383,7 @@ def operate_on_system_for_emacs(name, op_type):
 @defslimefun
 def disassemble_form(name):
     name = name.removeprefix("'")
-    obj, _module = resolve_name(name)
+    obj, _name = resolve_name(name)
     if obj is None:
         raise NameError(f"'{name}' not found")
     return f"Bytecode for {name}:\n\n{Bytecode(obj).dis()}"

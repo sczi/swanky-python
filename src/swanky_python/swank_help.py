@@ -2,6 +2,7 @@ import ast
 import dataclasses
 import importlib.metadata
 import inspect
+import pkgutil
 import sys
 import typing
 from ast import AnnAssign, FunctionDef
@@ -120,11 +121,16 @@ def _get_slots(cls):
 
 @defslimefun
 def read_emacs_symbol_info(symbol, kind=None):
-    obj, module = resolve_name(symbol)
+    obj, full_name = resolve_name(symbol)
     if obj is None:
         return
+
     if hasattr(obj, '__module__'):
         module = obj.__module__
+    else:
+        module = full_name.rsplit('.', maxsplit=1)[0]
+        if module not in sys.modules:
+            module = pkgutil.resolve_name(module).__module__
 
     if kind is None:
         if module:
@@ -132,7 +138,6 @@ def read_emacs_symbol_info(symbol, kind=None):
         else:
             return
 
-    full_name = module + '.' + obj.__qualname__
     common_properties = {'symbol': Symbol(full_name),
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),

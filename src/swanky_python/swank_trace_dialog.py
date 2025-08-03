@@ -54,7 +54,7 @@ def untrace(code):
 
 @defslimefun
 def dialog_toggle_trace(name):
-    func, _module = resolve_name(name)
+    func, _name = resolve_name(name)
     code = func.__code__
 
     if code in traced_funcs:

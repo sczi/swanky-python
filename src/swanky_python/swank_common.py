@@ -401,26 +401,12 @@ def get_jedi():
         return jedi.Interpreter(content, namespaces), position
 
 
-def resolve_name(name, mod=None):
-    """Try to return (object, module_name) for partially or fully qualified name."""
-    if mod is None:
-        mod = module
-
-    for m in ('', mod, 'builtins'):
+def resolve_name(name):
+    """Try to return (object, full_name) for partially or fully qualified name."""
+    for mod in ('', module + '.', 'builtins.'):
         try:
-            if m:
-                full_name = m + '.' + name
-            else:
-                if '.' in name:
-                    m, _name = name.rsplit('.', maxsplit=1)
-                    if m not in sys.modules:
-                        m = pkgutil.resolve_name(m).__module__
-                else:
-                    m = name
-
-                full_name = name
-
-            return pkgutil.resolve_name(full_name), m
+            full_name = mod + name
+            return pkgutil.resolve_name(full_name), full_name
         except Exception:
             continue
 
@@ -428,7 +414,8 @@ def resolve_name(name, mod=None):
     names = j.infer(*position)
     for name in names:
         try:
-            return pkgutil.resolve_name(name.full_name), name.module_name
+            return (pkgutil.resolve_name(name.full_name),
+                    name.module_name + '.' + name.full_name)
         except Exception:
             continue
 
