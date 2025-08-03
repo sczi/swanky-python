@@ -94,7 +94,7 @@ def get_type_hints(cls):
             return ast.unparse(a.returns)
 
     all_child_nodes = []
-    for c in cls.mro():
+    for c in cls.__mro__:
         stubs = get_stub_names(c.__module__)
         if stubs:
             if name_info := stubs.get(c.__qualname__):
@@ -119,14 +119,14 @@ def _get_slots(cls):
 
 
 @defslimefun
-def read_emacs_symbol_info(symbol, type=None):
+def read_emacs_symbol_info(symbol, kind=None):
     obj, module = resolve_name(symbol)
     if obj is None:
         return
     if hasattr(obj, '__module__'):
         module = obj.__module__
 
-    if type is None:
+    if kind is None:
         if module:
             return [dict_to_alist({'type': _symbol_type(obj)})]
         else:
@@ -137,7 +137,12 @@ def read_emacs_symbol_info(symbol, type=None):
                          'name': symbol,
                          'documentation': inspect.getdoc(obj),
                          'package': module}
-    if type == Symbol(':class'):
+    if kind == Symbol(':class'):
+        if type in obj.__mro__:
+            subclasses = obj.__subclasses__(obj)
+        else:
+            subclasses = obj.__subclasses__()
+
         return dict_to_alist(common_properties
                              | {'slots': _get_slots(obj),
                                 'methods': [dict_to_alist({'name': Symbol(full_name + '.' + name),
@@ -146,11 +151,11 @@ def read_emacs_symbol_info(symbol, type=None):
                                             inspect.getmembers(obj, inspect.isroutine)
                                             if not isdunder(name) or name == '__init__'],
                                 'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
-                                'direct-subclasses': [_class_symbol(c) for c in obj.__subclasses__()]})
-    elif type == Symbol(':function'):
+                                'direct-subclasses': [_class_symbol(c) for c in subclasses]})
+    elif kind == Symbol(':function'):
         return dict_to_alist(common_properties
                              | {'args': safe_signature(obj)})
-    elif type == Symbol(':variable'):
+    elif kind == Symbol(':variable'):
         del common_properties['documentation']
         return dict_to_alist(common_properties
                              | {'boundp': True,
