@@ -410,7 +410,11 @@ def resolve_name(name):
         except Exception:
             continue
 
-    j, position = get_jedi()
+    try:
+        j, position = get_jedi()
+    except ValueError:
+        return None, None
+
     names = j.infer(*position)
     for name in names:
         try:
