@@ -13,6 +13,7 @@ import weakref
 from collections import defaultdict, namedtuple
 from dataclasses import dataclass
 from io import StringIO
+from queue import Queue
 from types import CodeType, FrameType, FunctionType
 from typing import Any
 
@@ -31,6 +32,10 @@ swank_macros: set[Symbol] = set()
 
 request = threading.local()
 connection = initial_module = event_loop = None
+
+# list of pattern, Queue
+# where the next received message matching pattern is sent to the queue
+waiting_events = []
 
 repl_source: list[str] = []
 
@@ -137,13 +142,7 @@ def current_thread_id():
     return threading.get_native_id()
 
 
-recv_queue = []
-
-
 def swank_recv():
-    if recv_queue:
-        return recv_queue.pop()
-
     if is_connected():
         if length := connection.recv(6):
             length = int(length.decode(), 16)
@@ -165,14 +164,9 @@ def msg_matches(msg, pattern):
 
 
 def wait_for_event(pattern):
-    raise NotImplementedError("wait for event")
-    nonmatched_msgs = []
-    while msg := swank_recv():
-        if msg_matches(msg, pattern):
-            recv_queue.extend(reversed(nonmatched_msgs))
-            return msg
-        else:
-            nonmatched_msgs.append(msg)
+    q = Queue()
+    waiting_events.append((pattern, q))
+    return q.get()
 
 
 def swank_send(response):

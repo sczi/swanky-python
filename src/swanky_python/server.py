@@ -15,7 +15,8 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, filename_to_module_name, is_connected,
-                           pyname, request, swank_recv, swank_send)
+                           msg_matches, pyname, request, swank_recv,
+                           swank_send, waiting_events)
 
 sock = None
 
@@ -87,10 +88,21 @@ def handle_msg(msg):
         debugger.sys_excepthook(*sys.exc_info())
 
 
+def matches_wait_for_event(msg):
+    """Check if any wait_for_event wants this msg, return True if so"""
+    for index, (pattern, queue) in enumerate(waiting_events):
+        if msg_matches(msg, pattern):
+            queue.put(msg)
+            del waiting_events[index]
+            return True
+
+
 def handle_msgs():
     with ThreadPoolExecutor() as e:
         while msg := swank_recv():
-            if msg[0] == Symbol(':emacs-rex'):
+            if matches_wait_for_event(msg):
+                continue
+            elif msg[0] == Symbol(':emacs-rex'):
                 e.submit(handle_msg, msg)
             else:
                 logging.warn("unknown message: %s", msg)
