@@ -103,6 +103,9 @@ def handle_msgs():
             if matches_wait_for_event(msg):
                 continue
             elif msg[0] == Symbol(':emacs-rex'):
+                if msg[1] == [Symbol('swank:quit-lisp')]:
+                    stop()
+                    return
                 e.submit(handle_msg, msg)
             else:
                 logging.warn("unknown message: %s", msg)

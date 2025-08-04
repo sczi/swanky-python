@@ -212,7 +212,6 @@ def load_file(filename):
 @defslimefun
 def quit_lisp():
     server.stop()
-    _thread.exit()
 
 
 @defslimefun
