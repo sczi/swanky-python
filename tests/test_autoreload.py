@@ -1,11 +1,10 @@
-from swanky_python import swank_common
-from swanky_python.swank_common import python_eval
+from swanky_python.swank_common import python_eval, request
 
-swank_common.module = "__main__"
+request.module = "__main__"
 
 
 def test_reload_function():
-    swank_common.module = "__main__"
+    request.module = "__main__"
 
     python_eval("""
 def foo():
@@ -29,12 +28,12 @@ def test_reload_imported_function():
     python_eval(f"from {__name__} import foo")
     assert "version1" == python_eval("foo()")
 
-    swank_common.module = __name__
+    request.module = __name__
     python_eval("""
 def foo():
     return "version2"
     """)
-    swank_common.module = "__main__"
+    request.module = "__main__"
     assert "version2" == python_eval("foo()")
 
 

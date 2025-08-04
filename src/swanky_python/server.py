@@ -3,6 +3,7 @@ import inspect
 import logging
 import socket
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
 from threading import Thread
@@ -14,7 +15,7 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, filename_to_module_name, is_connected,
-                           pyname, swank_recv, swank_send)
+                           pyname, request, swank_recv, swank_send)
 
 sock = None
 
@@ -56,38 +57,43 @@ def send_result(result):
     # the only case this should be None is when Aborting an exception
     # that occured in code started outside a emacs request, in which case
     # we don't want to return anything
-    if swank_common.id:
-        swank_send([Symbol(':return'), result, swank_common.id])
+    if request.id:
+        swank_send([Symbol(':return'), result, request.id])
+
+
+def handle_msg(msg):
+    form, request.module, request.thread, request.id = msg[1:]
+
+    # from sldb-reinitialize or sometimes other requests can come with thread t
+    # and expect to use the most recently added backtrace
+    # nothing else uses the value of thread besides the debug/backtrace code
+    if request.thread is True:
+        request.thread = last(debugger.backtraces.keys(), True)
+
+    if '/' in request.module:
+        request.module = filename_to_module_name(request.module)
+        if request.module not in sys.modules:
+            if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file',
+                                    'swank:connection-info', 'cl:progn',
+                                    'swank:init-presentations', 'swank-repl:create-repl']:
+                send_result({'abort': "module not loaded: " + request.module})
+                return
+
+    try:
+        send_result({'ok': swank_eval(form)})
+    except Abort as a:
+        send_result({'abort': str(a)})
+    except Exception:
+        debugger.sys_excepthook(*sys.exc_info())
 
 
 def handle_msgs():
-    while msg := swank_recv():
-        if msg[0] == Symbol(':emacs-rex'):
-            form, swank_common.module, swank_common.thread, swank_common.id = msg[1:]
-
-            # from sldb-reinitialize or sometimes other requests can come with thread t
-            # and expect to use the most recently added backtrace
-            # nothing else uses the value of thread besides the debug/backtrace code
-            if swank_common.thread is True:
-                swank_common.thread = last(debugger.backtraces.keys(), True)
-
-            if '/' in swank_common.module:
-                swank_common.module = filename_to_module_name(swank_common.module)
-                if swank_common.module not in sys.modules:
-                    if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file']:
-                        send_result({'abort': "module not loaded: " + swank_common.module})
-                        continue
-
-            try:
-                send_result({'ok': swank_eval(form)})
-            except Abort as a:
-                send_result({'abort': str(a)})
-        else:
-            logging.warn("unknown message: %s", msg)
-
-
-def spawn_swank_thread():
-    Thread(target=handle_msgs, name="Swank").start()
+    with ThreadPoolExecutor() as e:
+        while msg := swank_recv():
+            if msg[0] == Symbol(':emacs-rex'):
+                e.submit(handle_msg, msg)
+            else:
+                logging.warn("unknown message: %s", msg)
 
 
 def swank_accept_connection():
@@ -110,7 +116,7 @@ def swank_accept_connection():
 
     if str(swank_recv()) == slime_secret:
         debugger.set_excepthook()
-        spawn_swank_thread()
+        handle_msgs()
     else:
         raise Exception("~/.slime-secret needs to be the same for both emacs and python")
 
@@ -147,8 +153,9 @@ def start(port=0):
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", port))
     port = sock.getsockname()[1]
-    Thread(target=swank_accept_connection, name="Swank connection listener").start()
-    return port
+    thread = Thread(target=swank_accept_connection, name="Swank", daemon=True)
+    thread.start()
+    return thread, port
 
 
 def stop():

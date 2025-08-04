@@ -20,7 +20,8 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
-                           python_eval, repr, resolve_name, safe_signature)
+                           python_eval, repr, request, resolve_name,
+                           safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -74,7 +75,7 @@ def lookup_presented_object(id):
             return swank_common.presentations[id], True
         elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
             _thread_id, frame, index = id[1:]
-            return nth(backtraces[swank_common.thread].frames[frame].f_locals.values(), index), True
+            return nth(backtraces[request.thread].frames[frame].f_locals.values(), index), True
     except IndexError:
         return None, False
 
@@ -200,12 +201,12 @@ def compile_file_for_emacs(filename, load=False):
 
 @defslimefun
 def load_file(filename):
-    if swank_common.module in sys.modules:
+    if request.module in sys.modules:
         with open(filename) as f:
             python_eval(f.read(), filename=filename)
     else:
         importlib.invalidate_caches()
-        importlib.import_module(swank_common.module)
+        importlib.import_module(request.module)
 
 
 @defslimefun
@@ -330,20 +331,19 @@ def list_threads():
 
 @defslimefun
 def debug_nth_thread(n):
+    request.id = None
     if list_threads_mode == 'threads':
         thread = threading.enumerate()[n]
         try:
             frame = sys._current_frames()[thread.ident]
         except KeyError:
             raise Exception("Frame not found for thread.")
-        swank_common.id = None
         debugger.start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
                                 [frame for frame, _lineno in traceback.walk_stack(frame)])
     else:
         task = async_task_list[n]
-        swank_common.id = None
         debugger.start_debugger(Exception("Interrupt from Emacs"),
-                                swank_common.thread,
+                                request.thread,
                                 reversed(task.get_stack()))
 
 

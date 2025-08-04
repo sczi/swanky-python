@@ -3,8 +3,7 @@ import re
 import sys
 from os.path import commonprefix
 
-from . import swank_common
-from .swank_common import defslimefun
+from .swank_common import defslimefun, request
 
 
 @defslimefun
@@ -31,14 +30,14 @@ def get_candidates(name, all=False):
             if doc:
                 doc = doc.splitlines()[0]
 
-            prefix = commonprefix([swank_common.module, mod_name])
+            prefix = commonprefix([request.module, mod_name])
 
             if sys.modules[mod_name].__package__ == mod_name == prefix:
                 prefix += '.'
                 mod_name = ''
 
             if '.' in prefix:
-                dots = swank_common.module.removeprefix(prefix).count('.') + 1
+                dots = request.module.removeprefix(prefix).count('.') + 1
                 mod_name = '.' * dots + mod_name.rsplit('.', maxsplit=1)[-1]
 
             yield mod_name, doc
@@ -47,7 +46,7 @@ def get_candidates(name, all=False):
 @defslimefun
 def get_relative(name):
     "Return relative import statement if found."
-    module = swank_common.module
+    module = request.module
     dots = ''
     for _ in range(3):
         if '.' in module:

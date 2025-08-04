@@ -8,12 +8,12 @@ from itertools import takewhile
 from more_itertools.recipes import nth
 from sexpdata import Symbol
 
-from . import server, swank_common
+from . import server
 from .inspector import inspect_object, reset_inspector
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, defslimefun,
-                           emacs_location, python_eval, repr, swank_send,
-                           swank_write_string)
+                           emacs_location, python_eval, repr, request,
+                           swank_send, swank_write_string)
 
 initial_frame_count = 20
 Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
@@ -24,11 +24,11 @@ def debugger_info_for_emacs(start, end):
     return [debugger_condition_for_emacs(),
             format_restarts_for_emacs(),
             backtrace(start, end),
-            [swank_common.id]]
+            [request.id]]
 
 
 def debugger_condition_for_emacs():
-    exception = backtraces[swank_common.thread].exception
+    exception = backtraces[request.thread].exception
     if isinstance(exception, SyntaxError):
         msg = f'''  File "{exception.filename}", line {exception.lineno}
     {exception.text}{" " * (3 + exception.offset)}^
@@ -67,20 +67,20 @@ def format_frame_funcall(frame):
 
 @defslimefun('swank')
 def backtrace(start, end):
-    for frame_no, frame in enumerate(backtraces[swank_common.thread].frames[start:end], start=start):
+    for frame_no, frame in enumerate(backtraces[request.thread].frames[start:end], start=start):
         yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
 
 
 def frame_locals(id):
-    for key, value in backtraces[swank_common.thread].frames[id].f_locals.items():
+    for key, value in backtraces[request.thread].frames[id].f_locals.items():
         yield {'name': key,
                'id': 0,
-               'value': swank_common.repr(value)}
+               'value': repr(value)}
 
 
 @defslimefun('swank/backend')
 def frame_var_value(frame_id, var_id):
-    return nth(backtraces[swank_common.thread].frames[frame_id].f_locals.values(), var_id)
+    return nth(backtraces[request.thread].frames[frame_id].f_locals.values(), var_id)
 
 
 def start_debugger(exception, native_id, frames):
@@ -94,21 +94,23 @@ def start_debugger(exception, native_id, frames):
                             frame.f_globals['__name__'] not in ['swanky_python.swank_common',
                                                                 'importlib._bootstrap'],
                             frames))
-    swank_common.thread = native_id
-    backtraces[swank_common.thread] = Backtrace(exception, frames, swank_common.id)
+    request.thread = native_id
+    if not hasattr(request, 'id'):
+        request.id = None
+    backtraces[request.thread] = Backtrace(exception, frames, request.id)
 
-    swank_common.swank_send([Symbol(':debug'), swank_common.thread, 1,
-                             *debugger_info_for_emacs(0, initial_frame_count)])
-    swank_common.swank_send([Symbol(':debug-activate'), swank_common.thread, 1, None])
+    swank_send([Symbol(':debug'), request.thread, 1,
+                *debugger_info_for_emacs(0, initial_frame_count)])
+    swank_send([Symbol(':debug-activate'), request.thread, 1, None])
 
 
 @defslimefun('swank')
 def sldb_abort():
-    swank_send([Symbol(':return'), {'abort': None}, swank_common.id])
-    swank_send([Symbol(':debug-return'), swank_common.thread, 1, False])
-    swank_common.id = backtraces[swank_common.thread].id
-    msg = repr(backtraces[swank_common.thread].exception)
-    del backtraces[swank_common.thread]
+    swank_send([Symbol(':return'), {'abort': None}, request.id])
+    swank_send([Symbol(':debug-return'), request.thread, 1, False])
+    request.id = backtraces[request.thread].id
+    msg = repr(backtraces[request.thread].exception)
+    del backtraces[request.thread]
     raise Abort(msg)
 
 
@@ -119,13 +121,13 @@ def throw_to_toplevel():
 
 @defslimefun('swank')
 def eval_string_in_frame(string, frame_id, package, _lines=None, _width=None):
-    frame = backtraces[swank_common.thread].frames[frame_id]
+    frame = backtraces[request.thread].frames[frame_id]
     return interactive_eval(string, globals=frame.f_globals, locals=frame.f_locals)
 
 
 @defslimefun('swank')
 def frame_package_name(frame_id):
-    return backtraces[swank_common.thread].frames[frame_id].f_globals['__name__']
+    return backtraces[request.thread].frames[frame_id].f_globals['__name__']
 
 
 @defslimefun('swank')
@@ -135,7 +137,7 @@ def frame_locals_and_catch_tags(frame_id):
 
 @defslimefun('swank')
 def frame_source_location(frame_id):
-    info = inspect.getframeinfo(backtraces[swank_common.thread].frames[frame_id])
+    info = inspect.getframeinfo(backtraces[request.thread].frames[frame_id])
 
     return emacs_location(info.filename, info.positions.lineno, info.positions.col_offset,
                           info.positions.end_lineno, info.positions.end_col_offset)
@@ -148,13 +150,13 @@ def invoke_nth_restart_for_emacs(_level, _n):
 
 @defslimefun('swank')
 def inspect_frame_var(frame, var):
-    return inspect_presentation([Symbol(':frame-var'), swank_common.thread, frame, var],
+    return inspect_presentation([Symbol(':frame-var'), request.thread, frame, var],
                                 True)
 
 
 @defslimefun('swank')
 def inspect_in_frame(string, index):
-    frame = backtraces[swank_common.thread].frames[index]
+    frame = backtraces[request.thread].frames[index]
     obj = python_eval(string, frame.f_globals, frame.f_locals)
     reset_inspector()
     return inspect_object(obj)
@@ -166,9 +168,6 @@ def excepthook(args):
 
     start_debugger(args.exc_value, args.thread.native_id,
                    reversed([frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]))
-
-    if args.thread.name == 'Swank':
-        server.spawn_swank_thread()
 
 
 def sys_excepthook(type, value, traceback):

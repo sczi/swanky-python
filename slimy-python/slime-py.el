@@ -220,7 +220,7 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 (defun slime-py-init-command (port-filename _coding-system)
   "Return a string to load swanky_python and save port to PORT-FILENAME."
   (format "import swanky_python, pathlib
-port = swanky_python.start()
+_thread, port = swanky_python.start()
 pathlib.Path('%s').write_text(str(port))
 "
           port-filename))
@@ -238,6 +238,7 @@ pathlib.Path('%s').write_text(str(port))
 (setopt slime-help-parse-docstrings nil
         slime-company-after-completion nil
         slime-operator-before-point-function 'slime-sexp-at-point
+        slime-star-display-eval-result-in-buffer t
         slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook))
 
 (defun slime-py-find-buffer-package ()

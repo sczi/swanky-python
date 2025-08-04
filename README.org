@@ -62,9 +62,10 @@ In your python program run:
 import swanky_python
 swanky_python.start()
 #+end_src
-~start()~ optionally takes one argument, a port number to listen on. If not provided
-it will choose a random available port, and return the port number it chose. It
-starts a background thread listening on localhost for a connection from emacs.
+~start()~ optionally takes one argument, a port number to listen on. If not
+provided it will choose a random available port. It starts a background thread
+listening on localhost for a connection from emacs, and returns a tuple of the
+thread and port number.
 
 In emacs run =M-x slime-connect=, enter the host (localhost) and port number, and
 you should be connected!

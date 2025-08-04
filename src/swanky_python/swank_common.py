@@ -29,7 +29,8 @@ last_result = None
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-connection = module = initial_module = thread = id = event_loop = None
+request = threading.local()
+connection = initial_module = event_loop = None
 
 repl_source: list[str] = []
 
@@ -115,7 +116,7 @@ def defslimemacro(func):
 def format_type(t):
     if isinstance(t, type):
         mod = t.__module__
-        if mod == 'builtins' or mod == module:
+        if mod == 'builtins' or mod == request.module:
             return t.__qualname__
         else:
             return mod + '.' + t.__qualname__
@@ -164,6 +165,7 @@ def msg_matches(msg, pattern):
 
 
 def wait_for_event(pattern):
+    raise NotImplementedError("wait for event")
     nonmatched_msgs = []
     while msg := swank_recv():
         if msg_matches(msg, pattern):
@@ -202,13 +204,13 @@ def filename_to_module_name(filename):
 def pydict():
     """Return the __dict__ of attributes for the current module."""
     try:
-        if m := re.fullmatch(r"\[frame #(\d+) in thread #(\d+)\]", module):
+        if m := re.fullmatch(r"\[frame #(\d+) in thread #(\d+)\]", request.module):
             frame = backtraces[int(m[2])].frames[int(m[1])]
             return [frame.f_globals, frame.f_locals]
         else:
-            return [sys.modules[module].__dict__, None]
+            return [sys.modules[request.module].__dict__, None]
     except KeyError:
-        raise Abort(f"module not found: {module}")
+        raise Abort(f"module not found: {request.module}")
 
 
 @dataclass
@@ -403,7 +405,7 @@ def get_jedi():
 
 def resolve_name(name):
     """Try to return (object, full_name) for partially or fully qualified name."""
-    for mod in ('', module + '.', 'builtins.'):
+    for mod in ('', request.module + '.', 'builtins.'):
         try:
             full_name = mod + name
             return pkgutil.resolve_name(full_name), full_name
