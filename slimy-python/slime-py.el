@@ -220,8 +220,9 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 (defun slime-py-init-command (port-filename _coding-system)
   "Return a string to load swanky_python and save port to PORT-FILENAME."
   (format "import swanky_python, pathlib
-_thread, port = swanky_python.start()
+thread, port = swanky_python.start()
 pathlib.Path('%s').write_text(str(port))
+thread.join()
 "
           port-filename))
 

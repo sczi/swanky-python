@@ -12,6 +12,7 @@ import threading
 import weakref
 from collections import defaultdict, namedtuple
 from dataclasses import dataclass
+from functools import wraps
 from io import StringIO
 from queue import Queue
 from types import CodeType, FrameType, FunctionType
@@ -26,6 +27,7 @@ from .IPython.autoreload import isinstance2, update_generic
 jedi.settings.case_insensitive_completion = False
 presentations: list[Any] = []
 last_result = None
+jedi_lock = threading.Lock()
 
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
@@ -94,6 +96,16 @@ def lisp_name(func, package=None):
 def pyname(name):
     """Converts lisp kebab-case to python snake_case."""
     return name.replace('-', '_')
+
+
+def jedilock(func):
+    """Jedi is not thread safe, so hold a lock to only run one jedi using function
+    at a time."""
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with jedi_lock:
+            return func(*args, **kwargs)
+    return wrapper
 
 
 def defslimefun(package_or_func):
@@ -397,6 +409,7 @@ def get_jedi():
         return jedi.Interpreter(content, namespaces), position
 
 
+@jedilock
 def resolve_name(name):
     """Try to return (object, full_name) for partially or fully qualified name."""
     for mod in ('', request.module + '.', 'builtins.'):

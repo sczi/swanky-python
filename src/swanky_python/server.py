@@ -98,7 +98,7 @@ def matches_wait_for_event(msg):
 
 
 def handle_msgs():
-    with ThreadPoolExecutor() as e:
+    with ThreadPoolExecutor(thread_name_prefix="Swank") as e:
         while msg := swank_recv():
             if matches_wait_for_event(msg):
                 continue

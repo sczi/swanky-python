@@ -20,7 +20,7 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
-                           python_eval, repr, request, resolve_name,
+                           jedilock, python_eval, repr, request, resolve_name,
                            safe_signature)
 from .swank_repl import module_string_for_prompt
 
@@ -161,6 +161,7 @@ def inspector_reinspect():
 
 
 @defslimefun
+@jedilock
 def autodoc(context, *, print_right_margin=None):
     j, position = get_jedi()
     signatures = j.get_signatures(*position)

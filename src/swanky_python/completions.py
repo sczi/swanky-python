@@ -1,4 +1,4 @@
-from .swank_common import defslimefun, get_jedi
+from .swank_common import defslimefun, get_jedi, jedilock
 
 completions = []
 
@@ -10,6 +10,7 @@ def fuzzy_completion_selected(_original_string, _completion):
 
 
 @defslimefun('swank')
+@jedilock
 def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     """Use jedi to get completions."""
     global completions
