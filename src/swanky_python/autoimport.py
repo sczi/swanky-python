@@ -11,8 +11,13 @@ def get_candidates(name, all=False):
     "Return a list of modules containing name."
     found = []
     for mod_name, mod in sorted(sys.modules.items()):
-        if name in (n for n, _ in inspect.getmembers(mod)):
-            obj = mod.__dict__[name]
+        if all:
+            members = dict(inspect.getmembers(mod))
+        else:
+            members = mod.__dict__
+
+        if name in members:
+            obj = members[name]
             if not all:
                 if inspect.isclass(obj) or inspect.isroutine(obj):
                     # to avoid showing other modules that reimported it
