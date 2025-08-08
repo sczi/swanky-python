@@ -3,8 +3,10 @@ import inspect
 import logging
 import socket
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
+from queue import Queue
 from threading import Thread
 
 from more_itertools import last
@@ -13,9 +15,9 @@ from sexpdata import Quoted, Symbol
 from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
-from .swank_common import (Abort, filename_to_module_name, is_connected,
-                           msg_matches, pyname, request, swank_recv,
-                           swank_send, waiting_events)
+from .swank_common import (Abort, current_thread_id, filename_to_module_name,
+                           is_connected, msg_matches, pyname, request,
+                           swank_recv, swank_send, waiting_events)
 
 sock = None
 
@@ -54,11 +56,7 @@ def swank_eval(form):
 
 
 def send_result(result):
-    # the only case this should be None is when Aborting an exception
-    # that occured in code started outside a emacs request, in which case
-    # we don't want to return anything
-    if request.id:
-        swank_send([Symbol(':return'), result, request.id])
+    swank_send([Symbol(':return'), result, request.id])
 
 
 def handle_msg(msg):
@@ -83,6 +81,12 @@ def handle_msg(msg):
         send_result({'ok': swank_eval(form)})
     except Abort as a:
         send_result({'abort': str(a)})
+    except Exception as e:
+        q = Queue()
+        debugger.restarts_for_thread[current_thread_id()] = q, ['abort']
+        debugger.sys_excepthook(*sys.exc_info())
+        q.get()
+        send_result({'abort': repr(e)})
 
 
 def matches_wait_for_event(msg):
@@ -95,16 +99,17 @@ def matches_wait_for_event(msg):
 
 
 def handle_msgs():
-    while msg := swank_recv():
-        if matches_wait_for_event(msg):
-            continue
-        elif msg[0] == Symbol(':emacs-rex'):
-            if msg[1] == [Symbol('swank:quit-lisp')]:
-                stop()
-                return
-            Thread(name="Swank Request", target=handle_msg, args=(msg,)).start()
-        else:
-            logging.warn("unknown message: %s", msg)
+    with ThreadPoolExecutor(thread_name_prefix="Swank") as e:
+        while msg := swank_recv():
+            if matches_wait_for_event(msg):
+                continue
+            elif msg[0] == Symbol(':emacs-rex'):
+                if msg[1] == [Symbol('swank:quit-lisp')]:
+                    stop()
+                    return
+                e.submit(handle_msg, msg)
+            else:
+                logging.warn("unknown message: %s", msg)
 
 
 def swank_accept_connection():

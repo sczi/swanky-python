@@ -115,14 +115,14 @@ def sldb_abort():
     if request.thread in restarts_for_thread:
         q, _restarts = restarts_for_thread[request.thread]
         q.put('abort')
-        raise Abort(f"thread {request.thread}")
     else:
-        swank_send([Symbol(':return'), {'abort': None}, request.id])
-        swank_send([Symbol(':debug-return'), request.thread, 1, False])
-        request.id = backtraces[request.thread].id
         msg = repr(backtraces[request.thread].exception)
-        del backtraces[request.thread]
-        raise Abort(msg)
+        if id := backtraces[request.thread].id:
+            swank_send([Symbol(':return'), {'abort': msg}, id])
+
+    swank_send([Symbol(':debug-return'), request.thread, 1, False])
+    del backtraces[request.thread]
+    raise Abort(f"thread {request.thread}")
 
 
 @defslimefun('swank')
@@ -163,6 +163,8 @@ def frame_source_location(frame_id):
 @defslimefun('swank')
 def invoke_nth_restart_for_emacs(_level, n):
     if request.thread in restarts_for_thread:
+        swank_send([Symbol(':debug-return'), request.thread, 1, False])
+        del backtraces[request.thread]
         q, restarts = restarts_for_thread[request.thread]
         q.put(restarts[n])
         raise Abort('nil')
@@ -227,11 +229,9 @@ def restart(func):
                 restarts_for_thread[request.thread] = q, [r[0] for r in restarts]
                 sys_excepthook(*sys.exc_info(), restarts=restarts)
                 restart = q.get()
-                del backtraces[request.thread]
-                swank_send([Symbol(':debug-return'), request.thread, 1, False])
                 match restart:
                     case 'abort':
-                        send_result({'abort': str(e)})
+                        send_result({'abort': repr(e)})
                         _thread.exit()
                     case 'reraise':
                         raise
