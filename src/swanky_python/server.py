@@ -3,7 +3,6 @@ import inspect
 import logging
 import socket
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
 from threading import Thread
@@ -84,8 +83,6 @@ def handle_msg(msg):
         send_result({'ok': swank_eval(form)})
     except Abort as a:
         send_result({'abort': str(a)})
-    except Exception:
-        debugger.sys_excepthook(*sys.exc_info())
 
 
 def matches_wait_for_event(msg):
@@ -98,17 +95,16 @@ def matches_wait_for_event(msg):
 
 
 def handle_msgs():
-    with ThreadPoolExecutor(thread_name_prefix="Swank") as e:
-        while msg := swank_recv():
-            if matches_wait_for_event(msg):
-                continue
-            elif msg[0] == Symbol(':emacs-rex'):
-                if msg[1] == [Symbol('swank:quit-lisp')]:
-                    stop()
-                    return
-                e.submit(handle_msg, msg)
-            else:
-                logging.warn("unknown message: %s", msg)
+    while msg := swank_recv():
+        if matches_wait_for_event(msg):
+            continue
+        elif msg[0] == Symbol(':emacs-rex'):
+            if msg[1] == [Symbol('swank:quit-lisp')]:
+                stop()
+                return
+            Thread(name="Swank Request", target=handle_msg, args=(msg,)).start()
+        else:
+            logging.warn("unknown message: %s", msg)
 
 
 def swank_accept_connection():
