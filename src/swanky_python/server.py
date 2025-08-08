@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
 from queue import Queue
-from threading import Thread
+from threading import Thread, current_thread
 
 from more_itertools import last
 from sexpdata import Quoted, Symbol
@@ -17,9 +17,12 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, current_thread_id, filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
-                           swank_recv, swank_send, waiting_events)
+                           swank_recv, swank_send, swank_write_string,
+                           waiting_events)
 
 sock = None
+repl_thread = repl_id = None
+interrupted_ids = set()
 
 
 def swank_eval(form):
@@ -56,10 +59,16 @@ def swank_eval(form):
 
 
 def send_result(result):
-    swank_send([Symbol(':return'), result, request.id])
+    if request.id not in interrupted_ids:
+        swank_send([Symbol(':return'), result, request.id])
+    else:
+        swank_write_string(f"\nInterrupted request {request.id} returned {result}\n")
+        interrupted_ids.remove(request.id)
 
 
 def handle_msg(msg):
+    global repl_thread, repl_id
+
     form, request.module, request.thread, request.id = msg[1:]
 
     # from sldb-reinitialize or sometimes other requests can come with thread t
@@ -67,6 +76,9 @@ def handle_msg(msg):
     # nothing else uses the value of thread besides the debug/backtrace code
     if request.thread is True:
         request.thread = last(debugger.backtraces.keys(), True)
+    elif request.thread == Symbol(':repl-thread'):
+        repl_thread = current_thread()
+        repl_id = request.id
 
     if '/' in request.module:
         request.module = filename_to_module_name(request.module)
@@ -108,6 +120,11 @@ def handle_msgs():
                     stop()
                     return
                 e.submit(handle_msg, msg)
+            elif msg == [Symbol(':emacs-interrupt'), Symbol(':repl-thread')]:
+                debugger.debug_thread(repl_thread)
+                request.id = repl_id
+                send_result({'abort': 'nil'})
+                interrupted_ids.add(repl_id)
             else:
                 logging.warn("unknown message: %s", msg)
 

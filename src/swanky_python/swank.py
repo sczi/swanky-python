@@ -331,15 +331,8 @@ def list_threads():
 
 @defslimefun
 def debug_nth_thread(n):
-    request.id = None
     if list_threads_mode == 'threads':
-        thread = threading.enumerate()[n]
-        try:
-            frame = sys._current_frames()[thread.ident]
-        except KeyError:
-            raise Exception("Frame not found for thread.")
-        debugger.start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
-                                [frame for frame, _lineno in traceback.walk_stack(frame)])
+        debugger.debug_thread(threading.enumerate()[n])
     else:
         task = async_task_list[n]
         debugger.start_debugger(Exception("Interrupt from Emacs"),

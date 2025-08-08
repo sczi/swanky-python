@@ -194,6 +194,8 @@ def swank_send(response):
 
 def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
     swank_send([Symbol(':write-string'), string, target, thread])
+    if thread:
+        wait_for_event([Symbol(':write-done'), current_thread_id()])
 
 
 def filename_to_module_name(filename):
@@ -302,7 +304,6 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
 
     if io_output:
         swank_write_string(io_output, None, current_thread_id())
-        wait_for_event([Symbol(':write-done'), current_thread_id()])
 
     if result is not None:
         last_result = result

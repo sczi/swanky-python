@@ -115,10 +115,6 @@ def sldb_abort():
     if request.thread in restarts_for_thread:
         q, _restarts = restarts_for_thread[request.thread]
         q.put('abort')
-    else:
-        msg = repr(backtraces[request.thread].exception)
-        if id := backtraces[request.thread].id:
-            swank_send([Symbol(':return'), {'abort': msg}, id])
 
     swank_send([Symbol(':debug-return'), request.thread, 1, False])
     del backtraces[request.thread]
@@ -184,6 +180,16 @@ def inspect_in_frame(string, index):
     obj = python_eval(string, frame.f_globals, frame.f_locals)
     reset_inspector()
     return inspect_object(obj)
+
+
+def debug_thread(thread):
+    "Open backtrace buffer for thread."
+    try:
+        frame = sys._current_frames()[thread.ident]
+    except KeyError:
+        raise Exception("Frame not found for thread.")
+    start_debugger(Exception("Interrupt from Emacs"), thread.native_id,
+                   [frame for frame, _lineno in traceback.walk_stack(frame)])
 
 
 def excepthook(args, restarts=None):
