@@ -127,7 +127,13 @@ def eval_string_in_frame(string, frame_id, package, _lines=None, _width=None):
 
 @defslimefun('swank')
 def frame_package_name(frame_id):
-    return backtraces[request.thread].frames[frame_id].f_globals['__name__']
+    frame = backtraces[request.thread].frames[frame_id]
+    module = frame.f_globals['__name__']
+    function = frame.f_code.co_name
+    if function != '<module>':
+        return module + '.' + function
+    else:
+        return module
 
 
 @defslimefun('swank')

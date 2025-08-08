@@ -121,9 +121,12 @@
   (interactive)
   (unless slime-repl-original-package
     (setq slime-repl-original-package (slime-lisp-package)))
-  (slime-repl-set-package (format "[frame #%d in thread #%d]"
-                                  (sldb-frame-number-at-point)
-                                  slime-current-thread))
+  (let* ((frame (sldb-frame-number-at-point))
+         (pkg (slime-eval `(swank:frame-package-name ,frame))))
+    (slime-repl-set-package (format "%s [frame #%d in thread #%d]"
+                                    pkg
+                                    frame
+                                    slime-current-thread)))
   (slime-switch-to-output-buffer))
 
 (defun sldb-restore-repl-package-on-close (thread _level &optional _stepping)
