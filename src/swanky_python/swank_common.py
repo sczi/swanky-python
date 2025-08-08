@@ -181,11 +181,15 @@ def wait_for_event(pattern):
     return q.get()
 
 
+send_lock = threading.Lock()
+
+
 def swank_send(response):
     if is_connected():
         encoded = sexpdata.dumps(response).encode()
-        connection.sendall(f"{len(encoded):06x}".encode())
-        connection.sendall(encoded)
+        with send_lock:
+            connection.sendall(f"{len(encoded):06x}".encode())
+            connection.sendall(encoded)
 
 
 def swank_write_string(string, target=Symbol(':repl-result'), thread=None):

@@ -147,10 +147,6 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - [[https://github.com/pdalloz/pobshell][GitHub - pdalloz/pobshell: A Bash-like shell for live Python objects]]
 - use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
   on it?
-** [[https://tenacity.readthedocs.io/en/latest/][tenacity]] integration
-extend it so after some number of failed retries of the decorated function it
-opens backtrace buffer where you can see the problem, and fix the function
-before retrying again
 ** slime-help-class
 show where inherited stuff comes from as in [[https://www.cdrf.co/][Django REST Framework 3.14 --
 Classy DRF]] and [[https://ccbv.co.uk/][Django Class-Based-View Inspector -- Classy CBV]]
