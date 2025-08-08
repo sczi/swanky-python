@@ -123,7 +123,7 @@
     (setq slime-repl-original-package (slime-lisp-package)))
   (let* ((frame (sldb-frame-number-at-point))
          (pkg (slime-eval `(swank:frame-package-name ,frame))))
-    (slime-repl-set-package (format "%s [frame #%d in thread #%d]"
+    (slime-repl-set-package (format "%s [frame %d in thread %d]"
                                     pkg
                                     frame
                                     slime-current-thread)))

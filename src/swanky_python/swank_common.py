@@ -210,7 +210,7 @@ def filename_to_module_name(filename):
 def pydict():
     """Return the __dict__ of attributes for the current module."""
     try:
-        if m := re.fullmatch(r"[\w.]+ \[frame #(\d+) in thread #(\d+)\]", request.module):
+        if m := re.fullmatch(r"[\w.]+ \[frame (\d+) in thread (\d+)\]", request.module):
             frame = backtraces[int(m[2])].frames[int(m[1])]
             return [frame.f_globals, frame.f_locals]
         else:
