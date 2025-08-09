@@ -30,14 +30,14 @@ restarts_for_thread: dict[int, tuple[Queue, list[str]]] = {}
 
 
 @defslimefun('swank')
-def debugger_info_for_emacs(start, end, restarts=None):
-    return [debugger_condition_for_emacs(),
+def debugger_info_for_emacs(start, end, restarts=None, chained=None):
+    return [debugger_condition_for_emacs(chained),
             restarts or [['abort', "Exit debugger, returning to top level."]],
             backtrace(start, end),
             [request.id]]
 
 
-def debugger_condition_for_emacs():
+def debugger_condition_for_emacs(chained):
     exception = backtraces[request.thread].exception
     if isinstance(exception, SyntaxError):
         msg = f'''  File "{exception.filename}", line {exception.lineno}
@@ -45,6 +45,10 @@ def debugger_condition_for_emacs():
 {exception.msg}'''
     else:
         msg = str(exception)
+        if chained:
+            msg += "\n"
+        for e in chained:
+            msg += f"\nCaused: {e}"
 
     return [msg, f"   [Exception of type {type(exception).__name__}"
             f" in thread {threading.current_thread().name}]", None]
@@ -89,7 +93,7 @@ def frame_var_value(frame_id, var_id):
     return nth(backtraces[request.thread].frames[frame_id].f_locals.values(), var_id)
 
 
-def start_debugger(exception, native_id, frames, restarts=None):
+def start_debugger(exception, native_id, frames, restarts=None, chained=None):
     if len(backtraces) > 12:
         swank_write_string(traceback.format_exc(5))
         server.send_result({'abort': "Exception, but too many sldb buffers already open"})
@@ -106,7 +110,7 @@ def start_debugger(exception, native_id, frames, restarts=None):
     backtraces[request.thread] = Backtrace(exception, frames, request.id)
 
     swank_send([Symbol(':debug'), request.thread, 1,
-                *debugger_info_for_emacs(0, initial_frame_count, restarts=restarts)])
+                *debugger_info_for_emacs(0, initial_frame_count, restarts=restarts, chained=chained)])
     swank_send([Symbol(':debug-activate'), request.thread, 1, None])
 
 
@@ -196,9 +200,21 @@ def excepthook(args, restarts=None):
     if args.exc_type == SystemExit:
         return
 
-    start_debugger(args.exc_value, args.thread.native_id,
-                   reversed([frame for frame, _lineno in traceback.walk_tb(args.exc_traceback)]),
-                   restarts=restarts)
+    chained = []
+    e = args.exc_value
+    while True:
+        parent = e.__cause__
+        if parent is None and not e.__suppress_context__:
+            parent = e.__context__
+        if parent:
+            chained.append(e)
+            e = parent
+        else:
+            break
+
+    start_debugger(e, args.thread.native_id,
+                   reversed([frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]),
+                   restarts=restarts, chained=chained)
 
 
 def sys_excepthook(type, value, traceback, restarts=None):

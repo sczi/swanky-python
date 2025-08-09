@@ -199,6 +199,11 @@ or better to just leave as flycheck?
 ** integrate with [[https://github.com/benrutter/wipeout][wipeout]]
 should be able to load exceptions saved with wipeout in production in the
 interactive backtrace buffers
+** exceptions
+- improve support for chained exceptions
+
+  show full backtrace buffer for all rather than just printing all but the
+  original as now
 ** Heap/memory analysis
 - [[https://launchpad.net/meliae][Meliae in Launchpad]]
 - [[https://pyrasite.readthedocs.io/en/latest/MemoryViewer.html][pyrasite-memory-viewer - View the largest objects in your process — pyrasite ...]]
