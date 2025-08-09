@@ -296,14 +296,16 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
     parsed = ast.parse(string, filename)
     if parsed.body and isinstance(parsed.body[-1], ast.Expr):
         last_expr = parsed.body.pop()
-    with io.StringIO() as out, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        exec(compile(parsed, filename, 'exec'), globals, locals)
-        if last_expr:
-            result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
-        io_output = out.getvalue()
 
-    if io_output:
-        swank_write_string(io_output, None, current_thread_id())
+    with io.StringIO() as out:
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                exec(compile(parsed, filename, 'exec'), globals, locals)
+                if last_expr:
+                    result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
+        finally:
+            if io_output := out.getvalue():
+                swank_write_string(io_output, None, current_thread_id())
 
     if result is not None:
         last_result = result
