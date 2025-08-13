@@ -1,21 +1,13 @@
 ;;; slime-py.el --- SLIME support for python -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2025 Scott Zimmermann
-
-;; This program is free software; you can redistribute it and/or modify
-;; it under the terms of the GNU General Public License as published by
-;; the Free Software Foundation, either version 3 of the License, or
-;; (at your option) any later version.
-
-;; This program is distributed in the hope that it will be useful,
-;; but WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-;; GNU General Public License for more details.
-
-;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;; Package-Version: 0.0.1
+;; Package-Requires: ((emacs "30.1") (py-isort "0.8"))
+;; URL: https://codeberg.org/sczi/swanky-python/
 
 ;;; Commentary:
+
+;; This implements the slime/elisp side of swanky python.
+
 ;;; Code:
 
 (require 'py-isort)
@@ -25,21 +17,20 @@
 (require 'slime-autodoc)
 (require 'slime-help)
 (require 'slime-presentations)
-(require 'slime-repl)
 (require 'transient)
 
-(defun slime-eval-sexp-at-point ()
+(defun slime-py-eval-sexp-at-point ()
   "Eval the sexp the point is in."
   (interactive)
   (slime-interactive-eval (slime-sexp-at-point)))
 
-(defun slime-highlight-sexp-at-point ()
+(defun slime-py-highlight-sexp-at-point ()
   "Highlight the sexp at point."
   (cl-destructuring-bind (start . end)
       (slime-bounds-of-sexp-at-point)
     (slime-flash-region start end)))
 
-(advice-add 'slime-eval-sexp-at-point :before 'slime-highlight-sexp-at-point)
+(advice-add 'slime-py-eval-sexp-at-point :before 'slime-py-highlight-sexp-at-point)
 
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
@@ -50,12 +41,12 @@
           (end (funcall nav-end)))
       (slime-eval-region beginning end))))
 
-(defun slime-eval-python-block-at-point ()
+(defun slime-py-eval-block-at-point ()
   "Evaluate the python block the point is in."
   (interactive)
   (slime-py--eval-nav 'python-nav-beginning-of-block 'python-nav-end-of-block))
 
-(defun slime-eval-python-statement-at-point ()
+(defun slime-py-eval-statement-at-point ()
   "Evaluate the python statement the point is in."
   (interactive)
   (slime-py--eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
@@ -112,13 +103,13 @@
             (slime-eval-region start (point))))
       (message "Not in class statement"))))
 
-(defvar-local slime-repl-original-package nil)
+(defvar-local slime-py-repl-original-package nil)
 
-(defun sldb-set-repl-to-frame ()
+(defun slime-py-set-repl-to-frame ()
   "Set the repl to the stack frame at point."
   (interactive)
-  (unless slime-repl-original-package
-    (setq slime-repl-original-package (slime-lisp-package)))
+  (unless slime-py-repl-original-package
+    (setq slime-py-repl-original-package (slime-lisp-package)))
   (let* ((frame (sldb-frame-number-at-point))
          (pkg (slime-eval `(swank:frame-package-name ,frame))))
     (slime-repl-set-package (format "%s [frame %d in thread %d]"
@@ -127,14 +118,14 @@
                                     slime-current-thread)))
   (slime-switch-to-output-buffer))
 
-(defun sldb-restore-repl-package-on-close (thread _level &optional _stepping)
+(defun slime-py--sldb-restore-repl-package-on-close (thread _level &optional _stepping)
   "Restore the repl package when the backtrace is closed.
 THREAD identifies sldb buffer."
   (with-current-buffer (sldb-find-buffer thread)
-      (when slime-repl-original-package
-        (slime-repl-set-package slime-repl-original-package))))
+      (when slime-py-repl-original-package
+        (slime-repl-set-package slime-py-repl-original-package))))
 
-(advice-add 'sldb-exit :before 'sldb-restore-repl-package-on-close)
+(advice-add 'sldb-exit :before 'slime-py--sldb-restore-repl-package-on-close)
 
 (defun slime-py--show-source-location (oldfun source-location
                                               &optional highlight recenter-arg)
@@ -159,7 +150,7 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 (defun slime-py--set-filter-options ()
   "Set filter options and refresh inspector."
-  (slime-eval-async `(inspector:set-filter-options ',(transient-args 'slime-inspector-transient))
+  (slime-eval-async `(inspector:set-filter-options ',(transient-args 'slime-py-inspector-transient))
     (let ((point (slime-inspector-position)))
       (lambda (parts)
         (slime-open-inspector parts point)))))
@@ -179,15 +170,15 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
                   'transient-value
                 'transient-inactive-value)))
 
-(transient-define-infix slime-inspector-toggle ()
+(transient-define-infix slime-py-inspector-toggle ()
   "Toggle display of the given attribute type."
   :transient 'transient--do-call
   :class slime-py--filter-option)
 
-(defun slime-inspector-filter ()
+(defun slime-py-inspector-filter ()
   "Show filter transient menu, set initial options, and refresh the inspector."
   (interactive)
-  (slime-inspector-transient)
+  (slime-py-inspector-transient)
   (slime-py--set-filter-options))
 
 (transient-define-suffix slime-py--reset-inspector-transient ()
@@ -197,20 +188,20 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
   (transient-reset)
   (slime-py--set-filter-options))
 
-(transient-define-prefix slime-inspector-transient ()
+(transient-define-prefix slime-py-inspector-transient ()
   "Open transient menu to hide or show different types of attributes in the inspector."
-  [("p" "private (starts with _)" slime-inspector-toggle)
-   ("d" "dunder (starts with __)" slime-inspector-toggle)
-   ("D" "doc strings" slime-inspector-toggle)
-   ("m" "user-defined methods" slime-inspector-toggle)
-   ("b" "built-in methods" slime-inspector-toggle)
-   ("w" "method-wrapper methods" slime-inspector-toggle)
-   ("a" "show all" slime-inspector-toggle)
+  [("p" "private (starts with _)" slime-py-inspector-toggle)
+   ("d" "dunder (starts with __)" slime-py-inspector-toggle)
+   ("D" "doc strings" slime-py-inspector-toggle)
+   ("m" "user-defined methods" slime-py-inspector-toggle)
+   ("b" "built-in methods" slime-py-inspector-toggle)
+   ("w" "method-wrapper methods" slime-py-inspector-toggle)
+   ("a" "show all" slime-py-inspector-toggle)
    ("r" "reset" slime-py--reset-inspector-transient)
    ("v" "toggle verbose" slime-inspector-toggle-verbose :transient transient--do-call)
    ("q" "quit" transient-save-and-exit)])
 
-(defun slime-inspect-last-result ()
+(defun slime-py-inspect-last-result ()
   "Inspect the last evaluation result."
   (interactive)
   (slime-inspect "_"))
@@ -303,12 +294,17 @@ To work with company and doom's +lookup/documentation."
     (when (not (eq orig-buffer (current-buffer)))
       (current-buffer))))
 
-(defun slime-trace-dialog-untrace-all ()
+(defun slime-py-trace-dialog-untrace-all ()
   "Untrace everything."
   (interactive)
   (slime-eval '(swank-trace-dialog:dialog-untrace-all)))
 
 (when (require 'slime-company nil t)
+  ;; avoid byte compiler warnings
+  (declare-function slime-company-init "slime-company")
+  (defvar slime-company-major-modes)
+  (defvar company-backends)
+
   (slime-company-init)
   (add-to-list 'slime-company-major-modes 'python-mode)
   (add-to-list 'company-backends 'company-slime)
@@ -324,6 +320,8 @@ To work with company and doom's +lookup/documentation."
                    (slime-eval `(completions:full-name-of-candidate ,name)))))))
 
 (when (require 'consult nil t)
+  ;; avoid byte compiler warnings
+  (defvar consult-mode-histories)
   (add-to-list 'consult-mode-histories '(slime-repl-mode slime-repl-input-history
                                          slime-repl-input-history-index comint-bol)))
 

@@ -1,9 +1,9 @@
 ;;; swanky-config.el -*- lexical-binding: t; -*-
 
-(add-to-list 'load-path "~/research/swanky_python/slimy-python")
+(add-to-list 'load-path "~/swanky_python/slimy-python")
 (add-to-list 'load-path "~/slime-star")
-(setq slime-contribs '(slime-py slime-fancy slime-star
-                       slime-company slime-asdf slime-sprof))
+(setq slime-contribs '(slime-py slime-fancy slime-star slime-company
+                       slime-asdf slime-sprof slime-tramp))
 
 (setq slime-py-help-map (make-sparse-keymap))
 
@@ -24,69 +24,75 @@ then eval defun (or optionally another function) at mark"
         (evil-goto-mark mark)
         (call-interactively (or eval-at-mark eval-defun))))))
 
-(map! (:map sldb-mode-map
-            :n "r" #'sldb-set-repl-to-frame
-            "s" #'sldb-show-source
-            :n "0" nil :n "1" nil :n "2" nil
-            :n "3" nil :n "4" nil :n "5" nil
-            :n "6" nil :n "7" nil :n "8" nil :n "9")
+(add-to-list 'evil-overriding-maps '(slime-help-map))
 
-      (:map slime-thread-control-mode-map
-       :desc "toggle between threads and asyncio tasks" :m "t" #'slime-py-toggle-threads-tasks)
+(map!
+ (:map slime-thread-control-mode-map
+  :n "r" 'slime-update-threads-buffer
+  :desc "toggle between threads and asyncio tasks" :m "t" #'slime-py-toggle-threads-tasks)
 
-      (:map evil-snipe-override-local-mode-map
-       :m "f" nil
-       :m "t" nil
-       :map slime-py-help-map
-       :desc "Apropos (search symbols)" "a" 'slime-help-apropos
-       :desc "Package" "p" 'slime-help-package
-       :desc "Class" "c" 'slime-help-class
-       :desc "Function" "f" 'slime-help-function)
+ (:map slime-py-help-map
+  :desc "Apropos (search symbols)" "a" 'slime-help-apropos
+  :desc "Package" "p" 'slime-help-package
+  :desc "Class" "c" 'slime-help-class
+  :desc "Function" "f" 'slime-help-function
+  :desc "Bytecode" "b" 'slime-disassemble-symbol)
 
-      (:map slime-inspector-mode-map
-            "g f" 'slime-inspector-filter
-            (:leader "m h" slime-py-help-map))
+ (:map slime-inspector-mode-map
+  :n "g r" 'slime-inspector-reinspect
+  :n "g f" 'slime-py-inspector-filter
+  :n "d" 'slime-inspector-describe
+  (:leader "m h" slime-py-help-map))
 
-      (:map python-mode-map
-       "<tab>" #'company-complete
-       "C-c C-v" nil
-       :nvi "M-d" #'slime-eval-defun
-       "M-w" #'slime-eval-sexp-at-point
-       "M-e" #'slime-eval-python-statement-at-point
-       "M-r" #'slime-eval-region
-       "M-R" #'slime-py-eval-region-in-frame
-       "M-b" #'slime-eval-python-block-at-point
-       "M-c" #'slime-py-eval-class
-       "M-q" (eval-defun-at-point-and-mark #'slime-eval-defun ?q #'slime-eval-python-statement-at-point)
-       "M-Q" (eval-defun-at-point-and-mark #'slime-eval-defun ?Q #'slime-eval-python-statement-at-point)
-       :desc "Inspect last result" :localleader "l" #'slime-inspect-last-result
-       :localleader (:prefix ("e" . "Eval")
-                             "f" #'slime-compile-and-load-file)
-       :desc "Help" :localleader "h" slime-py-help-map
-       :desc "Inspect" :localleader "I" #'slime-inspect
-       :desc "Thread view" :localleader "T" #'slime-list-threads
-       :localleader "i i" #'importmagic-fix-imports
-       :localleader "i m" #'importmagic-mode
-       :localleader "i p" #'importmagic-fix-symbol-at-point
-       :localleader (:prefix ("r" . "repl")
-                     :localleader "s" #'slime-repl-set-package
-                     :localleader "S" #'slime-sync-package-and-default-directory
-                     :localleader "p" #'slime-repl-push-package
-                     :localleader "P" #'slime-repl-pop-package))
+ (:map evil-motion-state-map
+       "<tab>" nil)
 
-      (:map slime-repl-mode-map
-       "<tab>" #'company-complete
-       :desc "Inspect last result" :localleader "l" #'slime-inspect-last-result
-       :localleader "s" #'slime-repl-set-package
-       :localleader "p" #'slime-repl-push-package
-       :localleader "P" #'slime-repl-pop-package))
+ (:map slime-help-mode-map
+  :n "q" '+popup/quit-window
+  :n "Q" 'slime-help-quit
+  "<tab>" 'forward-button
+  "<backtab>" 'backward-button)
+
+ (:map python-mode-map
+  "<tab>" #'company-complete
+  "C-c C-v" nil
+  :nvi "M-d" #'slime-eval-defun
+  "M-w" #'slime-py-eval-sexp-at-point
+  "M-e" #'slime-py-eval-statement-at-point
+  "M-r" #'slime-eval-region
+  "M-R" #'slime-py-eval-region-in-frame
+  "M-b" #'slime-py-eval-block-at-point
+  "M-c" #'slime-py-eval-class
+  "M-q" (eval-defun-at-point-and-mark #'slime-eval-defun ?q #'slime-py-eval-statement-at-point)
+  "M-Q" (eval-defun-at-point-and-mark #'slime-eval-defun ?Q #'slime-py-eval-statement-at-point)
+  :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
+  :localleader (:prefix ("e" . "Eval")
+                        "f" #'slime-compile-and-load-file)
+  :desc "Help" :localleader "h" slime-py-help-map
+  :desc "Inspect" :localleader "I" #'slime-inspect
+  :desc "Thread view" :localleader "T" #'slime-list-threads
+  :localleader "i p" #'slime-py-import-symbol-at-point
+  :localleader "w" #'slime-py-whos
+  :localleader (:prefix ("r" . "repl")
+                :localleader "s" #'slime-repl-set-package
+                :localleader "S" #'slime-sync-package-and-default-directory
+                :localleader "p" #'slime-repl-push-package
+                :localleader "P" #'slime-repl-pop-package))
+
+ (:map slime-repl-mode-map
+  "<tab>" #'company-complete
+  :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
+  :localleader "s" #'slime-repl-set-package
+  :localleader "p" #'slime-repl-push-package
+  :localleader "P" #'slime-repl-pop-package))
 
 (set-lookup-handlers! '(python-mode slime-repl-mode)
   :documentation 'slime-py--doc-helper
   :definition 'slime-edit-definition)
 
 (setopt slime-default-lisp 'uv-python
-        +file-templates-inhibit t)
+        +file-templates-inhibit t
+        slime-company-completion 'fuzzy)
 
 (add-hook! 'python-mode-hook
            ;; #'importmagic-mode
@@ -95,5 +101,13 @@ then eval defun (or optionally another function) at mark"
                  "(" #'python-nav-backward-statement
                  ")" #'python-nav-forward-statement))
 
-(slime-setup)
-(set-face-foreground 'slime-help-info "blue")
+(after! slime
+  (map! (:map sldb-mode-map
+         :n "r" #'slime-py-set-repl-to-frame
+         :n "o" #'sldb-show-source
+         :n "B" nil
+         :n "0" nil :n "1" nil :n "2" nil
+         :n "3" nil :n "4" nil :n "5" nil
+         :n "6" nil :n "7" nil :n "8" nil :n "9")))
+(after! slime-help
+  (set-face-foreground 'slime-help-info "blue"))
