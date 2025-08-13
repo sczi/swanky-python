@@ -185,7 +185,8 @@ def read_emacs_symbol_info(symbol, kind=None):
 
         return dict_to_alist(common_properties
                              | {'slots': _get_slots(obj),
-                                'methods': [dict_to_alist({'name': Symbol(full_name + '.' + name),
+                                'methods': [dict_to_alist({'name': name,
+                                                           'symbol': Symbol(full_name + '.' + name),
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)

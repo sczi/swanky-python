@@ -232,6 +232,11 @@ thread.join()
         slime-company-after-completion nil
         slime-operator-before-point-function 'slime-sexp-at-point
         slime-star-display-eval-result-in-buffer t
+        slime-help-package-format "This is a Python module with %d identifiers."
+        slime-help-system-format "This is a Python package distribution with %d dependencies."
+        slime-help-systems-buffer-name "*slime-help: registered Python package distributions*"
+        slime-help-packages-buffer-name "*slime-help: Python modules*"
+        slime-help-print-case 'identity
         slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook))
 
 (defun slime-py-find-buffer-package ()
@@ -283,17 +288,6 @@ thread.join()
     (buffer-string)))
 (advice-add 'slime-autodoc--fontify :override 'slime-py--fontify)
 
-(defun slime-py--doc-helper (name)
-  "Helper function to return nil when NAME not found.
-To work with company and doom's +lookup/documentation."
-  (let ((orig-buffer (current-buffer)))
-    (slime-help-symbol name)
-    ;; currently bug in slime-doc where it only does pop-to-buffer after the
-    ;; buffer already exists
-    (slime-help-symbol name)
-    (when (not (eq orig-buffer (current-buffer)))
-      (current-buffer))))
-
 (defun slime-py-trace-dialog-untrace-all ()
   "Untrace everything."
   (interactive)
@@ -316,7 +310,7 @@ To work with company and doom's +lookup/documentation."
               :override
               (lambda (name)
                 (save-window-excursion
-                  (slime-py--doc-helper
+                  (slime-help-symbol
                    (slime-eval `(completions:full-name-of-candidate ,name)))))))
 
 (when (require 'consult nil t)
