@@ -14,27 +14,25 @@
 # Imports
 # -----------------------------------------------------------------------------
 
-import types
+import ctypes
 import gc
+import types
 
+ctypes.pythonapi.PyFunction_SetClosure.argtypes = [ctypes.py_object, ctypes.py_object]
 
 func_attrs = [
     "__code__",
     "__defaults__",
     "__doc__",
-    "__closure__",
-    "__globals__",
     "__dict__",
 ]
 
 
 def update_function(old, new):
     """Upgrade the code object of a function"""
+    ctypes.pythonapi.PyFunction_SetClosure(old, new.__closure__)
     for name in func_attrs:
-        try:
-            setattr(old, name, getattr(new, name))
-        except (AttributeError, TypeError):
-            pass
+        setattr(old, name, getattr(new, name))
 
 
 def update_instances(old, new):

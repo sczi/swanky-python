@@ -157,6 +157,7 @@ inspector, backtrace, etc work
 ** emacs-vega-view integration
 ** slime-media integration
 ** work with pypy
+need to update autoreload for functions to not use CPython c-api, [[https://github.com/ipython/ipython/issues/14958][some possibilities]]
 ** Autoreload
 on reloading a module, if some variable is imported into another with =from
 module import var=, ipython will update this everywhere else by walking the ast
