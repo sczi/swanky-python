@@ -105,10 +105,10 @@ be changed with =slime-repl-set-package=.
 ** Backtraces
 On any uncaught exception, slime opens an interactive backtrace buffer. Here you
 can see all stack frames with their arguments and local variables as
-presentations. With the cursor on a stack frame, =sldb-show-source= will show the
+presentations. With the cursor on a stack frame =sldb-set-repl-to-frame= will
+spawn a repl in the context of that frame, and =sldb-show-source= will show the
 source code with the expression that triggered the exception highlighted, after
-which you can select a region and run =slime-py-eval-region-in-frame=, or
-=sldb-set-repl-to-frame= will spawn a repl in the context of that stack frame.
+which you can select a region and run =slime-py-eval-region-in-frame=.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/backtrace.mp4" controls></video>
 ** Documentation Browser
@@ -226,6 +226,37 @@ Set [[#e85974a9-289d-4f80-8b00-5bc7b3000fdc][~/.slime-secret]], add =slime-tramp
               :remote-host "remote.example.com"
               :username "user"))
 #+end_src
+** Restart decorator
+Often when we develop a python script that processes a bunch of files or makes a
+bunch of web requests, it will die with an unhandled exception part way through.
+This can turn what should be a fast development cycle into an extremely slow
+one, as we wait minutes for the script to rerun and reach the same point as
+before, only to crash with a different exception, which we then fix and rerun
+again. Lisp and Smalltalk addressed this by not unwinding the stack on
+exceptions, dropping you into a debugger and allowing you to fix the error and
+resume execution without having to restart your program from the beginning.
+Eventually I'd like to patch CPython to support this, but for now I have a much
+more basic solution that somewhat addresses the problem in practice. Normally
+when writing a script it's clear what function represents a unit of work that
+could fail, ie the function to process a single file or make a web request. You
+can add a ~@swanky_python.restart~ decorator to that function to be presented with
+an interactive backtrace buffer on unhandled exception. At that point you can
+edit and fix the function and retry execution of just that function call, ignore
+the exception and have the function return None or any other value, reraise the
+exception, or abort execution. This makes writing quick and dirty scripts
+quicker. You can just code the happy path rather than worry about handling every
+possible error. Then when you get some data that causes an exception, you can
+fix your code to deal with it and resume execution without having to wait for it
+to rerun from the beginning.
+
+This can be combined with other python retry decorators like [[https://tenacity.readthedocs.io/en/latest/][tenacity]]. Our
+~swanky_python.restart~ decorator will simply be ignored if you aren't currently
+connected to swank from emacs. So for example you could put the
+~@swanky_python.restart~ decorator inside the tenacity ~@retry~ decorator to drop
+into the interactive backtrace buffer on exception if we're connected, and if
+not then try to retry with tenacity. Or we could use it the other way around to
+first have tenacity retry a few times before bothering us with manually looking
+into the exception.
 
 * Security
 ** ~/.slime-secret
@@ -293,7 +324,7 @@ their own language-specific implementations (CIDER, Geiser, Racket mode).
 I still think that slime can make a great generic emacs frontend to other
 dynamic languages, or even static languages that support hot code reloading and
 runtime introspection. I'd like to make full-featured backends for not just
-python, but also javascript/typescript, ruby, elixir, and more. It makes since
+python, but also javascript/typescript, ruby, elixir, and more. It makes sense
 to share code rather than having separate projects for each one. To work with
 python, I've had to make surprisingly few changes in the elisp frontend, almost
 all the code for this project is in the python backend.
