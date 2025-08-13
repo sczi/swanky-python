@@ -18,7 +18,6 @@
 ;;; Commentary:
 ;;; Code:
 
-(require 'dash)
 (require 'py-isort)
 (require 'python)
 (require 'sldb-source-eval)
@@ -417,7 +416,7 @@ If ALLP return all possible candidates."
       (error "No candidates found"))
     (if (= 1 (length candidates))
         (caar candidates)
-      (let* ((candidate-size (seq-max (mapcar (-compose 'length 'car)
+      (let* ((candidate-size (seq-max (mapcar (lambda (candidate) (length (car candidate)))
                                               candidates)))
              (completion-extra-properties
               `(:annotation-function
