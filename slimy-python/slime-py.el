@@ -21,7 +21,6 @@
 (require 'dash)
 (require 'py-isort)
 (require 'python)
-(require 's)
 (require 'sldb-source-eval)
 (require 'slime)
 (require 'slime-autodoc)
@@ -423,9 +422,9 @@ If ALLP return all possible candidates."
              (completion-extra-properties
               `(:annotation-function
                 ,(lambda (candidate)
-                   (concat (s-repeat (+ 5 (- candidate-size
+                   (concat (make-string (+ 5 (- candidate-size
                                              (length candidate)))
-                                     " ")
+                                      ?\s)
                            (cadr (assoc candidate candidates #'string=)))))))
         (completing-read (concat "Modules with " name ": ")
                          candidates nil t)))))
@@ -434,11 +433,12 @@ If ALLP return all possible candidates."
   "Prompt with candidates and import symbol at point or region if selected.
 If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
   (interactive "P")
-  (let* ((name (s-chop-prefix "@" (if (use-region-p)
-                                      (s-trim (buffer-substring-no-properties
-                                               (region-beginning)
-                                               (region-end)))
-                                    (slime-sexp-at-point))))
+  (let* ((name (string-remove-prefix "@"
+                                     (if (use-region-p)
+                                         (string-trim (buffer-substring-no-properties
+                                                       (region-beginning)
+                                                       (region-end)))
+                                       (slime-sexp-at-point))))
          (statement (cond
                      ((slime-eval `(cl:packagep ,name))
                       (concat "import " name))
