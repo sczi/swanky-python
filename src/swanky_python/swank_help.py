@@ -66,15 +66,20 @@ def _class_symbol(c):
 
 def get_type_hints(cls):
     "Get type hints from cls or module if available, try typeshed if not."
-    if annotations := typing.get_type_hints(cls):
-        return annotations
+
+    try:
+        if annotations := typing.get_type_hints(cls):
+            return annotations
+    except Exception:
+        return inspect.get_annotations(cls)
 
     def ast_type(name_info):
         a = name_info.ast
         if isinstance(a, AnnAssign):
             return ast.unparse(a.annotation)
         if isinstance(a, FunctionDef):
-            return ast.unparse(a.returns)
+            if a.returns:
+                return ast.unparse(a.returns)
 
     all_child_nodes = []
     if inspect.ismodule(cls):
@@ -93,30 +98,41 @@ def get_type_hints(cls):
 
 
 @defslimefun
-def read_emacs_package_info(package):
+def read_emacs_package_info(package, shallow=False):
     module = sys.modules[package]
-    annotations = get_type_hints(module)
 
-    def _documentation(name, obj):
-        if _symbol_type(obj) != Symbol(':variable'):
-            return inspect.getdoc(obj)
-        else:
-            if name in annotations:
-                return format_type(annotations[name])
+    if shallow:
+        external_symbols = {}
+    else:
+        annotations = get_type_hints(module)
+
+        def _documentation(name, obj):
+            if _symbol_type(obj) != Symbol(':variable'):
+                return inspect.getdoc(obj)
             else:
-                return type_name(obj)
+                if name in annotations:
+                    return format_type(annotations[name])
+                else:
+                    return type_name(obj)
+        external_symbols = {'external-symbols':
+                            [dict_to_alist({'symbol': Symbol(package + '.' + name),
+                                            'name': name,
+                                            'documentation': _documentation(name, obj),
+                                            'package': package,
+                                            'type': _symbol_type(obj)})
+                             for name, obj in
+                             inspect.getmembers(module)
+                             if not isdunder(name)]}
 
     return dict_to_alist({'type': Symbol(':package'),
                           'name': package,
-                          'documentation': inspect.getdoc(module),
-                          'external-symbols': [dict_to_alist({'symbol': Symbol(package + '.' + name),
-                                                              'name': name,
-                                                              'documentation': _documentation(name, obj),
-                                                              'package': package,
-                                                              'type': _symbol_type(obj)})
-                                               for name, obj in
-                                               inspect.getmembers(module)
-                                               if not isdunder(name)]})
+                          'documentation': inspect.getdoc(module)}
+                         | external_symbols)
+
+
+@defslimefun
+def read_emacs_packages_info():
+    return sorted(read_emacs_package_info(package, True) for package in list(sys.modules.keys()))
 
 
 def _get_slots(cls):
