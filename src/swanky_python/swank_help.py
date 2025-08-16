@@ -27,6 +27,11 @@ for distribution in importlib.metadata.distributions():
     distributions[distribution.name] = distribution
 
 
+@defslimefun('swank')
+def list_asdf_systems():
+    return distributions.keys()
+
+
 @defslimefun
 def read_emacs_systems_info():
     for name in sorted(distributions, key=str.casefold):
