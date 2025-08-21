@@ -200,6 +200,13 @@ or better to just leave as flycheck?
 ** integrate with [[https://github.com/benrutter/wipeout][wipeout]]
 should be able to load exceptions saved with wipeout in production in the
 interactive backtrace buffers
+** imenu
+add annotation-function for docstrings for python files and the slime-help buffers
+** AI
+- [[https://davidvujic.blogspot.com/2025/03/are-we-there-yet.html][Agile & Coding: Are we there yet?]]
+  uses AI to generate values for variables to make it easy to eval code within
+  any context of a program
+** take stuff from [[https://github.com/jorgenschaefer/elpy][elpy]]
 ** exceptions
 - improve support for chained exceptions
 

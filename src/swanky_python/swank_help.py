@@ -8,6 +8,7 @@ import typing
 from ast import AnnAssign, FunctionDef
 from collections import ChainMap, defaultdict
 from dataclasses import is_dataclass
+from inspect import isdatadescriptor, isroutine
 
 from packaging.requirements import Requirement
 from sexpdata import Symbol
@@ -140,7 +141,7 @@ def read_emacs_packages_info():
     return sorted(read_emacs_package_info(package, True) for package in list(sys.modules.keys()))
 
 
-def _get_slots(cls):
+def _get_instance_slots(cls):
     annotations = get_type_hints(cls)
     if is_dataclass(cls):
         names = [field.name for field in dataclasses.fields(cls)]
@@ -152,6 +153,19 @@ def _get_slots(cls):
                           | ({'documentation': format_type(annotations[name])}
                              if name in annotations else {}))
             for name in names]
+
+
+def _get_class_slots(cls):
+    annotations = get_type_hints(cls)
+
+    def filter_members(attr):
+        return not isroutine(attr) and not isdatadescriptor(attr)
+
+    return [dict_to_alist({'name': name}
+                          | {'documentation': format_type(annotations[name])
+                              if name in annotations else type_name(value)})
+            for name, value in inspect.getmembers_static(cls, filter_members)
+            if not isdunder(name)]
 
 
 @defslimefun
@@ -184,7 +198,8 @@ def read_emacs_symbol_info(symbol, kind=None):
             subclasses = obj.__subclasses__()
 
         return dict_to_alist(common_properties
-                             | {'slots': _get_slots(obj),
+                             | {'instance-slots': _get_instance_slots(obj),
+                                'class-slots': _get_class_slots(obj),
                                 'methods': [dict_to_alist({'name': name,
                                                            'symbol': Symbol(full_name + '.' + name),
                                                            'documentation': inspect.getdoc(value)})
