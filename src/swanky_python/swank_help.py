@@ -141,6 +141,14 @@ def read_emacs_packages_info():
     return sorted(read_emacs_package_info(package, True) for package in list(sys.modules.keys()))
 
 
+def defined_in(name, obj):
+    "Return the base class which obj inherits from, where name was originally defined."
+    for parent in obj.__mro__[1:]:
+        if name in parent.__dict__:
+            return dict_to_alist({'name': parent.__name__,
+                                  'symbol': _class_symbol(parent)})
+
+
 def _get_instance_slots(cls):
     annotations = get_type_hints(cls)
     if is_dataclass(cls):
@@ -161,9 +169,10 @@ def _get_class_slots(cls):
     def filter_members(attr):
         return not isroutine(attr) and not isdatadescriptor(attr)
 
-    return [dict_to_alist({'name': name}
-                          | {'documentation': format_type(annotations[name])
-                              if name in annotations else type_name(value)})
+    return [dict_to_alist({'name': name,
+                           'defined-in': defined_in(name, cls),
+                           'documentation': format_type(annotations[name])
+                           if name in annotations else type_name(value)})
             for name, value in inspect.getmembers_static(cls, filter_members)
             if not isdunder(name)]
 
@@ -202,6 +211,7 @@ def read_emacs_symbol_info(symbol, kind=None):
                                 'class-slots': _get_class_slots(obj),
                                 'methods': [dict_to_alist({'name': name,
                                                            'symbol': Symbol(full_name + '.' + name),
+                                                           'defined-in': defined_in(name, obj),
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
