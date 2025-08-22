@@ -24,6 +24,7 @@ Then in your emacs config add:
 (add-to-list 'load-path "~/path/to/swanky_python/slimy-python")
 (push 'slime-py slime-contribs)
 #+end_src
+Currently you also need to use my branch of [[https://github.com/sczi/slime-doc-contribs][slime-doc-contribs]].
 
 [[file:sample-configs/swanky-config.el][This]] is the configuration that I use, with vim style keybindings and using [[https://github.com/doomemacs/doomemacs][doom
 emacs]], [[https://github.com/minad/consult][consult]], and [[https://company-mode.github.io/][company]]. It'd be much appreciated if people could contribute
@@ -114,13 +115,12 @@ which you can select a region and run =slime-py-eval-region-in-frame=.
 ** Documentation Browser
 The various =slime-help= functions show documentation. This is mostly done by
 introspection on doc strings, type signatures, and attributes in the running
-process. So for example you can see in the video that python tells us the =click=
+process. So for example you can see in the video that python tells us the =pytest=
 package distribution is installed and a short description, but we need to import
-it before we can see documentation on its classes and methods. Also you can see
-it calls click a 'Common Lisp ASDF system', and upcases names as for Common
-Lisp. For now it's a bit rough around the edges. Eventually I'll have it display
-more information like where inherited behavior comes from, as in the [[https://ccbv.co.uk/][Django
-Class-Based-View Inspector]].
+it before we can see documentation for its modules. In the help page for
+classes, a link is provided to the right of attributes and methods with the
+class where they are inherited from. =imenu= is supported for quick navigation
+within help pages.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/help.mp4" controls></video>
 ** Thread View
