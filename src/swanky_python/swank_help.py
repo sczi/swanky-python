@@ -212,6 +212,7 @@ def read_emacs_symbol_info(symbol, kind=None):
                                 'methods': [dict_to_alist({'name': name,
                                                            'symbol': Symbol(full_name + '.' + name),
                                                            'defined-in': defined_in(name, obj),
+                                                           'args': safe_signature(value),
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)

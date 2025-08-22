@@ -237,6 +237,7 @@ thread.join()
         slime-help-systems-buffer-name "*slime-help: registered Python package distributions*"
         slime-help-packages-buffer-name "*slime-help: Python modules*"
         slime-help-print-case 'identity
+        slime-help-verbose t
         slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook))
 
 (defun slime-py-find-buffer-package ()
