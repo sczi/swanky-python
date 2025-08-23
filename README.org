@@ -24,7 +24,6 @@ Then in your emacs config add:
 (add-to-list 'load-path "~/path/to/swanky_python/slimy-python")
 (push 'slime-py slime-contribs)
 #+end_src
-Currently you also need to use my branch of [[https://github.com/sczi/slime-doc-contribs][slime-doc-contribs]].
 
 [[file:sample-configs/swanky-config.el][This]] is the configuration that I use, with vim style keybindings and using [[https://github.com/doomemacs/doomemacs][doom
 emacs]], [[https://github.com/minad/consult][consult]], and [[https://company-mode.github.io/][company]]. It'd be much appreciated if people could contribute
@@ -345,7 +344,9 @@ is spawned.
 ** Emacs configurations
 My [[file:sample-configs/swanky-config.el][configuration]] for using this is based on doom emacs with vim keybindings and
 using company for completions. I'd like to include a variety of sample
-configurations so people can start with something that works well with their setup.
+configurations so people can start with something that works well with their
+setup, including a more conservative config that uses LSP for everything it can
+do, and swanky python just for the interactive features.
 ** Ideas
 Do you have experience with other development environments like Jupyter
 notebooks, PyCharm, VSCode, [[https://lisp-journey.gitlab.io/blog/discovering-the-lispworks-ide/][LispWorks]], or [[https://gtoolkit.com/][gtoolkit]]? Let us know what

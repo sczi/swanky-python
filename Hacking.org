@@ -62,6 +62,10 @@ integrate [[https://github.com/python-rope/rope/][rope]]
 
 it also sorts imports, so once we add rope as a dependency we can remove
 external isort
+
+also look at for ideas:
+- intellij
+- [[https://wiki.c2.com/?RefactoringBrowser][Smalltalk Refactoring Browser]]
 ** jedi
 + work for non-fuzzy completion style
 + references, binders, setters
@@ -239,6 +243,10 @@ be any python code, ie a function that returns one exception class or another
 depending on the weather. But in real code it is always a class name. However
 this still wouldn't give us the option to restart execution from a given stack
 frame after fixing the function.
+** take ideas
+from PyCharm, VSCode and its extensions, jupyter and marimo notebooks, Spyder,
+lisp machines and smalltalk environments, etc
+- [[https://www.youtube.com/watch?v=pQQTScuApWk][Lucid Energize Demo VHS 1993 - YouTube]]
 ** find definition
 if file edited since python loaded the module it will give wrong position, maybe
 switch to using jedi for this, or only if file is modified since module was
