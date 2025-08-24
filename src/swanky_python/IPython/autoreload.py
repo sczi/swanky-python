@@ -23,6 +23,7 @@ ctypes.pythonapi.PyFunction_SetClosure.argtypes = [ctypes.py_object, ctypes.py_o
 func_attrs = [
     "__code__",
     "__defaults__",
+    "__kwdefaults__",
     "__doc__",
     "__dict__",
 ]
