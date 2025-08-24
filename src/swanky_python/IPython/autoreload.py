@@ -21,6 +21,8 @@ import types
 ctypes.pythonapi.PyFunction_SetClosure.argtypes = [ctypes.py_object, ctypes.py_object]
 
 func_attrs = [
+    "__annotations__",
+    "__type_params__",
     "__code__",
     "__defaults__",
     "__kwdefaults__",
