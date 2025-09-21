@@ -174,6 +174,13 @@ for reloading classes, for some like dataclasses when a new attribute is added
 with a default value we can update all old instances by adding the new attribute
 with it's default. For more complex changes to attributes of a class, we need
 something like CL's =update-instance-for-redefined-class=
+
+- [[https://github.com/breuleux/jurigged][GitHub - breuleux/jurigged: Hot reloading for Python]]
+  + [[https://news.ycombinator.com/item?id=45006606][updates inner closures]]
+    we could address by recursing into function object to find inner functions
+    that we add to the old and new references we iterate over?
+  + =__conform__= protocol for updating decorated functions
+- [[https://github.com/CFSworks/limeade][GitHub - CFSworks/limeade: Live module editing and development enhancement su...]]
 ** Logging
 see slime integration done by [[https://github.com/7max/log4cl][log4cl]]
 - have each log level output to separate emacs buffer?

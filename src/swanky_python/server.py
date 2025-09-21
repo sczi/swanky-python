@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 import inspect
 import logging
 import socket
@@ -13,7 +14,7 @@ from more_itertools import last
 from sexpdata import Quoted, Symbol
 
 from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
-               debugger, swank, swank_common, swank_help, swank_repl,
+               debugger, rpc, swank, swank_common, swank_help, swank_repl,
                swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, current_thread_id, filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
@@ -86,8 +87,12 @@ def handle_msg(msg):
             if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file',
                                     'swank:connection-info', 'cl:progn',
                                     'swank:init-presentations', 'swank-repl:create-repl']:
-                send_result({'abort': "module not loaded: " + request.module})
-                return
+                if rpc.y_or_n_p(f"load module {request.module}?"):
+                    importlib.invalidate_caches()
+                    importlib.import_module(request.module)
+                else:
+                    send_result({'abort': "module not loaded: " + request.module})
+                    return
 
     try:
         send_result({'ok': swank_eval(form)})
