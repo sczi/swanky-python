@@ -21,3 +21,10 @@ def emacs_position_content_filename():
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."""
     return emacs_rpc('slime-py-rpc-position-contents-filename')
+
+
+def y_or_n_p(question):
+    """Prompt a y/n question in emacs and return True/False."""
+    tag_id = next(tag_gen)
+    swank_send([Symbol(':y-or-n-p'), request.thread, tag_id, question])
+    return bool(wait_for_event([Symbol(':emacs-return'), request.thread, tag_id, Any])[3])
