@@ -152,6 +152,10 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
   on it?
 ** visualize dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
+** repl
+- fix font-locking
+
+  turned off to allow colored python logo, but before it wasn't working right either
 ** jupyter notebook integration
 integrate with one of the emacs plugins for editing jupyter notebooks, so slime
 inspector, backtrace, etc work

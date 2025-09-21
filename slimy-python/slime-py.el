@@ -238,7 +238,8 @@ thread.join()
         slime-help-packages-buffer-name "*slime-help: Python modules*"
         slime-help-print-case 'identity
         slime-help-verbose t
-        slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook))
+        slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook)
+        slime-repl-banner-function 'slime-py-logo)
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -250,7 +251,9 @@ thread.join()
 (advice-add 'slime-repl-init :after
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))
-(add-hook 'slime-repl-mode-hook (lambda () (set-syntax-table python-mode-syntax-table)))
+(add-hook 'slime-repl-mode-hook (lambda ()
+                                  (set-syntax-table python-mode-syntax-table)
+                                  (font-lock-mode -1)))
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
@@ -452,6 +455,65 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
   "Show the current global variables."
   (interactive)
   (slime-inspect "globals()"))
+
+(defun slime-py-logo ()
+  "Draw ascii python logo."
+  (when (zerop (buffer-size))
+    (let ((logo "\
+                   _.gj8888888lkoz.,_
+                d888888888888888888888b,
+               j88P\"\"V8888888888888888888
+               888    8888888888888888888
+               888baed8888888888888888888
+               88888888888888888888888888
+                            8888888888888
+    ,ad8888888888888888888888888888888888  888888be,
+   d8888888888888888888888888888888888888  888888888b,
+  d88888888888888888888888888888888888888  8888888888b,
+ j888888888888888888888888888888888888888  88888888888p,
+j888888888888888888888888888888888888888'  8888888888888
+8888888888888888888888888888888888888^\"   ,8888888888888
+88888888888888^'                        .d88888888888888
+8888888888888\"   .a8888888888888888888888888888888888888
+8888888888888  ,888888888888888888888888888888888888888^
+^888888888888  888888888888888888888888888888888888888^
+ V88888888888  88888888888888888888888888888888888888Y
+  V8888888888  8888888888888888888888888888888888888Y
+   `\"^8888888  8888888888888888888888888888888888^\"'
+               8888888888888
+               88888888888888888888888888
+               8888888888888888888P\"\"V888
+               8888888888888888888    888
+               8888888888888888888baed88V
+                `^888888888888888888888^
+                  `'\"^^V888888888V^^'")
+          (blue '(:foreground "#4584b6" :weight bold))
+          (yellow '(:foreground "#ffde57" :weight bold)))
+      (cl-loop for line in (string-lines logo)
+               for lineno from 0
+               do (insert line)
+               (cond ((< lineno 7)
+                      (put-text-property
+                       (line-beginning-position) (line-end-position)
+                       'face blue))
+                     ((< lineno 20)
+                      (save-excursion
+                        (backward-word)
+                        (forward-whitespace -1)
+                        (put-text-property
+                         (line-beginning-position) (point)
+                         'face blue)
+                        (put-text-property
+                         (point) (line-end-position)
+                         'face yellow)))
+                     (t (put-text-property
+                         (line-beginning-position) (line-end-position)
+                         'face yellow)))
+               (insert "\n"))
+      (insert (slime-random-words-of-encouragement))
+      (let ((fill-column 56))
+        (center-line))
+      (insert "\n"))))
 
 (define-slime-contrib slime-py
   "SLIME support for python"
