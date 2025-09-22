@@ -239,7 +239,7 @@ thread.join()
         slime-help-print-case 'identity
         slime-help-verbose t
         slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook)
-        slime-repl-banner-function 'slime-py-snake)
+        slime-repl-banner-function 'slime-py-repl-banner)
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -458,8 +458,7 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
 
 (defun slime-py-logo ()
   "Draw ascii python logo."
-  (when (zerop (buffer-size))
-    (let ((logo "\
+  (let ((logo "\
                    _.gj8888888lkoz.,_
                 d888888888888888888888b,
                j88P\"\"V8888888888888888888
@@ -487,47 +486,49 @@ j888888888888888888888888888888888888888'  8888888888888
                8888888888888888888baed88V
                 `^888888888888888888888^
                   `'\"^^V888888888V^^'")
-          (blue '(:foreground "#4584b6" :weight bold))
-          (yellow '(:foreground "#ffde57" :weight bold)))
-      (cl-loop for line in (string-lines logo)
-               for lineno from 0
-               do (insert line)
-               (cond ((< lineno 7)
+        (blue '(:foreground "#4584b6" :weight bold))
+        (yellow '(:foreground "#ffde57" :weight bold)))
+    (cl-loop for line in (string-lines logo)
+             for lineno from 0
+             do (insert line)
+             (cond ((< lineno 7)
+                    (put-text-property
+                     (line-beginning-position) (line-end-position)
+                     'face blue))
+                   ((< lineno 20)
+                    (save-excursion
+                      (backward-word)
+                      (forward-whitespace -1)
                       (put-text-property
+                       (line-beginning-position) (point)
+                       'face blue)
+                      (put-text-property
+                       (point) (line-end-position)
+                       'face yellow)))
+                   (t (put-text-property
                        (line-beginning-position) (line-end-position)
-                       'face blue))
-                     ((< lineno 20)
-                      (save-excursion
-                        (backward-word)
-                        (forward-whitespace -1)
-                        (put-text-property
-                         (line-beginning-position) (point)
-                         'face blue)
-                        (put-text-property
-                         (point) (line-end-position)
-                         'face yellow)))
-                     (t (put-text-property
-                         (line-beginning-position) (line-end-position)
-                         'face yellow)))
-               (insert "\n"))
-      (insert (slime-random-words-of-encouragement))
-      (let ((fill-column 56))
-        (center-line))
-      (insert "\n"))))
+                       'face yellow)))
+             (insert "\n"))))
 
 (defconst slime-py--dir (file-name-directory load-file-name))
 
 (defun slime-py-snake ()
   "Draw random ascii snake."
+  (thread-first
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name "snakes.txt" slime-py--dir))
+      (buffer-string))
+    (string-split "\n\n")
+    seq-random-elt
+    insert)
+  (insert "\n"))
+
+(defun slime-py-repl-banner ()
+  "Draw something pretty before repl prompt."
   (when (zerop (buffer-size))
-    (thread-first
-      (with-temp-buffer
-        (insert-file-contents (expand-file-name "snakes.txt" slime-py--dir))
-        (buffer-string))
-      (string-split "\n\n")
-      seq-random-elt
-      insert)
-    (insert "\n")
+    (if (zerop (random 2))
+        (slime-py-logo)
+      (slime-py-snake))
     (insert (slime-random-words-of-encouragement))
     (let ((fill-column (cl-loop for line in (string-lines (buffer-string))
                                 maximize (length line))))

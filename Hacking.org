@@ -156,6 +156,9 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - fix font-locking
 
   turned off to allow colored python logo, but before it wasn't working right either
+- ascii snakes
+
+  [[https://www.reddit.com/r/animation/comments/cg4ent/ascii_snakes/][add animation]]
 ** jupyter notebook integration
 integrate with one of the emacs plugins for editing jupyter notebooks, so slime
 inspector, backtrace, etc work
