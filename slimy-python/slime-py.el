@@ -239,7 +239,7 @@ thread.join()
         slime-help-print-case 'identity
         slime-help-verbose t
         slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook)
-        slime-repl-banner-function 'slime-py-logo)
+        slime-repl-banner-function 'slime-py-snake)
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
@@ -514,6 +514,25 @@ j888888888888888888888888888888888888888'  8888888888888
       (let ((fill-column 56))
         (center-line))
       (insert "\n"))))
+
+(defconst slime-py--dir (file-name-directory load-file-name))
+
+(defun slime-py-snake ()
+  "Draw random ascii snake."
+  (when (zerop (buffer-size))
+    (thread-first
+      (with-temp-buffer
+        (insert-file-contents (expand-file-name "snakes.txt" slime-py--dir))
+        (buffer-string))
+      (string-split "\n\n")
+      seq-random-elt
+      insert)
+    (insert "\n")
+    (insert (slime-random-words-of-encouragement))
+    (let ((fill-column (cl-loop for line in (string-lines (buffer-string))
+                                maximize (length line))))
+      (center-line))
+    (insert "\n")))
 
 (define-slime-contrib slime-py
   "SLIME support for python"
