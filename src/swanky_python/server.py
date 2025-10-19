@@ -81,20 +81,19 @@ def handle_msg(msg):
         repl_thread = current_thread()
         repl_id = request.id
 
-    if '/' in request.module:
-        request.module = filename_to_module_name(request.module)
-        if request.module not in sys.modules:
-            if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file',
-                                    'swank:connection-info', 'cl:progn',
-                                    'swank:init-presentations', 'swank-repl:create-repl']:
-                if rpc.y_or_n_p(f"load module {request.module}?"):
-                    importlib.invalidate_caches()
-                    importlib.import_module(request.module)
-                else:
-                    send_result({'abort': "module not loaded: " + request.module})
-                    return
-
     try:
+        if '/' in request.module:
+            request.module = filename_to_module_name(request.module)
+            if request.module not in sys.modules:
+                if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file',
+                                        'swank:connection-info', 'cl:progn',
+                                        'swank:init-presentations', 'swank-repl:create-repl']:
+                    if rpc.y_or_n_p(f"load module {request.module}?"):
+                        importlib.invalidate_caches()
+                        importlib.import_module(request.module)
+                    else:
+                        send_result({'abort': "module not loaded: " + request.module})
+                        return
         send_result({'ok': swank_eval(form)})
     except Abort as a:
         send_result({'abort': str(a)})
