@@ -106,6 +106,10 @@ class InspectorState:
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
+
+        if end < len(self.content):
+            parts.append('\n')
+
         return [
             parts,
             start + len(parts) if len(parts) < end - start else end + 1000,
