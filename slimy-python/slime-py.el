@@ -543,6 +543,13 @@ j888888888888888888888888888888888888888'  8888888888888
       (center-line))
     (insert "\n")))
 
+(defun slime-py-add-to-pythonpath ()
+  "Add the current buffer's directory to python's sys.path."
+  (interactive)
+  (with-temp-buffer
+    (slime-eval `(swank:add-path ,default-directory))
+    (message "added: %s" default-directory)))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

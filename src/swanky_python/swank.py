@@ -380,3 +380,9 @@ def disassemble_form(name):
     if obj is None:
         raise NameError(f"'{name}' not found")
     return f"Bytecode for {name}:\n\n{Bytecode(obj).dis()}"
+
+
+@defslimefun
+def add_path(dir):
+    if dir not in sys.path:
+        sys.path.append(dir)
