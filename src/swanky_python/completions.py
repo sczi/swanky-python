@@ -21,7 +21,8 @@ def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     if limit:
         completions = completions[:limit]
 
-    return [[(completion.name, None, None, completion.type)
+    # name, type, fully qualified symbol name, chunks
+    return [[(completion.name, completion.type, None, None)
              for completion in completions],
             # interrupted-p always nil
             None]
