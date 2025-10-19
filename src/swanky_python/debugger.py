@@ -265,7 +265,7 @@ def restart(func):
                         return python_eval(response[3])
                     case 3:
                         raise
-                    case 4:
+                    case 4 | 'abort':
                         send_result({'abort': repr(e)})
                         _thread.exit()
         else:

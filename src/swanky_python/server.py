@@ -111,7 +111,7 @@ def handle_msg(msg):
             case 0:
                 rpc.emacs_autoimport(e.name)
                 handle_msg(msg)
-            case 1:
+            case 1 | 'abort':
                 send_result({'abort': repr(e)})
 
 
