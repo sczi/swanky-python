@@ -18,9 +18,15 @@ def emacs_rpc(fn, *args):
 
 def emacs_position_content_filename():
     """Return the current position, buffer contents, and filename.  In a
-repl, filename is nil,  buffer is the current input, and position is relative to
-the start of the current prompt."""
+    repl, filename is nil,  buffer is the current input, and position is relative to
+    the start of the current prompt."""
     return emacs_rpc('slime-py-rpc-position-contents-filename')
+
+
+def emacs_autoimport(name, all=False):
+    """Prompt in emacs for a list of candidates to import for name. Then
+    evaluate the import and add it to the buffer."""
+    emacs_rpc('slime-py--import', name, all)
 
 
 def y_or_n_p(question):

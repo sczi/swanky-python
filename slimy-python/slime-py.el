@@ -356,25 +356,46 @@ thread.join()
 (add-hook 'python-mode-hook 'slime-editing-mode)
 
 (defslimefun slime-py-rpc-position-contents-filename ()
-             "Return the current position, buffer contents, and filename.  In a
+  "Return the current position, buffer contents, and filename.  In a
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."
-             (with-current-buffer (window-buffer (selected-window))
-               (when (derived-mode-p '(python-mode slime-repl-mode))
-                 (save-restriction
-                   (widen)
-                   (if-let (filename (buffer-file-name))
-                       (list (- (point) (point-min))
-                             (buffer-substring-no-properties (point-min) (point-max))
-                             (slime-to-lisp-filename filename))
-                     (save-excursion
-                       (let* ((start (comint-line-beginning-position))
-                              (point (- (point) start))
-                              (point (max point 0)))
-                         (comint-next-prompt 1)
-                         (list point
-                               (buffer-substring-no-properties start (point))
-                               nil))))))))
+  (with-current-buffer (window-buffer (selected-window))
+    (when (derived-mode-p '(python-mode slime-repl-mode))
+      (save-restriction
+        (widen)
+        (if-let (filename (buffer-file-name))
+            (list (- (point) (point-min))
+                  (buffer-substring-no-properties (point-min) (point-max))
+                  (slime-to-lisp-filename filename))
+          (save-excursion
+            (let* ((start (comint-line-beginning-position))
+                   (point (- (point) start))
+                   (point (max point 0)))
+              (comint-next-prompt 1)
+              (list point
+                    (buffer-substring-no-properties start (point))
+                    nil))))))))
+
+(defslimefun slime-py--import (name prefix)
+  "Prompt with candidates for name, import it, and insert import statement into
+the buffer."
+  (let ((statement (cond
+                    ((slime-eval `(cl:packagep ,name))
+                     (concat "import " name))
+                    ((slime-eval `(autoimport:get-relative ,name)))
+                    (t (format "from %s import %s"
+                               (slime-py--read-import-candidates name prefix)
+                               name)))))
+    (with-current-buffer (window-buffer (selected-window))
+      (save-restriction
+        (widen)
+        (save-excursion
+          (unless (derived-mode-p 'slime-repl-mode)
+            (goto-char (point-min))
+            (insert statement ?\n)
+            (py-isort-buffer))
+          (slime-eval `(swank:interactive-eval ,statement))
+          (message "added: %s" statement))))))
 
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for the type of PRESENTATION."
@@ -428,28 +449,15 @@ If ALLP return all possible candidates."
   "Prompt with candidates and import symbol at point or region if selected.
 If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
   (interactive "P")
-  (let* ((name (string-remove-prefix "@"
-                                     (if (use-region-p)
-                                         (string-trim (buffer-substring-no-properties
-                                                       (region-beginning)
-                                                       (region-end)))
-                                       (slime-sexp-at-point))))
-         (statement (cond
-                     ((slime-eval `(cl:packagep ,name))
-                      (concat "import " name))
-                     ((slime-eval `(autoimport:get-relative ,name)))
-                     (t (format "from %s import %s"
-                                (slime-py--read-import-candidates name prefix)
-                                name)))))
-    (save-restriction
-      (widen)
-      (save-excursion
-        (unless (derived-mode-p 'slime-repl-mode)
-          (goto-char (point-min))
-          (insert statement ?\n)
-          (py-isort-buffer))
-        (slime-eval-async `(swank:interactive-eval ,statement))
-        (message "added: %s" statement)))))
+  (slime-py--import
+   (string-remove-prefix
+    "@"
+    (if (use-region-p)
+        (string-trim (buffer-substring-no-properties
+                      (region-beginning)
+                      (region-end)))
+      (slime-sexp-at-point)))
+   prefix))
 
 (defun slime-py-whos ()
   "Show the current global variables."

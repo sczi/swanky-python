@@ -100,10 +100,20 @@ def handle_msg(msg):
         send_result({'abort': str(a)})
     except Exception as e:
         q = Queue()
-        debugger.restarts_for_thread[current_thread_id()] = q, ['abort']
-        debugger.sys_excepthook(*sys.exc_info())
-        q.get()
-        send_result({'abort': repr(e)})
+        restarts = [['abort', "Exit debugger, returning to top level."]]
+
+        if isinstance(e, NameError):
+            if list(autoimport.get_candidates(e.name)):
+                restarts.insert(0, ['import', f"Select import for {e.name} and retry execution"])
+
+        debugger.restarts_for_thread[current_thread_id()] = q
+        debugger.sys_excepthook(*sys.exc_info(), restarts=restarts)
+        match q.get():
+            case 0:
+                rpc.emacs_autoimport(e.name)
+                handle_msg(msg)
+            case 1:
+                send_result({'abort': repr(e)})
 
 
 def matches_wait_for_event(msg):

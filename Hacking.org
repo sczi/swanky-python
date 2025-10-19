@@ -57,6 +57,8 @@ pytest so far), and end to end tests of the slime frontend working with the
 python backend. Can use =slime-tests=, see =contrib/test= in slime for examples.
 
 * Features
+** [[https://docs.python.org/3.14/howto/remote_debugging.html#remote-debugging][remote exec]]
+start swank within a running python process
 ** Refactoring
 integrate [[https://github.com/python-rope/rope/][rope]]
 
@@ -151,7 +153,10 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - [[https://github.com/pdalloz/pobshell][GitHub - pdalloz/pobshell: A Bash-like shell for live Python objects]]
 - use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
   on it?
-** visualize dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
+** visualizations
+*** dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
+*** [[https://youtu.be/IdpD5QIVOKQ?t=1228][Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated - YouTube]]
+*** [[https://github.com/vedant-asati03/telelog][GitHub - Vedant-Asati03/Telelog: High-performance structured logging library ...]]
 ** repl
 - fix font-locking
 
@@ -291,6 +296,12 @@ object and sees which matches the output
 maybe we could do copy.deepcopy, and files, db objects, etc that aren't safe to
 call on aren't deepcopyable?
 ** integrate [[https://grammatech.gitlab.io/Mnemosyne/docs/][Mnemosyne?]]
+** code search
+- [[https://github.com/n1teshy/sanguine][GitHub - n1teshy/sanguine: Fully local code indexing and sematic search tool]]
+** misc ideas
+- [[https://buttondown.com/hillelwayne/archive/syntax-highlighting-is-a-waste-of-an-information/][Syntax highlighting is a waste of an information channel • Buttondown]]
+  [[https://news.ycombinator.com/item?id=45566501][what intellij implements]]
+- [[https://github.com/willcrichton/flowistry][GitHub - willcrichton/flowistry: Flowistry is an IDE plugin for Rust that hel...]]
 ** read through slime and swank source, and slime manual
 
 * swank functions

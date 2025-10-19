@@ -26,7 +26,7 @@ initial_frame_count = 20
 Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
 
 
-restarts_for_thread: dict[int, tuple[Queue, list[str]]] = {}
+restarts_for_thread: dict[int, Queue] = {}
 
 
 @defslimefun('swank')
@@ -117,7 +117,7 @@ def start_debugger(exception, native_id, frames, restarts=None, chained=None):
 @defslimefun('swank')
 def sldb_abort():
     if request.thread in restarts_for_thread:
-        q, _restarts = restarts_for_thread[request.thread]
+        q = restarts_for_thread[request.thread]
         q.put('abort')
 
     swank_send([Symbol(':debug-return'), request.thread, 1, False])
@@ -165,8 +165,8 @@ def invoke_nth_restart_for_emacs(_level, n):
     if request.thread in restarts_for_thread:
         swank_send([Symbol(':debug-return'), request.thread, 1, False])
         del backtraces[request.thread]
-        q, restarts = restarts_for_thread[request.thread]
-        q.put(restarts[n])
+        q = restarts_for_thread[request.thread]
+        q.put(n)
         raise Abort('nil')
     else:
         sldb_abort()
@@ -248,26 +248,26 @@ def restart(func):
                             ['reraise', "Reraise the exception"],
                             ['abort', "Exit thread"]]
                 q = Queue()
-                restarts_for_thread[request.thread] = q, [r[0] for r in restarts]
+                restarts_for_thread[request.thread] = q
                 sys_excepthook(*sys.exc_info(), restarts=restarts)
                 restart = q.get()
                 match restart:
-                    case 'abort':
-                        send_result({'abort': repr(e)})
-                        _thread.exit()
-                    case 'reraise':
-                        raise
-                    case 'use value':
+                    case 0:
+                        return swank_wrapped(*args, **kwargs)
+                    case 1:
+                        return None
+                    case 2:
                         tag_id = next(tag_gen)
                         swank_send([Symbol(':read-from-minibuffer'),
                                     request.thread, tag_id, "Use value: ", ""])
                         response = wait_for_event([Symbol(':emacs-return'),
                                                    request.thread, tag_id, Any])
                         return python_eval(response[3])
-                    case 'continue':
-                        return None
-                    case 'retry':
-                        return swank_wrapped(*args, **kwargs)
+                    case 3:
+                        raise
+                    case 4:
+                        send_result({'abort': repr(e)})
+                        _thread.exit()
         else:
             return func(*args, **kwargs)
     return swank_wrapped
