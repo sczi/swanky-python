@@ -196,6 +196,7 @@ something like CL's =update-instance-for-redefined-class=
 ** Logging
 see slime integration done by [[https://github.com/7max/log4cl][log4cl]]
 - have each log level output to separate emacs buffer?
+  slime-star has support for dedicated buffer for stream
 - data passed with extra= should be inspectable presentations
 - exceptions passed with exc_info or logged by logging.exception should have a link to open backtrace buffer
 - [[https://github.com/Quiark/overlog][GitHub - Quiark/overlog: Debug & develop Python easier by looking at data str...]]

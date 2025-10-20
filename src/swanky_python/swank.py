@@ -1,4 +1,3 @@
-import _thread
 import asyncio
 import importlib
 import inspect
@@ -7,7 +6,6 @@ import os
 import sys
 import threading
 import time
-import traceback
 from datetime import timedelta
 from dis import Bytecode
 from pprint import pprint
@@ -386,3 +384,11 @@ def disassemble_form(name):
 def add_path(dir):
     if dir not in sys.path:
         sys.path.append(dir)
+
+
+for name in ['documentation_symbol', 'describe_symbol', 'describe_function', 'apropos_list_for_emacs']:
+    exec(f"""
+@defslimefun
+def {name}(*args):
+    raise swank_common.Abort("Use slime-help-symbol")
+    """, globals())
