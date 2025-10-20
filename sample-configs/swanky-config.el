@@ -87,7 +87,7 @@ then eval defun (or optionally another function) at mark"
   :localleader "P" #'slime-repl-pop-package))
 
 (set-lookup-handlers! '(python-mode slime-repl-mode)
-  :documentation 'slime-py--doc-helper
+  :documentation 'slime-help-symbol
   :definition 'slime-edit-definition)
 
 (setopt slime-default-lisp 'uv-python
@@ -106,8 +106,12 @@ then eval defun (or optionally another function) at mark"
          :n "r" #'slime-py-set-repl-to-frame
          :n "o" #'sldb-show-source
          :n "B" nil
-         :n "0" nil :n "1" nil :n "2" nil
-         :n "3" nil :n "4" nil :n "5" nil
-         :n "6" nil :n "7" nil :n "8" nil :n "9")))
+         :n "1" nil :n "2" nil :n "3" nil
+         :n "4" nil :n "5" nil :n "6" nil
+         :n "7" nil :n "8" nil :n "9")))
 (after! slime-help
   (set-face-foreground 'slime-help-info "blue"))
+
+;; so that slime-autodoc will already be enabled for the first python-mode
+;; buffer we open
+(slime-setup)
