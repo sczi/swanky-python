@@ -217,9 +217,6 @@ or better to just leave as flycheck?
 - can also report stack trace for tasks that finished with exception
 - integrate [[https://github.com/deepankarm/pyleak][pyleak]]?
 - ipython supports yield from in repl, maybe autoawait promises in repl
-** integrate with [[https://github.com/benrutter/wipeout][wipeout]]
-should be able to load exceptions saved with wipeout in production in the
-interactive backtrace buffers
 ** imenu
 add annotation-function for docstrings for python files and the slime-help buffers
 ** AI
@@ -323,6 +320,8 @@ call on aren't deepcopyable?
 
   somewhat hacky but probably lower overhead when only tracing a couple functions
 ** debugging
+- [[https://github.com/laike9m/Cyberbrain][GitHub - laike9m/Cyberbrain: Python debugging, redefined.]]
+  saves past values of variables
 - [[https://github.com/alexmojaki/birdseye][GitHub - alexmojaki/birdseye: Graphical Python debugger which lets you easily...]]
 - [[https://github.com/alexmojaki/snoop][GitHub - alexmojaki/snoop: A powerful set of Python debugging tools, based on...]]
 - [[https://github.com/cool-RR/pysnooper][GitHub - cool-RR/PySnooper: Never use print for debugging again]]
@@ -331,6 +330,7 @@ call on aren't deepcopyable?
 :PROPERTIES:
 :CUSTOM_ID:       c7f509b2-34ae-4c98-b506-7e5a256d60b9
 :END:
+- [[https://marketplace.visualstudio.com/items?itemName=hediet.debug-visualizer][Debug Visualizer - Visual Studio Marketplace]]
 - [[https://github.com/google-deepmind/penzai][GitHub - google-deepmind/penzai: A JAX research toolkit for building, editing...]]
 - [[https://nornir.readthedocs.io/en/latest/howto/ipdb_how_to_inspect_complex_structures.html][ipdb: How to inspect complex structures — nornir 3.5.0 documentation]]
 - [[https://github.com/it-is-wednesday/pyinspect.el][GitHub - it-is-wednesday/pyinspect.el: Python object inspector for Emacs]]

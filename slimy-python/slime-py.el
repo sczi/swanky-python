@@ -550,6 +550,11 @@ j888888888888888888888888888888888888888'  8888888888888
     (slime-eval `(swank:add-path ,default-directory))
     (message "added: %s" default-directory)))
 
+(defun slime-py-load-pydumpling (filename)
+  "Load pydumpling from FILENAME into slime debugger."
+  (interactive "fPydumpling file: ")
+  (slime-eval-async `(debugger:load-pydumpling ,filename)))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

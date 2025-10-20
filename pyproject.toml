@@ -21,6 +21,11 @@ classifiers = ["License :: OSI Approved :: GNU General Public License v3 or late
 Homepage = "https://codeberg.org/sczi/swanky-python"
 Issues = "https://codeberg.org/sczi/swanky-python/issues"
 
+[project.optional-dependencies]
+pydumpling = [
+    "pydumpling>=0.1.6",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

@@ -47,8 +47,8 @@ def debugger_condition_for_emacs(chained):
         msg = str(exception)
         if chained:
             msg += "\n"
-        for e in chained:
-            msg += f"\nCaused: {e}"
+            for e in chained:
+                msg += f"\nCaused: {e}"
 
     return [msg, f"   [Exception of type {type(exception).__name__}"
             f" in thread {threading.current_thread().name}]", None]
@@ -196,6 +196,27 @@ def debug_thread(thread):
                    [frame for frame, _lineno in traceback.walk_stack(frame)])
 
 
+def traceback_frames(tb):
+    return reversed([frame for frame, _lineno in traceback.walk_tb(tb)])
+
+
+@defslimefun
+def load_pydumpling(filename):
+    "Open pydumpling file in slime debugger"
+    import pydumpling
+    from pydumpling.debug_dumpling import mock_inspect
+    dumpling = pydumpling.load_dumpling(filename)
+    mock_inspect()
+
+    try:
+        exc = dumpling['exc_extra']['exc_value']
+    except KeyError:
+        exc = Exception("Pydumpling traceback")
+    start_debugger(exc,
+                   0,
+                   traceback_frames(dumpling['traceback']))
+
+
 def excepthook(args, restarts=None):
     if args.exc_type == SystemExit:
         return
@@ -213,7 +234,7 @@ def excepthook(args, restarts=None):
             break
 
     start_debugger(e, args.thread.native_id,
-                   reversed([frame for frame, _lineno in traceback.walk_tb(e.__traceback__)]),
+                   traceback_frames(e.__traceback__),
                    restarts=restarts, chained=chained)
 
 
