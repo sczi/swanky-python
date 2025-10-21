@@ -4,6 +4,7 @@ import inspect
 import io
 import os
 import sys
+import textwrap
 import threading
 import time
 from datetime import timedelta
@@ -190,7 +191,7 @@ def interactive_eval(string, _lines=None, _width=None, globals=None, locals=None
 
 @defslimefun
 def interactive_eval_region(string, lines, width):
-    return interactive_eval(string, lines, width)
+    return interactive_eval(textwrap.dedent(string), lines, width)
 
 
 @defslimefun
