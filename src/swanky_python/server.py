@@ -14,8 +14,8 @@ from more_itertools import last
 from sexpdata import Quoted, Symbol
 
 from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
-               debugger, rpc, swank, swank_common, swank_help, swank_repl,
-               swank_trace_buffer, swank_trace_dialog)
+               debugger, refactor, rpc, swank, swank_common, swank_help,
+               swank_repl, swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, current_thread_id, filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
                            swank_recv, swank_send, swank_write_string,

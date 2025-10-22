@@ -555,6 +555,23 @@ j888888888888888888888888888888888888888'  8888888888888
   (interactive "fPydumpling file: ")
   (slime-eval-async `(debugger:load-pydumpling ,filename)))
 
+(defun slime-py--extract (new-name refactor)
+  "Extract using REFACTOR into NEW-NAME."
+  (slime-eval-async `(,refactor ,new-name
+                      ,@(when (use-region-p)
+                          (list (region-beginning) (region-end))))
+    (lambda (_) (revert-buffer t t))))
+
+(defun slime-py-extract-variable (new-name)
+  "Extract the expression around point or region to variable named NEW-NAME."
+  (interactive "sNew name: ")
+  (slime-py--extract new-name 'refactor:extract-variable))
+
+(defun slime-py-extract-function (new-name)
+  "Extract the expression around point or region to function named NEW-NAME."
+  (interactive "sNew name: ")
+  (slime-py--extract new-name 'refactor:extract-function))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
