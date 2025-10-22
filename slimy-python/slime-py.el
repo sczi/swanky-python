@@ -572,6 +572,12 @@ j888888888888888888888888888888888888888'  8888888888888
   (interactive "sNew name: ")
   (slime-py--extract new-name 'refactor:extract-function))
 
+(defun slime-py-refactor-inline ()
+  "Inline variable at point."
+  (interactive)
+  (slime-eval-async '(refactor:inline)
+    (lambda (_) (revert-buffer t t))))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
