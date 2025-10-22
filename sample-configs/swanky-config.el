@@ -68,16 +68,24 @@ then eval defun (or optionally another function) at mark"
   :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
   :localleader (:prefix ("e" . "Eval")
                         "f" #'slime-compile-and-load-file)
+  :localleader (:prefix ("t" . "Tracing")
+                        "t" #'slime-trace-dialog-toggle-trace
+                        "u" #'slime-py-trace-dialog-untrace-all)
   :desc "Help" :localleader "h" slime-py-help-map
   :desc "Inspect" :localleader "I" #'slime-inspect
   :desc "Thread view" :localleader "T" #'slime-list-threads
   :localleader "i p" #'slime-py-import-symbol-at-point
   :localleader "w" #'slime-py-whos
   :localleader (:prefix ("r" . "repl")
-                :localleader "s" #'slime-repl-set-package
-                :localleader "S" #'slime-sync-package-and-default-directory
-                :localleader "p" #'slime-repl-push-package
-                :localleader "P" #'slime-repl-pop-package))
+                        "s" #'slime-repl-set-package
+                        "S" #'slime-sync-package-and-default-directory
+                        "p" #'slime-repl-push-package
+                        "P" #'slime-repl-pop-package))
+ :localleader (:prefix ("f" . "reFactorings")
+                       "v" #'slime-py-extract-variable
+                       "f" #'slime-py-extract-function
+                       "i" #'slime-py-refactor-inline
+                       "r" #'slime-py-refactor-rename)
 
  (:map slime-repl-mode-map
   "<tab>" #'company-complete

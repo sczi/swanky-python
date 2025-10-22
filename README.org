@@ -259,6 +259,13 @@ into the interactive backtrace buffer on exception if we're connected, and if
 not then try to retry with tenacity. Or we could use it the other way around to
 first have tenacity retry a few times before bothering us with manually looking
 into the exception.
+** Refactoring
+Basic refactoring support is provided through integration with [[https://jedi.readthedocs.io/en/latest/][jedi]]:
+1. Inline variable at point with ~slime-py-refactor-inline~
+2. Rename variable at point with ~slime-py-refactor-rename~
+3. Extract expression around point, or the selected region, to a variable with
+   ~slime-py-extract-variable~. Extract it to a function with ~slime-py-extract-function~.
+In the future I plan to integrate [[https://rope.readthedocs.io/en/latest/][rope]] for more advanced refactoring support.
 
 * Security
 ** ~/.slime-secret
