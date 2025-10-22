@@ -4,7 +4,7 @@ from jedi import RefactoringError
 from .swank_common import Abort, defslimefun, jedi_location
 
 
-def extract_helper(refactor_function, start=None, end=None, **kwargs):
+def generic_refactor(refactor_function, start=None, end=None, **kwargs):
     from .rpc import emacs_position_content_filename
     position, content, filename = emacs_position_content_filename()
     j = jedi.Script(content, path=filename)
@@ -25,14 +25,19 @@ def extract_helper(refactor_function, start=None, end=None, **kwargs):
 
 @defslimefun
 def extract_variable(new_name, start=None, end=None):
-    extract_helper(jedi.Script.extract_variable, start, end, new_name=new_name)
+    generic_refactor(jedi.Script.extract_variable, start, end, new_name=new_name)
 
 
 @defslimefun
 def extract_function(new_name, start=None, end=None):
-    extract_helper(jedi.Script.extract_function, start, end, new_name=new_name)
+    generic_refactor(jedi.Script.extract_function, start, end, new_name=new_name)
 
 
 @defslimefun
 def inline():
-    extract_helper(jedi.Script.inline)
+    generic_refactor(jedi.Script.inline)
+
+
+@defslimefun
+def rename(new_name):
+    generic_refactor(jedi.Script.rename, new_name=new_name)

@@ -578,6 +578,13 @@ j888888888888888888888888888888888888888'  8888888888888
   (slime-eval-async '(refactor:inline)
     (lambda (_) (revert-buffer t t))))
 
+(defun slime-py-refactor-rename (new-name)
+  "Rename variable at point to NEW-NAME."
+  (interactive "sNew name: ")
+  (when (use-region-p)
+    (error "Doesn't take region"))
+  (slime-py--extract new-name 'refactor:rename))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
