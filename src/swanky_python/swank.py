@@ -387,6 +387,24 @@ def add_path(dir):
         sys.path.append(dir)
 
 
+@defslimefun
+@jedilock
+def xref(type, name):
+    if type != Symbol(':references'):
+        raise NotImplementedError("swank:xref not yet supported for type: " + type)
+
+    j, position = get_jedi()
+
+    def name(reference):
+        if reference.full_name:
+            return reference.full_name.split('.')[-2]
+        else:
+            return reference.name
+
+    return [[name(r), emacs_location(r.module_path, r.line, r.column)]
+            for r in j.get_references(*position)]
+
+
 for name in ['documentation_symbol', 'describe_symbol', 'describe_function', 'apropos_list_for_emacs']:
     exec(f"""
 @defslimefun

@@ -14,6 +14,7 @@ from collections import defaultdict, namedtuple
 from dataclasses import dataclass
 from functools import wraps
 from io import StringIO
+from pathlib import PosixPath
 from queue import Queue
 from types import CodeType, FrameType, FunctionType
 from typing import Any
@@ -263,8 +264,9 @@ def pp(*args):
 
 
 def get_repl_source(filename):
-    if m := re.fullmatch(r"<repl source #(\d+)>", filename):
-        return repl_source[int(m[1])]
+    if isinstance(filename, str):
+        if m := re.fullmatch(r"<repl source #(\d+)>", filename):
+            return repl_source[int(m[1])]
 
 
 def python_eval(string, globals=None, locals=None, *, filename=None):
@@ -352,6 +354,11 @@ class Cons(namedtuple('Cons', 'car cdr')):
 def _(obj, **kwds):
     return '({0} . {1})'.format(sexpdata.tosexp(obj.car, **kwds),
                                 sexpdata.tosexp(obj.cdr, **kwds))
+
+
+@sexpdata.tosexp.register(PosixPath)
+def _(obj, **kwds):
+    return sexpdata.tosexp(str(obj))
 
 
 def dict_to_alist(d):
