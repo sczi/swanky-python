@@ -588,6 +588,19 @@ j888888888888888888888888888888888888888'  8888888888888
     (error "Doesn't take region"))
   (slime-py--extract new-name 'refactor:rename))
 
+(defun slime-py-edit-definition ()
+  "Lookup the definition of the name at point."
+  (interactive)
+  (slime-eval-async `(swank:find-definition)
+    (lambda (location)
+      (if location
+          (progn
+            (slime-push-definition-stack)
+            (slime-pop-to-location location))
+        (message "Definition not found.")))))
+
+(advice-add 'slime-edit-definition :override 'slime-py-edit-definition)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")

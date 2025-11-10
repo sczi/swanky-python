@@ -267,12 +267,6 @@ frame after fixing the function.
 from PyCharm, VSCode and its extensions, jupyter and marimo notebooks, Spyder,
 lisp machines and smalltalk environments, etc
 - [[https://www.youtube.com/watch?v=pQQTScuApWk][Lucid Energize Demo VHS 1993 - YouTube]]
-** find definition
-if file edited since python loaded the module it will give wrong position, maybe
-switch to using jedi for this, or only if file is modified since module was
-loaded as jedi is probably slower than inspect
-
-jedi can also find definition for local variables within a function?
 ** autodoc
 for long complex type signatures it's more helpful to just show default
 arguments and leave out types

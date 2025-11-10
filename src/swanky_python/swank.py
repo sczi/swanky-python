@@ -348,14 +348,13 @@ def kill_nth_thread(n):
 
 
 @defslimefun
-def find_definitions_for_emacs(name):
-    object, _name = resolve_name(name)
-    if object:
-        if location := find_definition_for_thing((object, True)):
-            return [["", location]]
-
-    return None
-
+@jedilock
+def find_definition():
+    j, position = get_jedi()
+    names = j.goto(*position, follow_imports=True)
+    if names:
+        name = names[0]
+        return emacs_location(name.module_path, name.line, name.column)
 
 @defslimefun
 def asdf_system_directory(name):
