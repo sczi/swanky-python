@@ -246,9 +246,9 @@ thread.join()
 
 (defun slime-py-find-buffer-package ()
   "Return the python module for current buffer."
-  (if (derived-mode-p 'python-mode)
+  (if-let* ((filename (buffer-file-name)))
       ;; On the python side it will translate filename to module name.
-      (slime-to-lisp-filename (buffer-file-name))
+      (slime-to-lisp-filename filename)
     (slime-lisp-package)))
 
 (advice-add 'slime-repl-init :after
