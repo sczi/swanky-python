@@ -157,6 +157,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 *** dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
 *** [[https://youtu.be/IdpD5QIVOKQ?t=1228][Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated - YouTube]]
 *** [[https://github.com/vedant-asati03/telelog][GitHub - Vedant-Asati03/Telelog: High-performance structured logging library ...]]
+*** all functions like [[https://www.newsyeah.fun/voyager/][FastAPI Voyager]]?
 ** repl
 - fix font-locking
 
@@ -167,6 +168,8 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 ** jupyter notebook integration
 integrate with one of the emacs plugins for editing jupyter notebooks, so slime
 inspector, backtrace, etc work
+
+[[https://martibosch.github.io/jupyter-emacs-universe][Jupyter in the Emacs universe | Martí Bosch]]
 ** emacs-vega-view integration
 ** slime-media integration
 ** work with pypy

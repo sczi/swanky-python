@@ -54,13 +54,6 @@ def debugger_condition_for_emacs(chained):
             f" in thread {threading.current_thread().name}]", None]
 
 
-def safe_str(obj):
-    try:
-        return str(obj)
-    except Exception:
-        return repr(obj)
-
-
 def format_frame_funcall(frame):
     """Returns a string of the function call for frame with arg values."""
     func_name = inspect.getframeinfo(frame).function

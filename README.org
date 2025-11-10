@@ -349,8 +349,7 @@ features. Really we need comprehensive documentation like the [[https://elpa.non
 manuals.
 ** Artwork
 A swanky environment for python should be swanky. At a minimum we need a non-AI
-generated logo for the project, and ascii art greetings like in [[https://joaotavora.github.io/sly/images/tutorial-1.png][sly]] when a repl
-is spawned.
+generated logo for the project.
 ** Emacs configurations
 My [[file:sample-configs/swanky-config.el][configuration]] for using this is based on doom emacs with vim keybindings and
 using company for completions. I'd like to include a variety of sample

@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from sexpdata import Symbol
 
-from .swank_common import (defslimefun, format_type, isdunder, safe_str,
+from .swank_common import (defslimefun, format_type, isdunder, repr, safe_str,
                            type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
@@ -31,7 +31,7 @@ class InspectorState:
         if id == 1:
             self.content.append('\n')
         self.parts.append(value)
-        self.content.extend([f"{label} = " if label != "" else "", [Symbol(":value"), safe_str(value), id], "\n"])
+        self.content.extend([f"{label} = " if label != "" else "", [Symbol(":value"), repr(value), id], "\n"])
 
     def prepare_title(self):
         if self.is_verbose:
