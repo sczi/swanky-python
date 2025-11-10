@@ -34,6 +34,9 @@
 
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
+;; switch back from lisp-mode to python-mode for slime buffers
+(advice-add 'slime-lisp-mode-hook :after 'python-mode)
+
 (defun slime-py--eval-nav (nav-beginning nav-end)
   "Evaluate the region between the points from calling NAV-BEGINNING and NAV-END."
   (save-excursion
