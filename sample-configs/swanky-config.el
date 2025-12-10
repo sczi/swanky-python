@@ -76,6 +76,7 @@ then eval defun (or optionally another function) at mark"
   :desc "Thread view" :localleader "T" #'slime-list-threads
   :localleader "i p" #'slime-py-import-symbol-at-point
   :localleader "w" #'slime-py-whos
+  :localleader "y" #'slime-py-kill-last-result
   :localleader (:prefix ("r" . "repl")
                         "s" #'slime-repl-set-package
                         "S" #'slime-sync-package-and-default-directory

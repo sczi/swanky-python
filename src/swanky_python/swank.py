@@ -404,6 +404,12 @@ def xref(type, name):
             for r in j.get_references(*position)]
 
 
+@defslimefun
+def eval_and_grab_output(string):
+    # first value is stdout, not needed to return for now
+    return ["", repr(python_eval(string))]
+
+
 for name in ['documentation_symbol', 'describe_symbol', 'describe_function', 'apropos_list_for_emacs']:
     exec(f"""
 @defslimefun

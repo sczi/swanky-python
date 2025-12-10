@@ -209,6 +209,11 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
   (interactive)
   (slime-inspect "_"))
 
+(defun slime-py-kill-last-result ()
+  "Copy repr of last result to kill ring."
+  (interactive)
+  (slime-eval-save "_"))
+
 (add-to-list 'slime-lisp-implementations '(python ("python3" "-i")))
 (add-to-list 'slime-lisp-implementations '(uv-python ("uv" "run" "python" "-i")))
 
