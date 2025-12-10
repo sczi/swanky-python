@@ -18,26 +18,29 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                swank_repl, swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, current_thread_id, filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
-                           swank_recv, swank_send, swank_write_string,
-                           waiting_events)
+                           swank_environment, swank_recv, swank_send,
+                           swank_write_string, waiting_events)
 
 sock = None
 repl_thread = repl_id = None
 interrupted_ids = set()
 
 
+def not_keyword(form):
+    return not (isinstance(form, Symbol) and form.startswith(':'))
+
+
 def swank_eval(form):
-    if isinstance(form, (int, str, bool, Symbol)):
+    if isinstance(form, Symbol):
+        return swank_environment[form] if not_keyword(form) else form
+    if isinstance(form, (int, str, bool)):
         return form
     elif isinstance(form, Quoted):
         return form.x
     elif form:
-        function = swank_common.swank_environment.get(form[0])
+        function = swank_environment.get(form[0])
         if function is None:
             raise NotImplementedError("swank function not implemented: " + form[0])
-
-        def not_keyword(form):
-            return not (isinstance(form, Symbol) and form.startswith(':'))
 
         positional_args = list(takewhile(not_keyword, form[1:]))
         keyword_list = list(dropwhile(not_keyword, form[1:]))
