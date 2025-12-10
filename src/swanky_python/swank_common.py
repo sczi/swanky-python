@@ -109,26 +109,49 @@ def jedilock(func):
     return wrapper
 
 
-def defslimefun(package_or_func):
+def defslimefun(package_or_fullname_or_func):
     "Decorator to register function in swank's lisp environment."
     package = None
+    fullname = None
 
     def register_slime_fun(func):
-        swank_environment[lisp_name(func, package=package)] = func
+        nonlocal fullname
+        if fullname is None:
+            fullname = lisp_name(func, package=package)
+        swank_environment[fullname] = func
         return func
 
-    if isinstance(package_or_func, str):
-        package = package_or_func
+    if isinstance(package_or_fullname_or_func, str):
+        if ':' in package_or_fullname_or_func:
+            fullname = Symbol(package_or_fullname_or_func)
+        else:
+            package = package_or_fullname_or_func
         return register_slime_fun
     else:
-        return register_slime_fun(package_or_func)
+        return register_slime_fun(package_or_fullname_or_func)
 
 
-def defslimemacro(func):
-    full_name = lisp_name(func)
-    swank_environment[full_name] = func
-    swank_macros.add(full_name)
-    return func
+def defslimemacro(package_or_fullname_or_func):
+    "Decorator to register macro in swank's lisp environment."
+    package = None
+    fullname = None
+
+    def register_slime_fun(func):
+        nonlocal fullname
+        if fullname is None:
+            fullname = lisp_name(func, package=package)
+        swank_environment[fullname] = func
+        swank_macros.add(fullname)
+        return func
+
+    if isinstance(package_or_fullname_or_func, str):
+        if ':' in package_or_fullname_or_func:
+            fullname = Symbol(package_or_fullname_or_func)
+        else:
+            package = package_or_fullname_or_func
+        return register_slime_fun
+    else:
+        return register_slime_fun(package_or_fullname_or_func)
 
 
 def format_type(t):

@@ -1,5 +1,4 @@
 import sys
-import typing
 
 from . import server
 from .swank_common import defslimefun, defslimemacro, swank_environment
@@ -15,8 +14,8 @@ def push(item, place):
     swank_environment.setdefault(place, []).append(item)
 
 
-@defslimefun
-def list(*items):
+@defslimefun('cl:list')
+def cllist(*items):
     return items
 
 
@@ -54,7 +53,7 @@ def let(vars, form):
     original_not_present = []
 
     for var in vars:
-        if isinstance(var, typing.List):
+        if isinstance(var, list):
             var_name, var_init_form = var
         else:
             var_name = var
