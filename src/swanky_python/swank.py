@@ -410,6 +410,11 @@ def eval_and_grab_output(string):
     return ["", repr(python_eval(string))]
 
 
+@defslimefun
+def buffer_first_change(filename):
+    return None
+
+
 for name in ['documentation_symbol', 'describe_symbol', 'describe_function', 'apropos_list_for_emacs']:
     exec(f"""
 @defslimefun
