@@ -34,13 +34,22 @@ def full_name_of_candidate(name):
         if completion.name == name:
             return completion.full_name or completion.name
 
+    raise LookupError(f"No completion candidate found for {name}")
+
 
 @defslimefun('swank:completions')
 @jedilock
 def basic_completions(_string, _package):
     """Use jedi to get completions."""
+    global completions
+
     j, position = get_jedi()
     completions = j.complete(*position)
 
     return [(completion.name, completion.type)
             for completion in completions]
+
+
+@defslimefun('swank')
+def simple_completions(_string, _package):
+    return basic_completions(_string, _package)

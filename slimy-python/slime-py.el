@@ -34,8 +34,13 @@
 
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
+(defun slime-py--ensure-python-mode ()
+  "Switch to python mode if we're not already in it or the slime repl."
+  (unless (derived-mode-p '(python-mode slime-repl-mode))
+    (python-mode)))
+
 ;; switch back from lisp-mode to python-mode for slime buffers
-(advice-add 'slime-lisp-mode-hook :after 'python-mode)
+(advice-add 'slime-lisp-mode-hook :after 'slime-py--ensure-python-mode)
 
 (defun slime-py--eval-nav (nav-beginning nav-end)
   "Evaluate the region between the points from calling NAV-BEGINNING and NAV-END."
@@ -362,6 +367,7 @@ thread.join()
 (keymap-set slime-editing-map "(" 'slime-py-open-paren)
 
 (add-hook 'python-mode-hook 'slime-editing-mode)
+(add-hook 'python-mode-hook 'slime-lisp-mode-hook)
 
 (defslimefun slime-py-rpc-position-contents-filename ()
   "Return the current position, buffer contents, and filename.  In a
@@ -605,6 +611,22 @@ j888888888888888888888888888888888888888'  8888888888888
         (message "Definition not found.")))))
 
 (advice-add 'slime-edit-definition :override 'slime-py-edit-definition)
+
+(defun slime-py-company--fetch-candidates-simple (prefix)
+  "Fetch completion candidates for PREFIX."
+  (cons :async
+        (lambda (callback)
+          (slime-eval-async `(swank:simple-completions ,prefix ,(slime-current-package))
+            (lambda (result)
+              (funcall callback
+                       (mapcar
+                        (lambda (completion)
+                          (cl-destructuring-bind (sym flags)
+                              completion
+                            (propertize sym 'flags flags)))
+                        result)))))))
+
+(advice-add 'slime-company--fetch-candidates-simple :override 'slime-py-company--fetch-candidates-simple)
 
 (define-slime-contrib slime-py
   "SLIME support for python"
