@@ -53,7 +53,7 @@ def let(vars, form):
     original_not_present = []
 
     for var in vars:
-        if isinstance(var, list):
+        if isinstance(var, (list, tuple)):
             var_name, var_init_form = var
         else:
             var_name = var
@@ -73,3 +73,10 @@ def let(vars, form):
         del swank_environment[var_name]
 
     return result
+
+
+# just basic lambda, not supporting optional, keyword, or varargs
+# dynamic scoped rather than lexical
+@defslimemacro('cl:lambda')
+def cllambda(lambda_list, form):
+    return lambda *args: let(zip(lambda_list, args), form)

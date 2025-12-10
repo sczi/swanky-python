@@ -14,3 +14,8 @@ def test_let():
              (r 2))
         (cl:list q r))
     """)) == (None, 2)
+
+
+def test_lambda():
+    fun = swank_eval(sexpdata.loads("(cl:lambda (x y) (cl:list y x))"))
+    assert fun(5, 7) == (7, 5)
