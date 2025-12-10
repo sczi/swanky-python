@@ -1,4 +1,8 @@
+import itertools
 import sys
+
+from more_itertools import nth
+from sexpdata import Symbol
 
 from . import server
 from .swank_common import defslimefun, defslimemacro, swank_environment
@@ -33,6 +37,80 @@ def packagep(name):
 def mapc(f, list):
     for item in list:
         swank_environment[f](item)
+
+
+@defslimefun
+def mapcar(f, list):
+    return map(f, list)
+
+
+@defslimefun
+def remove_if_not(f, list):
+    return filter(f, list)
+
+
+@defslimefun
+def concatenate(result_type, *sequences):
+    if result_type == Symbol('cl:string'):
+        return ''.join(sequences)
+    else:
+        raise NotImplementedError("cl:concatenate unsupported result-type")
+
+
+@defslimefun('cl:and')
+def cland(*args):
+    return all(args)
+
+
+@defslimefun('cl:>')
+def clgreater(*args):
+    return all(x > y for x, y in itertools.pairwise(args))
+
+
+@defslimefun
+def length(obj):
+    return len(obj)
+
+
+@defslimefun
+def string_equal(s1, s2, end1=None, end2=None):
+    if end1 is not None:
+        s1 = s1[:end1]
+
+    if end2 is not None:
+        s2 = s2[:end2]
+
+    return s1 == s2
+
+
+@defslimefun
+def string_downcase(s):
+    return s.lower()
+
+
+@defslimefun
+def list_all_packages():
+    return sys.modules.keys()
+
+
+@defslimefun
+def package_name(package):
+    return package
+
+
+@defslimefun
+def append(*lists):
+    return itertools.chain(*lists)
+
+
+@defslimefun
+def first(seq):
+    return nth(seq, 0)
+
+
+@defslimefun
+def second(seq):
+    return nth(seq, 1)
 
 
 @defslimefun
