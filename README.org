@@ -14,8 +14,7 @@ installation, but at present this project is nowhere near stable enough.
 
 As of now, this is a new project in the "works on my machine" stage of
 development. If you run into problems installing it, or it installs but some
-features are broken, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]] or [[mailto:sczi@disroot.org][write me an email]] and I'll try and
-help debug it.
+features are broken, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]], [[mailto:sczi@disroot.org][write me an email]], or [[https://web.libera.chat/#swankypython][ask on irc]].
 
 ** Emacs/elisp
 Install [[https://github.com/slime/slime][slime]] and [[https://github.com/mmontone/slime-star][slime-star]] and clone this git repository.
@@ -338,6 +337,9 @@ to share code rather than having separate projects for each one. To work with
 python, I've had to make surprisingly few changes in the elisp frontend, almost
 all the code for this project is in the python backend.
 
+* Community
+Chat on our irc channel, [[https://web.libera.chat/#swankypython][#swankypython on libera.chat]]
+
 * Contributing
 ** [[file:Hacking.org][Hacking.org]]
 Contains a haphazard dump of information on how things work, limitations of
@@ -375,4 +377,5 @@ some feature that requires elisp just let me know and I can handle the elisp
 part.
 ** Contact
 As codeberg doesn't have separate discussion functionality like github, feel
-free to use the [[https://codeberg.org/sczi/swanky-python/issues][issue tracker]] for general discussions. You can also [[mailto:sczi@disroot.org][email me]].
+free to use the [[https://codeberg.org/sczi/swanky-python/issues][issue tracker]] for general discussions. You can also [[mailto:sczi@disroot.org][email me]], or
+use [[https://web.libera.chat/#swankypython][irc]].

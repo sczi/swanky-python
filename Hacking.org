@@ -51,6 +51,17 @@ def list_all_package_names(_nicknames):
 We don't bother converting the =dict_keys= type to a =list=, as it will
 automatically serialize any generator as a list s-expression.
 
+* Local Development Settings
+In =.git/hooks= I use one in =pre-push= to run all tests:
+#+begin_src sh
+uv run python3 -m pytest
+#+end_src
+And one in =post-checkout= and =post-commit= to update the project TAGS file for
+fast navigation with =projectile-find-tag=:
+#+begin_src sh
+rg --files | ctags -e -L-
+#+end_src
+
 * Testing
 We badly need both unit tests for the python code (have a couple tests with
 pytest so far), and end to end tests of the slime frontend working with the
@@ -85,6 +96,8 @@ add to autodoc, use jedi to infer type of variable and show as autodoc
   have the objects be links to inspect rather than plaintext
 + inspector should have views for plotting and graphics, and be easy to implement new
   graphical views like gtoolkit's inspector
+  https://dev.lepisma.xyz/git/ob-rx/ will have webview child frame for
+  interactive js plots
 + take more ideas from [[#c7f509b2-34ae-4c98-b506-7e5a256d60b9][all the others]]
 ** tracing
 + improve display of keyword arguments
