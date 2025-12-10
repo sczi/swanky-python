@@ -1,7 +1,8 @@
 import sys
+import typing
 
-from . import swank_common
-from .swank_common import defslimefun, defslimemacro
+from . import server
+from .swank_common import defslimefun, defslimemacro, swank_environment
 
 
 @defslimefun
@@ -11,7 +12,7 @@ def progn(*args):
 
 @defslimemacro
 def push(item, place):
-    swank_common.swank_environment.setdefault(place, []).append(item)
+    swank_environment.setdefault(place, []).append(item)
 
 
 @defslimefun
@@ -32,7 +33,7 @@ def packagep(name):
 @defslimefun
 def mapc(f, list):
     for item in list:
-        swank_common.swank_environment[f](item)
+        swank_environment[f](item)
 
 
 @defslimefun
@@ -45,3 +46,31 @@ def getf(plist, indicator):
     if plist:
         index = plist.index(indicator)
         return plist[index + 1]
+
+
+@defslimemacro
+def let(vars, form):
+    original_values = {}
+    original_not_present = []
+
+    for var in vars:
+        if isinstance(var, typing.List):
+            var_name, var_init_form = var
+        else:
+            var_name = var
+            var_init_form = None
+
+        if var_name in swank_environment:
+            original_values[var_name] = swank_environment[var_name]
+        else:
+            original_not_present.append(var_name)
+
+        swank_environment[var_name] = server.swank_eval(var_init_form)
+
+    result = server.swank_eval(form)
+
+    swank_environment.update(original_values)
+    for var_name in original_not_present:
+        del swank_environment[var_name]
+
+    return result
