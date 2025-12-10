@@ -70,6 +70,7 @@ In emacs run =M-x slime-connect=, enter the host (localhost) and port number, an
 you should be connected!
 
 * Features
+For a longer video demo of the main features, check out my [[https://emacsconf.org/2025/talks/swanky/][EmacsConf talk.]]
 ** Presentations
 Python objects are displayed as presentations rather than as plaintext. This
 includes results in the repl, function arguments and local variables in
