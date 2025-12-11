@@ -43,7 +43,7 @@ class InspectorState:
         object = self.object
         self.parts = [object]
         self.content = [f"type: {type_name(object)}\n"]
-        if isinstance(object, (Mapping, Sequence)):
+        if isinstance(object, (Mapping, Sequence, set)):
             self.content.append(f"len: {len(object)}\n")
 
         if isinstance(object, int):
