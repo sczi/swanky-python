@@ -227,14 +227,20 @@ def filename_to_module_name(filename):
     # empty string in sys.path means current directory
     paths = [path if path else os.getcwd() for path in sys.path]
     if matches := [path for path in paths if filename.startswith(path)]:
-        longest_prefix = max(matches)
-        return filename.removeprefix(longest_prefix) \
-                       .removeprefix('/')            \
-                       .removesuffix('.py')          \
-                       .removesuffix('/__init__')    \
-                       .replace('/', '.')
+        match = max(matches)
     else:
-        raise Abort(f"module not found for file: {filename}")
+        from .rpc import y_or_n_p
+        match = os.path.dirname(filename)
+        if '/test' in match and y_or_n_p(f"add {match} to sys.path?"):
+            sys.path.append(match)
+        else:
+            raise Abort(f"module not found for file: {filename}")
+
+    return filename.removeprefix(match)       \
+                   .removeprefix('/')         \
+                   .removesuffix('.py')       \
+                   .removesuffix('/__init__') \
+                   .replace('/', '.')
 
 
 def pydict():
