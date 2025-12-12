@@ -443,7 +443,12 @@ def get_jedi():
     "Returns a jedi Script or Interpreter for the active file or repl input."
     assert jedi_lock.locked(), "get_jedi() without @jedilock held"
     from .rpc import emacs_position_content_filename
-    position, content, filename = emacs_position_content_filename()
+
+    if response := emacs_position_content_filename():
+        position, content, filename = response
+    else:
+        raise Abort("couldn't get buffer contents, active buffer isn't python?")
+
     if 0 < position < len(content) and content[position] == ')':
         position -= 1
     position = jedi_location(content, position)
