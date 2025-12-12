@@ -209,6 +209,11 @@ a prefix argument. It will add the import statement to the current file, sort
 the imports, and evaluate the import statement. When run in the repl, it will
 just evaluate the import statement as there's no file to add it to.
 
+Also if you use a name without importing it and a NameError is raised, and
+autoimport detects that the name is available for import, then in the backtrace
+buffer one of the provided restarts will be to automatically import it and retry
+the evalution request.
+
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoimport.mp4" controls></video>
 ** Integrated AI
 :PROPERTIES:
