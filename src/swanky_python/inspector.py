@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from inspect import (getdoc, getmembers, getmembers_static, isbuiltin,
@@ -53,10 +54,8 @@ class InspectorState:
 
             self.label_value_line("bit_length()", object.bit_length())
 
-            try:
+            with suppress(OverflowError, ValueError):
                 self.label_value_line("Unix time", datetime.fromtimestamp(object))
-            except OverflowError:
-                pass
         elif isinstance(object, Mapping):
             for key, value in object.items():
                 self.label_value_line(key, value)
