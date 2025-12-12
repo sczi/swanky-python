@@ -354,7 +354,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
         try:
             if weakref.ref(new_obj) not in old_objects[name]:
                 for old_weakref in list(old_objects[name]):
-                    if old_obj := old_weakref():
+                    old_obj = old_weakref()
+                    if old_obj is not None:
                         if same_name(old_obj, new_obj):
                             logging.info(f"updating: {name}")
 
