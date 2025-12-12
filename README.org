@@ -88,7 +88,9 @@ show their attributes, although you can write [[file:tests/custom_inspector.py][
 your classes. =slime-py-inspector-filter= will bring up a transient menu where you
 can toggle the display of different attribute types like dunder and private
 ones. A useful shortcut is =slime-py-inspect-last-result= which will open the
-inspector on the last evaluation result.
+inspector on the last evaluation result. =slime-py-whos= will open an inspector
+view of all global variables similar to IPython's =%whos= command, and will
+refresh it after every evaluation.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/inspector.mp4" controls></video>
 ** Evaluation

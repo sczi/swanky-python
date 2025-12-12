@@ -225,9 +225,9 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 (defun slime-py-init-command (port-filename _coding-system)
   "Return a string to load swanky_python and save port to PORT-FILENAME."
   (format "import swanky_python, pathlib
-thread, port = swanky_python.start()
-pathlib.Path('%s').write_text(str(port))
-thread.join()
+__swank_thread__, __swank_port__ = swanky_python.start()
+pathlib.Path('%s').write_text(str(__swank_port__))
+__swank_thread__.join()
 "
           port-filename))
 
@@ -411,6 +411,12 @@ the buffer."
           (slime-eval `(swank:interactive-eval ,statement))
           (message "added: %s" statement))))))
 
+(defslimefun slime-py--inspector-reinspect (parts)
+  "Reinspect PARTS from python."
+  (let ((point (slime-inspector-position)))
+    (save-window-excursion
+      (slime-open-inspector parts point))))
+
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for the type of PRESENTATION."
   (slime-help-symbol (slime-eval `(swank-common:type-name
@@ -476,7 +482,7 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
 (defun slime-py-whos ()
   "Show the current global variables."
   (interactive)
-  (slime-inspect "globals()"))
+  (slime-inspect "\"inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5\""))
 
 (defun slime-py-logo ()
   "Draw ascii python logo."

@@ -34,3 +34,8 @@ def y_or_n_p(question):
     tag_id = next(tag_gen)
     swank_send([Symbol(':y-or-n-p'), request.thread, tag_id, question])
     return bool(wait_for_event([Symbol(':emacs-return'), request.thread, tag_id, Any])[3])
+
+
+def inspector_reinspect(parts):
+    """Refresh the inspector in emacs with parts."""
+    emacs_rpc('slime-py--inspector-reinspect', parts)

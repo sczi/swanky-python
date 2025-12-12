@@ -369,6 +369,10 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
                         old_objects[name].remove(old_weakref)
         except TypeError:
             continue
+
+    from . import inspector
+    if getattr(inspector.inspector_state, 'autorefresh', False):
+        inspector.reinspect()
     return result
 
 

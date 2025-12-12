@@ -3,15 +3,18 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from inspect import (getdoc, getmembers, getmembers_static, isbuiltin,
-                     ismethod, ismethodwrapper, isroutine)
+                     ismethod, ismethodwrapper, ismodule, isroutine)
 from typing import Any, Optional
 
 from sexpdata import Symbol
 
-from .swank_common import (defslimefun, format_type, isdunder, repr, safe_str,
-                           type_name)
+from . import rpc
+from .swank_common import (defslimefun, format_type, isdunder, pydict, repr,
+                           safe_str, type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
+
+INSPECT_GLOBALS = 'inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5'
 
 
 @dataclass
@@ -25,6 +28,11 @@ class InspectorState:
     metadata: dict[Any, Any] = field(default_factory=dict)
     content: list[Any] = field(default_factory=list)
     options: set[str] = field(default_factory=set)
+    autorefresh: bool = False
+
+    def __post_init__(self):
+        if self.object == INSPECT_GLOBALS:
+            self.autorefresh = True
 
     def label_value_line(self, label, value):
         id = len(self.parts)
@@ -35,7 +43,9 @@ class InspectorState:
         self.content.extend([f"{label} = " if label != "" else "", [Symbol(":value"), repr(value), id], "\n"])
 
     def prepare_title(self):
-        if self.is_verbose:
+        if self.object == INSPECT_GLOBALS:
+            return "Global Variables"
+        elif self.is_verbose:
             return safe_str(self.object)
         else:
             return f"type: {type(self.object)}, id: {hex(id(self.object))}"
@@ -47,7 +57,15 @@ class InspectorState:
         if isinstance(object, (Mapping, Sequence, set)):
             self.content.append(f"len: {len(object)}\n")
 
-        if isinstance(object, int):
+        if object == INSPECT_GLOBALS:
+            self.content = []
+            globals, locals = pydict()
+            for key, value in globals.items():
+                if isdunder(key) or callable(value) \
+                   or ismodule(value) or key == '_':
+                    continue
+                self.label_value_line(key, value)
+        elif isinstance(object, int):
             self.content.append(f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n")
             if 0 <= object <= 0x10FFFF:
                 self.label_value_line("chr()", chr(object))
@@ -164,3 +182,7 @@ def set_filter_options(options):
 @defslimefun
 def inspectee_type():
     return type_name(inspector_state.object)
+
+
+def reinspect():
+    rpc.inspector_reinspect(inspector_state.to_elisp())
