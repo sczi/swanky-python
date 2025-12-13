@@ -300,7 +300,7 @@ def get_repl_source(filename):
 
 def python_eval(string, globals=None, locals=None, *, filename=None):
     global last_result
-    last_expr, result, io_output = None, None, ""
+    io_output = ""
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
@@ -325,21 +325,32 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
         repl_source.append(string)
 
     parsed = ast.parse(string, filename)
-    if parsed.body and isinstance(parsed.body[-1], ast.Expr):
-        last_expr = parsed.body.pop()
+    has_result = True
+    if body := parsed.body:
+        result_var = ast.Name(id='_', ctx=ast.Store())
+        ast.copy_location(result_var, body[-1])
+        match body[-1]:
+            case ast.Expr():
+                assign_result = ast.Assign(targets=[result_var], value=body[-1].value)
+                ast.copy_location(assign_result, body[-1])
+                body[-1] = assign_result
+            case ast.Assign(targets):
+                targets.append(result_var)
+            case _:
+                has_result = False
 
     with io.StringIO() as out:
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 exec(compile(parsed, filename, 'exec'), globals, locals)
-                if last_expr:
-                    result = eval(compile(ast.Expression(last_expr.value), filename, 'eval'), globals, locals)
         finally:
             if io_output := out.getvalue():
                 swank_write_string(io_output, None, current_thread_id())
 
+    result = globals['_'] if has_result else None
     if result is not None:
         last_result = result
+    else:
         # set again immediately so completions on _ work correctly
         globals['_'] = last_result
 
