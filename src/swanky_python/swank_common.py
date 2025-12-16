@@ -325,19 +325,19 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
         repl_source.append(string)
 
     parsed = ast.parse(string, filename)
-    has_result = True
+    has_result = False
     if body := parsed.body:
         result_var = ast.Name(id='_', ctx=ast.Store())
         ast.copy_location(result_var, body[-1])
         match body[-1]:
             case ast.Expr():
+                has_result = True
                 assign_result = ast.Assign(targets=[result_var], value=body[-1].value)
                 ast.copy_location(assign_result, body[-1])
                 body[-1] = assign_result
             case ast.Assign(targets):
+                has_result = True
                 targets.append(result_var)
-            case _:
-                has_result = False
 
     with io.StringIO() as out:
         try:
