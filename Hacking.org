@@ -167,6 +167,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
   on it?
 ** visualizations
+*** [[https://lem-project.github.io/usage/living-canvas/][Living Canvas - Visual Code Analysis | Lem]]
 *** dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
 *** [[https://youtu.be/IdpD5QIVOKQ?t=1228][Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated - YouTube]]
 *** [[https://github.com/vedant-asati03/telelog][GitHub - Vedant-Asati03/Telelog: High-performance structured logging library ...]]

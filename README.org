@@ -90,7 +90,8 @@ can toggle the display of different attribute types like dunder and private
 ones. A useful shortcut is =slime-py-inspect-last-result= which will open the
 inspector on the last evaluation result. =slime-py-whos= will open an inspector
 view of all global variables similar to IPython's =%whos= command, and will
-refresh it after every evaluation.
+refresh it after every evaluation. =slime-inspector-describe= will open the
+=slime-help= page for the currently inspected object.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/inspector.mp4" controls></video>
 ** Evaluation

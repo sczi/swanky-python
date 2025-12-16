@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Sized
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -52,11 +52,48 @@ class InspectorState:
         else:
             return f"type: {type(self.object)}, id: {hex(id(self.object))}"
 
+    def prepare_object(self, obj):
+        "Prepare self.content for obj."
+        obj_parents = parents(type(obj))
+        if self.is_verbose and obj_parents:
+            self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
+
+        if 'D' in self.options:
+            if doc := getdoc(self.object):
+                self.content.append(doc + '\n\n')
+
+        def filter_members(attr):
+            return (('m' in self.options or not ismethod(attr))
+                    and ('b' in self.options or not isbuiltin(attr))
+                    and ('w' in self.options or not ismethodwrapper(attr)))
+
+        try:
+            attrs = getmembers(obj, filter_members)
+        except Exception:
+            attrs = getmembers_static(obj, filter_members)
+
+        def isprivate(name):
+            return name[0] == '_' and not isdunder(name)
+
+        attrs = filter(lambda attr:
+                       ('d' in self.options or not isdunder(attr[0]))
+                       and ('p' in self.options or not isprivate(attr[0]))
+                       and attr[0] != '__doc__',
+                       attrs)
+
+        for attr in attrs:
+            if 'D' in self.options and isroutine(attr[1]):
+                if doc := getdoc(attr[1]):
+                    self.content.append('\n' + doc + '\n')
+
+            suffix = "()" if isroutine(attr[1]) else ""
+            self.label_value_line(f"{attr[0]}{suffix}: {format_type(type(attr[1]))}", attr[1])
+
     def prepare_content(self):
         object = self.object
         self.parts = [object]
         self.content = [f"type: {type_name(object)}\n"]
-        if isinstance(object, (Mapping, Sequence, set)):
+        if isinstance(object, Sized):
             self.content.append(f"len: {len(object)}\n")
 
         if object == INSPECT_GLOBALS:
@@ -67,6 +104,8 @@ class InspectorState:
                    or ismodule(value) or key == '_':
                     continue
                 self.label_value_line(key, value)
+        elif not self.is_verbose:
+            self.prepare_object(object)
         elif isinstance(object, int):
             self.content.append(f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n")
             if 0 <= object <= 0x10FFFF:
@@ -85,43 +124,10 @@ class InspectorState:
         elif isinstance(object, set):
             for value in object:
                 self.label_value_line('', value)
-        elif self.is_verbose and hasattr(object, '__swank_inspect__'):
+        elif hasattr(object, '__swank_inspect__'):
             object.__swank_inspect__(self)
         else:
-            obj_parents = parents(type(object))
-            if self.is_verbose and obj_parents:
-                self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
-
-            if 'D' in self.options:
-                if doc := getdoc(self.object):
-                    self.content.append(doc + '\n\n')
-
-            def filter_members(attr):
-                return (('m' in self.options or not ismethod(attr))
-                        and ('b' in self.options or not isbuiltin(attr))
-                        and ('w' in self.options or not ismethodwrapper(attr)))
-
-            try:
-                attrs = getmembers(object, filter_members)
-            except Exception:
-                attrs = getmembers_static(object, filter_members)
-
-            def isprivate(name):
-                return name[0] == '_' and not isdunder(name)
-
-            attrs = filter(lambda attr:
-                           ('d' in self.options or not isdunder(attr[0]))
-                           and ('p' in self.options or not isprivate(attr[0]))
-                           and attr[0] != '__doc__',
-                           attrs)
-
-            for attr in attrs:
-                if 'D' in self.options and isroutine(attr[1]):
-                    if doc := getdoc(attr[1]):
-                        self.content.append('\n' + doc + '\n')
-
-                suffix = "()" if isroutine(attr[1]) else ""
-                self.label_value_line(f"{attr[0]}{suffix}: {format_type(type(attr[1]))}", attr[1])
+            self.prepare_object(object)
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
