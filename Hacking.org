@@ -264,7 +264,7 @@ and not die with some other exception. Part of the tradeoff with dynamic
 languages is that you will get more errors at runtime, so dynamic languages like
 Common Lisp and Smalltalk provide facilities for fixing those errors at runtime
 when they happen and resuming execution without having to restart the program
-and lose its state. [[https://code.lardcave.net/2020/12/29/1/][Implementing ON ERROR RESUME NEXT in Python]] is the best
+and lose its state. [[https://code.lardcave.net/entries/2020/12/29/1/][Implementing ON ERROR RESUME NEXT in Python]] is the best
 attempt I know of to resume after an exception in python but probably to work
 well we would need to patch CPython.
 

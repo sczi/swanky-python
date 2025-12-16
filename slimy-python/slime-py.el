@@ -36,7 +36,7 @@
 
 (defun slime-py--ensure-python-mode ()
   "Switch to python mode if we're not already in it or the slime repl."
-  (unless (derived-mode-p '(python-mode slime-repl-mode))
+  (unless (derived-mode-p 'python-mode)
     (python-mode)))
 
 ;; switch back from lisp-mode to python-mode for slime buffers
@@ -264,9 +264,18 @@ __swank_thread__.join()
 (advice-add 'slime-repl-init :after
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))
-(add-hook 'slime-repl-mode-hook (lambda ()
-                                  (set-syntax-table python-mode-syntax-table)
-                                  (font-lock-mode -1)))
+
+(defun slime-py--lisp-mode-variables (oldfun &rest r)
+  "Call OLDFUN with R when we're not in slime-repl-mode."
+  (if (derived-mode-p 'slime-repl-mode)
+      (progn
+        (python-mode)
+        (font-lock-mode -1)
+        (hl-line-mode -1)
+        (slime-repl-map-mode 1)
+        (setq major-mode 'slime-repl-mode))
+    (apply oldfun r)))
+(advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
@@ -274,7 +283,7 @@ __swank_thread__.join()
                             (p (and (not (equal p (slime-lisp-package))) p)))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
-(set-keymap-parent slime-repl-mode-map python-mode-map)
+(derived-mode-set-parent 'slime-repl-mode 'python-mode)
 
 (defun slime-py--arglist ()
   "Return text inside parenthesis or nil not inside."
@@ -374,7 +383,7 @@ __swank_thread__.join()
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."
   (with-current-buffer (window-buffer (selected-window))
-    (when (derived-mode-p '(python-mode slime-repl-mode))
+    (when (derived-mode-p 'python-mode)
       (save-restriction
         (widen)
         (if-let (filename (buffer-file-name))
