@@ -34,13 +34,15 @@ class InspectorState:
         if self.object == INSPECT_GLOBALS:
             self.autorefresh = True
 
-    def label_value_line(self, label, value):
+    def label_value_line(self, label, value, as_string=False):
         id = len(self.parts)
 
         if id == 1:
             self.content.append('\n')
         self.parts.append(value)
-        self.content.extend([f"{label} = " if label != "" else "", [Symbol(":value"), repr(value), id], "\n"])
+        self.content.extend([f"{label} = " if label != "" else "",
+                             [Symbol(":value"), str(value) if as_string else repr(value), id],
+                             "\n"])
 
     def prepare_title(self):
         if self.object == INSPECT_GLOBALS:
@@ -73,7 +75,7 @@ class InspectorState:
             self.label_value_line("bit_length()", object.bit_length())
 
             with suppress(OverflowError, ValueError):
-                self.label_value_line("Unix time", datetime.fromtimestamp(object))
+                self.label_value_line("Unix time", datetime.fromtimestamp(object), as_string=True)
         elif isinstance(object, Mapping):
             for key, value in object.items():
                 self.label_value_line(key, value)
