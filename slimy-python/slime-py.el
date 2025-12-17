@@ -273,9 +273,7 @@ __swank_thread__.join()
         (font-lock-mode -1)
         (hl-line-mode -1)
         (setq-local comment-start "# ")
-        (setq-local comment-start-skip "#+\\s-*")
-        (add-hook 'post-self-insert-hook
-                  #'python-electric-pair-string-delimiter 'append t))
+        (setq-local comment-start-skip "#+\\s-*"))
     (apply oldfun r)))
 (advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
 
@@ -308,6 +306,7 @@ earlier in the buffer, or the repl prompt."
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
 (set-keymap-parent slime-repl-mode-map python-mode-map)
+(derived-mode-set-parent 'slime-repl-mode 'python-mode)
 
 (defun slime-py--arglist ()
   "Return text inside parenthesis or nil not inside."
