@@ -272,8 +272,9 @@ __swank_thread__.join()
         (set-syntax-table python-mode-syntax-table)
         (font-lock-mode -1)
         (hl-line-mode -1)
-        (setq-local comment-start "# ")
-        (setq-local comment-start-skip "#+\\s-*"))
+        (setq-local comment-start "# "
+                    comment-start-skip "#+\\s-*"
+                    indent-tabs-mode nil))
     (apply oldfun r)))
 (advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
 
