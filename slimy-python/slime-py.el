@@ -36,7 +36,7 @@
 
 (defun slime-py--ensure-python-mode ()
   "Switch to python mode if we're not already in it or the slime repl."
-  (unless (derived-mode-p 'python-mode)
+  (unless (derived-mode-p '(python-mode slime-repl-mode))
     (python-mode)))
 
 ;; switch back from lisp-mode to python-mode for slime buffers
@@ -269,13 +269,37 @@ __swank_thread__.join()
   "Call OLDFUN with R when we're not in slime-repl-mode."
   (if (derived-mode-p 'slime-repl-mode)
       (progn
-        (python-mode)
+        (set-syntax-table python-mode-syntax-table)
         (font-lock-mode -1)
         (hl-line-mode -1)
-        (slime-repl-map-mode 1)
-        (setq major-mode 'slime-repl-mode))
+        (setq-local comment-start "# ")
+        (setq-local comment-start-skip "#+\\s-*")
+        (add-hook 'post-self-insert-hook
+                  #'python-electric-pair-string-delimiter 'append t))
     (apply oldfun r)))
 (advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
+
+(defun slime-py--input-complete-p (start end)
+  "Return t if the region from START to END is a completed repl input."
+  (if (> (count-lines start end) 1)
+      (or (char-equal ?\n (char-before end))
+          (char-equal ?\s (char-before end)))
+    (not (char-equal ?: (char-before end)))))
+(advice-add 'slime-input-complete-p :override 'slime-py--input-complete-p)
+
+(defun slime-py--repl-newline-and-indent ()
+  "Insert a newline, then indent the next line.
+Restrict the buffer from the prompt for indentation, to avoid being
+confused by strange characters (like unmatched quotes) appearing
+earlier in the buffer, or the repl prompt."
+  (save-restriction
+    (narrow-to-region slime-repl-input-start-mark (point-max))
+    (insert "\n")
+    (python-indent-line)
+    (when (= 2 (count-lines (point-min) (point)))
+      (insert "    "))))
+(advice-add 'slime-repl-newline-and-indent :override 'slime-py--repl-newline-and-indent)
+
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
@@ -283,7 +307,7 @@ __swank_thread__.join()
                             (p (and (not (equal p (slime-lisp-package))) p)))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
-(derived-mode-set-parent 'slime-repl-mode 'python-mode)
+(set-keymap-parent slime-repl-mode-map python-mode-map)
 
 (defun slime-py--arglist ()
   "Return text inside parenthesis or nil not inside."
@@ -383,7 +407,7 @@ __swank_thread__.join()
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."
   (with-current-buffer (window-buffer (selected-window))
-    (when (derived-mode-p 'python-mode)
+    (when (derived-mode-p '(python-mode slime-repl-mode))
       (save-restriction
         (widen)
         (if-let (filename (buffer-file-name))
@@ -413,7 +437,8 @@ the buffer."
       (save-restriction
         (widen)
         (save-excursion
-          (unless (derived-mode-p 'slime-repl-mode)
+          (unless (or (derived-mode-p 'slime-repl-mode)
+                      (string-equal (buffer-name) "*slime-scratch*"))
             (goto-char (point-min))
             (insert statement ?\n)
             (py-isort-buffer))

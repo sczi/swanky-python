@@ -277,6 +277,14 @@ be any python code, ie a function that returns one exception class or another
 depending on the weather. But in real code it is always a class name. However
 this still wouldn't give us the option to restart execution from a given stack
 frame after fixing the function.
+
+In this [[https://dl.acm.org/doi/epdf/10.1145/3340670.3342424][paper]] ([[https://github.com/hpi-swa-lab/cpython/commits/edit-and-continue-debugging/][source]]) they add a restart frame exception to CPython. maybe can
+set _PyInterpreterState_SetEvalFrameFunc as done by dynamo jit to do as that
+paper but as a c extension rather than patching CPython. Still need a way to
+break on unhandled exceptions. Can stop on sys.monitoring unwind event and walk the
+stack up to check for except statements and have it mostly work.
+
+- [[https://github.com/faster-cpython/ideas/issues/309][faster-cpython/ideas#309 C API for the frame stack]]
 ** take ideas
 from PyCharm, VSCode and its extensions, jupyter and marimo notebooks, Spyder,
 lisp machines and smalltalk environments, etc
