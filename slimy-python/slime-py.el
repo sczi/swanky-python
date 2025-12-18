@@ -272,8 +272,10 @@ __swank_thread__.join()
         (set-syntax-table python-mode-syntax-table)
         (font-lock-mode -1)
         (hl-line-mode -1)
+        (add-hook 'post-command-hook 'slime-py--multiline-dots nil t)
         (setq-local comment-start "# "
                     comment-start-skip "#+\\s-*"
+                    indent-line-function 'slime-py--repl-indent-line
                     indent-tabs-mode nil))
     (apply oldfun r)))
 (advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
@@ -287,18 +289,32 @@ __swank_thread__.join()
 (advice-add 'slime-input-complete-p :override 'slime-py--input-complete-p)
 
 (defun slime-py--repl-newline-and-indent ()
-  "Insert a newline, then indent the next line.
-Restrict the buffer from the prompt for indentation, to avoid being
-confused by strange characters (like unmatched quotes) appearing
-earlier in the buffer, or the repl prompt."
-  (save-restriction
-    (narrow-to-region slime-repl-input-start-mark (point-max))
-    (insert "\n")
-    (python-indent-line)
-    (when (= 2 (count-lines (point-min) (point)))
-      (insert "    "))))
+  "Insert a newline, then indent the next line."
+  (insert "\n")
+  (slime-py--repl-indent-line))
 (advice-add 'slime-repl-newline-and-indent :override 'slime-py--repl-newline-and-indent)
 
+(defun slime-py--repl-indent-line ()
+  "Indent current repl input line."
+  (save-restriction
+    (narrow-to-region slime-repl-input-start-mark (point))
+    (python-indent-line)))
+
+(defcustom slime-py-repl-multiline-string "··· "
+  "Used to show the start of line in multiline repl inputs."
+  :type 'string
+  :group 'slime-py)
+
+(defun slime-py--multiline-dots ()
+  "Redraw dots to show indentation for multiline repl inputs."
+  (with-silent-modifications
+    (save-excursion
+      (goto-char slime-repl-input-start-mark)
+      (remove-overlays (point) (point-max) 'before-string slime-py-repl-multiline-string)
+      (forward-line)
+      (while (not (eobp))
+        (overlay-put (make-overlay (point) (point)) 'before-string slime-py-repl-multiline-string)
+        (forward-line)))))
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
