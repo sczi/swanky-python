@@ -294,11 +294,19 @@ __swank_thread__.join()
   (slime-py--repl-indent-line))
 (advice-add 'slime-repl-newline-and-indent :override 'slime-py--repl-newline-and-indent)
 
+(defun slime-py--run-fun-restricted-to-repl-input (fun)
+  "Return a function that will narrow to the current repl input and then run FUN."
+  (lambda ()
+    (interactive)
+    (save-restriction
+      (narrow-to-region slime-repl-input-start-mark (point))
+      (if (interactive-form fun)
+          (call-interactively fun)
+        (funcall fun)))))
+
 (defun slime-py--repl-indent-line ()
   "Indent current repl input line."
-  (save-restriction
-    (narrow-to-region slime-repl-input-start-mark (point))
-    (python-indent-line)))
+  (funcall (slime-py--run-fun-restricted-to-repl-input #'python-indent-line)))
 
 (defcustom slime-py-repl-multiline-string "··· "
   "Used to show the start of line in multiline repl inputs."
@@ -323,6 +331,10 @@ __swank_thread__.join()
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
 (set-keymap-parent slime-repl-mode-map python-mode-map)
+(keymap-set slime-repl-mode-map "DEL" (slime-py--run-fun-restricted-to-repl-input
+                                       #'python-indent-dedent-line-backspace))
+(keymap-set slime-repl-mode-map "<backtab>" (slime-py--run-fun-restricted-to-repl-input
+                                             #'python-indent-dedent-line))
 (derived-mode-set-parent 'slime-repl-mode 'python-mode)
 
 (defun slime-py--arglist ()
