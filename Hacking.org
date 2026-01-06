@@ -371,6 +371,7 @@ call on aren't deepcopyable?
 - [[https://github.com/Qix-/better-exceptions][GitHub - Qix-/better-exceptions: Pretty and useful exceptions in Python, auto...]]
 - [[https://github.com/FedeClaudi/pyinspect][GitHub - FedeClaudi/pyinspect: find functions when you can't remember their name]]
 ** Other interactive development environments
+- [[https://blog.phronemophobic.com/easel-one-year.html][Easel Turns One!]]
 - [[https://gtoolkit.com//][Glamorous Toolkit]]
 - [[https://www.youtube.com/watch?v=7RNbIEJvjUA][#rC3 - What have we lost? - YouTube]]
 - [[https://www.youtube.com/watch?v=-1LzFxTbU9E][Clouseau - The McCLIM inspector - Online Lisp Meeting #6, 05.08.2020 - YouTube]]

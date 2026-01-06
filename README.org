@@ -100,9 +100,10 @@ When editing python code you can evaluate the whole file
 function (=slime-eval-defun=), current block (=slime-py-eval-block-at-point=),
 current selection (=slime-eval-region=), current statement
 (=slime-py-eval-statement-at-point=), or current identifier
-(=slime-py-eval-sexp-at-point=). This will evaluate within the context of the module
-associated with the active file. The module that the REPL evaluates within can
-be changed with =slime-repl-set-package=.
+(=slime-py-eval-sexp-at-point=). This will evaluate within the context of the
+module associated with the active file. Anything printed to stdout or stderr
+goes to the slime repl buffer. The module that the REPL evaluates within can be
+changed with =slime-repl-set-package=.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/eval.mp4" controls></video>
 ** Backtraces
