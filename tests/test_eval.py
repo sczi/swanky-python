@@ -1,8 +1,8 @@
-from swanky_python.swank import interactive_eval
+from swanky_python.swank_common import python_eval
 
 
 def test_assignment_result():
-    assert "=> 4" == interactive_eval("n = 2 + 2")
+    assert 4 == python_eval("n = 2 + 2")
 
 
 f_locals = None
@@ -17,5 +17,5 @@ def f():
 
 def test_eval_with_locals():
     f()
-    assert "=> 9" == interactive_eval("x", globals=globals())
-    assert "=> 7" == interactive_eval("x", globals=globals(), locals=f_locals)
+    assert 9 == python_eval("x", globals=globals())
+    assert 7 == python_eval("x", globals=globals(), locals=f_locals)

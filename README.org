@@ -104,8 +104,8 @@ current selection (=slime-eval-region=), current statement
 module associated with the active file. Anything printed to stdout or stderr
 goes to the slime repl buffer. The module that the REPL evaluates within can be
 changed with =slime-repl-set-package=. You can change the directory it evaluates
-within with ~slime-set-default-directory~, or use
-~slime-sync-package-and-default-directory~ to both set the directory to the
+within with =slime-set-default-directory=, or use
+=slime-sync-package-and-default-directory= to both set the directory to the
 directory of the active python source buffer, and set the module of the REPL to
 the module of the active buffer.
 
