@@ -338,6 +338,10 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
             case ast.Assign(targets):
                 has_result = True
                 targets.append(result_var)
+        if has_result:
+            global_decl = ast.Global(names=["_"])
+            ast.copy_location(global_decl, body[0])
+            body.insert(0, global_decl)
 
     with io.StringIO() as out:
         try:
