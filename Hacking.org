@@ -124,6 +124,8 @@ more advanced that exports to [[https://ui.perfetto.dev/][perfetto]] or some vis
 ** debugging
 probably integrate with [[https://github.com/svaante/dape][dape]].
 
+see also [[https://github.com/jnsquire/dapper][dapper]], a python implementation of DAP, with more async debugging and introspection
+
 can do things like in the backtrace buffer on an exception, select some frame to
 rerun with the same arguments while stepping through it in the debugger
 
@@ -168,6 +170,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
   on it?
 ** visualizations
 *** [[https://lem-project.github.io/usage/living-canvas/][Living Canvas - Visual Code Analysis | Lem]]
+*** [[https://jimmyhmiller.com/learn-codebase-visualizer][Untapped Way to Learn a Codebase: Build a Visualizer]]
 *** dependency graph like [[https://github.com/gauge-sh/tach][tach?]]
 *** [[https://youtu.be/IdpD5QIVOKQ?t=1228][Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated - YouTube]]
 *** [[https://github.com/vedant-asati03/telelog][GitHub - Vedant-Asati03/Telelog: High-performance structured logging library ...]]

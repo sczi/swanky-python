@@ -34,3 +34,6 @@ build-backend = "hatchling.build"
 dev = [
     "pytest>=8.4.1",
 ]
+
+[tool.uv]
+exclude-newer = "7 days"
