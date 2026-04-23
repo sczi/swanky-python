@@ -21,10 +21,10 @@ def get_candidates(name, all=False):
             if not all:
                 if inspect.isclass(obj) or inspect.isroutine(obj):
                     # to avoid showing other modules that reimported it
-                    if not re.match(mod_name + r'(\.|$)', obj.__module__):
+                    if not re.match(rf'_?{mod_name}(\.|$)', obj.__module__):
                         continue
                 # avoid private modules
-                if '._' in mod_name:
+                if '._' in mod_name or mod_name.startswith('_'):
                     continue
                 # only show the most parent option within a package
                 if any(mod_name.startswith(f + '.') for f in found):
