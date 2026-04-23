@@ -110,11 +110,16 @@ def handle_msg(msg):
 
         debugger.restarts_for_thread[current_thread_id()] = q
         debugger.sys_excepthook(*sys.exc_info(), restarts=restarts)
-        match q.get():
-            case 0:
+
+        restart = q.get()
+        if isinstance(restart, int):
+            restart = restarts[restart][0]
+
+        match restart:
+            case 'import':
                 rpc.emacs_autoimport(e.name)
                 handle_msg(msg)
-            case 1 | 'abort':
+            case 'abort':
                 send_result({'abort': repr(e)})
 
 

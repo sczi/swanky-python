@@ -244,6 +244,7 @@ add annotation-function for docstrings for python files and the slime-help buffe
 - [[https://davidvujic.blogspot.com/2025/03/are-we-there-yet.html][Agile & Coding: Are we there yet?]]
   uses AI to generate values for variables to make it easy to eval code within
   any context of a program
+- [[https://github.com/marimo-team/marimo-pair][marimo pair: Drop agents inside running marimo notebook sessions]]
 ** take stuff from [[https://github.com/jorgenschaefer/elpy][elpy]]
 ** exceptions
 - improve support for chained exceptions
