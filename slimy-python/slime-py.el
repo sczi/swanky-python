@@ -219,8 +219,8 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
   (interactive)
   (slime-eval-save "_"))
 
-(add-to-list 'slime-lisp-implementations '(python ("python3" "-i")))
-(add-to-list 'slime-lisp-implementations '(uv-python ("uv" "run" "python" "-i")))
+(add-to-list 'slime-lisp-implementations '(python ("python3")))
+(add-to-list 'slime-lisp-implementations '(uv-python ("uv" "run" "python")))
 
 (defun slime-py-init-command (port-filename _coding-system)
   "Return a string to load swanky_python and save port to PORT-FILENAME."
@@ -232,6 +232,20 @@ __swank_thread__.join()
           port-filename))
 
 (advice-add 'slime-init-command :override 'slime-py-init-command)
+
+(defun slime-py--send-eof-after-init (process &rest _)
+  "Send EOF to PROCESS after the init command has been written."
+  (process-send-eof process))
+
+(advice-add 'slime-start-swank-server :after #'slime-py--send-eof-after-init)
+
+(defun slime-py--start-lisp-no-tty (orig &rest args)
+  "Force a pipe (not a pty) when starting the swanky_python inferior.
+Calls ORIG with ARGS and `process-connection-type' nil."
+  (let ((process-connection-type nil))
+    (apply orig args)))
+
+(advice-add 'slime-start-lisp :around #'slime-py--start-lisp-no-tty)
 
 (defun slime-py-toggle-threads-tasks ()
   "Switch the slime-list-threads view between threads and async tasks."
