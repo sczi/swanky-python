@@ -19,8 +19,8 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
-                           jedilock, python_eval, repr, request, resolve_name,
-                           safe_signature)
+                           import_module, jedilock, python_eval, repr, request,
+                           resolve_name, safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -205,8 +205,7 @@ def load_file(filename):
         with open(filename) as f:
             python_eval(f.read(), filename=filename)
     else:
-        importlib.invalidate_caches()
-        importlib.import_module(request.module)
+        import_module(request.module)
 
 
 @defslimefun
@@ -365,7 +364,7 @@ def asdf_system_directory(name):
 def operate_on_system_for_emacs(name, op_type):
     if op_type == Symbol('load-op'):
         for package in swank_help.distribution_packages[name]:
-            importlib.import_module(package)
+            import_module(package)
         return [Symbol(':compilation-result'), None, True, 0, None, None]
     else:
         raise Exception("unimplemented")

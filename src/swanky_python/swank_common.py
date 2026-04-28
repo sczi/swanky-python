@@ -1,5 +1,6 @@
 import ast
 import contextlib
+import importlib
 import inspect
 import io
 import logging
@@ -11,6 +12,7 @@ import sys
 import threading
 import weakref
 from collections import defaultdict, namedtuple
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import wraps
 from io import StringIO
@@ -298,6 +300,24 @@ def get_repl_source(filename):
             return repl_source[int(m[1])]
 
 
+@contextmanager
+def redirect_io():
+    "Redirect stdout and stderr to swank_write_string."
+    with io.StringIO() as out:
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                yield
+        finally:
+            if io_output := out.getvalue():
+                swank_write_string(io_output, None, current_thread_id())
+
+
+def import_module(module):
+    importlib.invalidate_caches()
+    with redirect_io():
+        importlib.import_module(module)
+
+
 def python_eval(string, globals=None, locals=None, *, filename=None):
     global last_result
     io_output = ""
@@ -343,13 +363,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
             ast.copy_location(global_decl, body[0])
             body.insert(0, global_decl)
 
-    with io.StringIO() as out:
-        try:
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-                exec(compile(parsed, filename, 'exec'), globals, locals)
-        finally:
-            if io_output := out.getvalue():
-                swank_write_string(io_output, None, current_thread_id())
+    with redirect_io():
+        exec(compile(parsed, filename, 'exec'), globals, locals)
 
     result = globals['_'] if has_result else None
     if result is not None:

@@ -1,5 +1,4 @@
 import asyncio
-import importlib
 import inspect
 import logging
 import socket
@@ -17,8 +16,8 @@ from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, refactor, rpc, swank, swank_common, swank_help,
                swank_repl, swank_trace_buffer, swank_trace_dialog)
 from .swank_common import (Abort, current_thread_id, filename_to_module_name,
-                           is_connected, msg_matches, pyname, request,
-                           swank_environment, swank_recv, swank_send,
+                           import_module, is_connected, msg_matches, pyname,
+                           request, swank_environment, swank_recv, swank_send,
                            swank_write_string, waiting_events)
 
 sock = None
@@ -92,8 +91,7 @@ def handle_msg(msg):
                                         'swank:connection-info', 'cl:progn',
                                         'swank:init-presentations', 'swank-repl:create-repl']:
                     if rpc.y_or_n_p(f"load module {request.module}?"):
-                        importlib.invalidate_caches()
-                        importlib.import_module(request.module)
+                        import_module(request.module)
                     else:
                         send_result({'abort': "module not loaded: " + request.module})
                         return
