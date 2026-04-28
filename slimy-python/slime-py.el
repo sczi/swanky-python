@@ -738,6 +738,25 @@ j888888888888888888888888888888888888888'  8888888888888
 
 (advice-add 'slime-company--fetch-candidates-simple :override 'slime-py-company--fetch-candidates-simple)
 
+(defun slime-py-call-defun ()
+  "Insert a call to the function defined around point into the REPL."
+  (interactive)
+  (let* ((module (slime-eval `(swank::guess-package ,(slime-current-package))))
+         (repl-module (slime-lisp-package))
+         (function-with-dot (python-info-current-defun))
+         (function (substring function-with-dot 0 (cl-position ?. function-with-dot))))
+    (slime-switch-to-output-buffer)
+    (when (not (equal module repl-module))
+      (slime-eval `(swank-repl:listener-eval ,(concat "import " module)))
+      (setf function (concat module "." function)))
+    (goto-char slime-repl-input-start-mark)
+    (insert function "()")
+    (backward-char 2)
+    (slime-echo-arglist)
+    (forward-char)))
+
+(advice-add 'slime-call-defun :override 'slime-py-call-defun)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
