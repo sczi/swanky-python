@@ -380,7 +380,11 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   "Return text inside parenthesis or nil not inside."
   (save-restriction
     (save-excursion
-      (narrow-to-region (python-nav-beginning-of-statement)
+      (python-nav-beginning-of-statement)
+      (when (and slime-repl-input-start-mark
+                 (< (point) slime-repl-input-start-mark))
+        (goto-char slime-repl-input-start-mark))
+      (narrow-to-region (point)
                         (python-nav-end-of-statement)))
     (let ((syntax-ppss-table lisp-mode-syntax-table))
       (when-let (open-paren (cadr (syntax-ppss)))
