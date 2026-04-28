@@ -14,7 +14,7 @@ import weakref
 from collections import defaultdict, namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import wraps
+from functools import reduce, wraps
 from io import StringIO
 from pathlib import PosixPath
 from queue import Queue
@@ -493,15 +493,27 @@ def get_jedi():
         return jedi.Interpreter(content, namespaces), position
 
 
+def resolve_object_path(full_name):
+    """Resolve a name that may be a method on a object inside a module."""
+    parts = full_name.split(".")
+    for cut in range(len(parts), 0, -1):
+        try:
+            base = pkgutil.resolve_name(".".join(parts[:cut]))
+            return reduce(getattr, parts[cut:], base), full_name
+        except Exception:
+            continue
+    return None, None
+
+
 @jedilock
 def resolve_name(name):
     """Try to return (object, full_name) for partially or fully qualified name."""
     for mod in ('', request.module + '.', 'builtins.'):
-        try:
-            full_name = mod + name
-            return pkgutil.resolve_name(full_name), full_name
-        except Exception:
-            continue
+        full_name = mod + name
+
+        obj, resolved_full_name = resolve_object_path(full_name)
+        if obj is not None:
+            return obj, resolved_full_name
 
     try:
         j, position = get_jedi()
@@ -510,10 +522,8 @@ def resolve_name(name):
 
     names = j.infer(*position)
     for name in names:
-        try:
-            return (pkgutil.resolve_name(name.full_name),
-                    name.module_name + '.' + name.full_name)
-        except Exception:
-            continue
+        obj, resolved_full_name = resolve_object_path(name.full_name)
+        if obj is not None:
+            return obj, resolved_full_name
 
     return None, None

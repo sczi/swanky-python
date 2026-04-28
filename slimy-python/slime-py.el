@@ -257,7 +257,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (setopt slime-help-parse-docstrings nil
         slime-company-after-completion nil
-        slime-operator-before-point-function 'slime-sexp-at-point
+        slime-operator-before-point-function 'python-info-current-symbol
         slime-star-display-eval-result-in-buffer t
         slime-help-package-format "This is a Python module with %d identifiers."
         slime-help-system-format "This is a Python package distribution with %d dependencies."
