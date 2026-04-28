@@ -279,18 +279,40 @@ Calls ORIG with ARGS and `process-connection-type' nil."
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))
 
+(defun slime-py--propertize-repl-output-string (string)
+  "Propertize output STRING so comint fontify input works."
+  (propertize string 'field 'output))
+
+(defun slime-py--repl-emit-around (orig string &rest args)
+  "Call ORIG with STRING propertized as comint output, and ARGS."
+  (apply orig (slime-py--propertize-repl-output-string string) args))
+
+(advice-add 'slime-repl-emit :around #'slime-py--repl-emit-around)
+(advice-add 'slime-repl-emit-result :around #'slime-py--repl-emit-around)
+
 (defun slime-py--lisp-mode-variables (oldfun &rest r)
   "Call OLDFUN with R when we're not in slime-repl-mode."
   (if (derived-mode-p 'slime-repl-mode)
       (progn
         (set-syntax-table python-mode-syntax-table)
-        (font-lock-mode -1)
         (hl-line-mode -1)
         (add-hook 'post-command-hook 'slime-py--multiline-dots nil t)
         (setq-local comment-start "# "
                     comment-start-skip "#+\\s-*"
                     indent-line-function 'slime-py--repl-indent-line
-                    indent-tabs-mode nil))
+                    indent-tabs-mode nil
+                    ;; don't fontify buffer outside of REPL inputs
+                    font-lock-fontify-region-function #'ignore
+                    font-lock-unfontify-region-function #'ignore
+                    comint-indirect-setup-function (lambda ()
+                                                     (let ((python-mode-hook nil))
+                                                       (python-mode))))
+        (comint-fontify-input-mode 1)
+        ;; need to initialize indirect buffer before output
+        ;; otherwise font lock of the indirect buffer can remove colors from
+        ;; python logo
+        (comint-indirect-buffer)
+        (jit-lock-register #'font-lock-fontify-region t))
     (apply oldfun r)))
 (advice-add 'lisp-mode-variables :around 'slime-py--lisp-mode-variables)
 
@@ -326,6 +348,9 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   "Used to show the start of line in multiline repl inputs."
   :type 'string
   :group 'slime-py)
+
+(custom-set-faces
+  '(slime-repl-input-face ((t ()))))
 
 (defun slime-py--multiline-dots ()
   "Redraw dots to show indentation for multiline repl inputs."
@@ -629,15 +654,18 @@ j888888888888888888888888888888888888888'  8888888888888
 
 (defun slime-py-repl-banner ()
   "Draw something pretty before repl prompt."
-  (when (zerop (buffer-size))
-    (if (zerop (random 2))
+  (let ((start (point)))
+    (unless (bolp)
+      (insert "\n"))
+    (if (zerop (random 3))
         (slime-py-logo)
       (slime-py-snake))
     (insert (slime-random-words-of-encouragement))
     (let ((fill-column (cl-loop for line in (string-lines (buffer-string))
                                 maximize (length line))))
       (center-line))
-    (insert "\n")))
+    (insert "\n")
+    (add-text-properties start (point) '(field output))))
 
 (defun slime-py-add-to-pythonpath ()
   "Add the current buffer's directory to python's sys.path."
