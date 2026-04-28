@@ -1,7 +1,7 @@
 ;;; slime-py.el --- SLIME support for python -*- lexical-binding: t; -*-
 
 ;; Package-Version: 0.0.1
-;; Package-Requires: ((emacs "30.1") (py-isort "0.8"))
+;; Package-Requires: ((emacs "30.1") (py-isort "0.8") (slime "2.32"))
 ;; URL: https://codeberg.org/sczi/swanky-python/
 
 ;;; Commentary:

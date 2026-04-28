@@ -17,10 +17,24 @@ development. If you run into problems installing it, or it installs but some
 features are broken, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]], [[mailto:sczi@disroot.org][write me an email]], or [[https://web.libera.chat/#swankypython][ask on irc]].
 
 ** Emacs/elisp
-Install [[https://github.com/slime/slime][slime]] and [[https://github.com/mmontone/slime-star][slime-star]] and clone this git repository.
-Then in your emacs config add:
+First install [[https://github.com/slime/slime][slime]], [[https://github.com/mmontone/slime-star][slime-star]], and [[https://melpa.org/#/py-isort][py-isort]].
+*** use-package
 #+begin_src elisp
-(add-to-list 'load-path "~/path/to/swanky_python/slimy-python")
+(use-package slime-py
+  :vc (:url "https://codeberg.org/sczi/swanky-python.git"
+       :rev :newest
+       :lisp-dir "slimy-python"))
+#+end_src
+*** doom emacs
+#+begin_src elisp
+(package! slime-py
+  :recipe (:host codeberg
+           :repo "sczi/swanky-python"
+           :files ("slimy-python/slime-py.el")))
+#+end_src
+*** emacs configuration
+In your =init.el= add:
+#+begin_src elisp
 (push 'slime-py slime-contribs)
 #+end_src
 
@@ -31,7 +45,7 @@ integrating with other completion frameworks besides company.
 ** Python
 With pip:
 
-=pip install -e ~/research/swanky_python/=
+=pip install -e ~/path/to/swanky_python/=
 
 With uv:
 
