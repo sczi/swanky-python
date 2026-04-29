@@ -23,6 +23,10 @@
   '((t :inherit outline-1 :height reset))
   "Face for user prompt margin highlights.")
 
+(defface slime-py-ai-reasoning-margin-face
+  '((t :inherit outline-2 :height reset))
+  "Face for user prompt margin highlights.")
+
 (defvar-local slime-py-ai--busy nil
   "Non-nil while the AI is processing a request in this buffer.")
 

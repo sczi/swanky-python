@@ -63,26 +63,33 @@ Have performed DEPTH steps.  Display progress in BUFFER."
 (defun slime-py-ai--handle-response (response info)
   "Run the LLM RESPONSE as Python code, or report an error from INFO."
   (let ((context (plist-get info :context)))
-    (cond
-     ((stringp response)
-      (push response (plist-get context :streamed-response)))
-     ((eq response t)
-      (let ((code (apply #'concat
-                         (nreverse (plist-get context :streamed-response))))
-            (depth (plist-get context :depth))
-            (buffer (plist-get info :buffer)))
-        (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
-        (slime-eval-async `(ai:eval ,code)
-          (lambda (output)
-            (slime-py-ai--handle-output output depth buffer))
-          "ai")))
-     (t
-      (slime-py-ai--insert
-       (plist-get info :buffer)
-       (propertize (format "gptel request failed\nresponse: %S\ninfo: %s\n"
-                           response info)
-                   'face 'error))
-      (slime-py-ai--done-ai-response (plist-get info :buffer))))))
+    (pcase response
+      ((pred stringp)
+       (push response (plist-get context :streamed-response)))
+      (`(reasoning . ,(and reasoning (pred stringp)))
+       (push reasoning (plist-get context :streamed-reasoning)))
+      ('(reasoning . t)
+       (let ((reasoning (apply #'concat
+                               (nreverse (plist-get context :streamed-reasoning))))
+             (buffer (plist-get info :buffer)))
+         (slime-py-ai--insert buffer reasoning 'slime-py-ai-reasoning-margin-face)))
+      ('t
+       (let ((code (apply #'concat
+                          (nreverse (plist-get context :streamed-response))))
+             (depth (plist-get context :depth))
+             (buffer (plist-get info :buffer)))
+         (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
+         (slime-eval-async `(ai:eval ,code)
+           (lambda (output)
+             (slime-py-ai--handle-output output depth buffer))
+           "ai")))
+      (_
+       (slime-py-ai--insert
+        (plist-get info :buffer)
+        (propertize (format "gptel request failed\nresponse: %S\ninfo: %s\n"
+                            response info)
+                    'face 'error))
+       (slime-py-ai--done-ai-response (plist-get info :buffer))))))
 
 (defun slime-py-ai-request (prompt &optional depth buffer)
   "Run a LLM loop starting with PROMPT.
@@ -99,7 +106,8 @@ Have already performed DEPTH steps.  Display the interaction in BUFFER."
       :stream t
       :buffer buffer
       :context (list :depth depth
-                     :streamed-response nil)
+                     :streamed-response nil
+                     :streamed-reasoning nil)
       :callback #'slime-py-ai--handle-response)))
 
 (provide 'slime-py-ai)
