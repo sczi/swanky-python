@@ -7,6 +7,7 @@
 ;;; Code:
 
 (require 'comint)
+(require 'gptel)
 (require 'slime-py-common)
 
 (defvar slime-py-ai-buffer-name "*Swanky AI*"
@@ -35,10 +36,17 @@
   "Major mode for displaying Swanky Python AI interactions."
   (setq-local comint-input-sender #'slime-py-ai--send-input
               comint-use-prompt-regexp nil
+              mode-line-process '(:eval (slime-py-ai--mode-line-process))
               left-margin-width (max left-margin-width 1)
               truncate-lines nil)
   (font-lock-mode -1)
   (visual-line-mode 1))
+
+(defun slime-py-ai--mode-line-process ()
+  "Return AI status and model for the mode line."
+  (format "[%s] %s  "
+          gptel-model
+          (if slime-py-ai--busy "⏳" "🚀")))
 
 (declare-function slime-py-ai-request "slime-py-ai")
 
