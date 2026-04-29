@@ -18,6 +18,7 @@
 (require 'slime-help)
 (require 'slime-presentations)
 (require 'slime-py-ai)
+(require 'slime-py-common)
 (require 'transient)
 
 (defun slime-py-eval-sexp-at-point ()
@@ -395,19 +396,6 @@ Calls ORIG with ARGS and `process-connection-type' nil."
           (buffer-substring-no-properties open-paren (point)))))))
 (advice-add 'slime-autodoc--parse-context :override 'slime-py--arglist)
 
-(defun slime-py--fontify (string)
-  "Fontify STRING as `font-lock-mode' does in Python mode."
-  (with-temp-buffer
-    (insert string)
-    (delay-mode-hooks (python-mode))
-    (font-lock-ensure)
-    (goto-char (point-min))
-    (when (re-search-forward "===> \\(\\(.\\|\n\\)*\\) <===" nil t)
-      (let ((highlight (match-string 1)))
-        (replace-match "")
-        (slime-insert-propertized '(face eldoc-highlight-function-argument)
-                                  highlight)))
-    (buffer-string)))
 (advice-add 'slime-autodoc--fontify :override 'slime-py--fontify)
 
 (defun slime-py-trace-dialog-untrace-all ()

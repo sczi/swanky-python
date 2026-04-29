@@ -8,6 +8,8 @@
 
 (require 'gptel)
 (require 'slime)
+(require 'slime-py-ai-ui)
+(require 'slime-py-common)
 
 (defconst slime-py-ai-user-response-id "8cc8f4f9-614e-481d-a69c-74e52d583e1a")
 (defconst slime-py-ai-user-response-start
@@ -29,18 +31,23 @@ When you are ready to answer the user, call respond with the response string.")
               (end-pos (string-search slime-py-ai-user-response-end output content-start)))
     (substring output content-start end-pos)))
 
-(defun slime-py-ai--handle-output (output depth)
+(defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from a CodeAct step.
-Have performed DEPTH steps."
-  (if-let* ((response (slime-py-ai--extract-user-response output)))
-      (message "AI Returned: %s" response)
+Have performed DEPTH steps.  Display progress in BUFFER."
+  (if-let (response (slime-py-ai--extract-user-response output))
+      (slime-py-ai--insert buffer response)
+    (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
     (if (>= depth slime-py-ai-max-recursion-depth)
-        (message "AI recursion limit reached after %d steps" depth)
+        (slime-py-ai--insert
+         buffer
+         (propertize (format "AI recursion limit reached after %d steps" depth)
+                     'face 'error))
       (slime-py-ai-request
        (if (string-empty-p output)
            "The Python code produced no stdout or stderr. Continue."
          output)
-       (1+ depth)))))
+       (1+ depth)
+       buffer))))
 
 
 (defun slime-py-ai--handle-response (response info)
@@ -52,24 +59,33 @@ Have performed DEPTH steps."
      ((eq response t)
       (let ((code (apply #'concat
                          (nreverse (plist-get context :streamed-response))))
-            (depth (plist-get context :depth)))
+            (depth (plist-get context :depth))
+            (buffer (plist-get info :buffer)))
+        (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
         (slime-eval-async `(ai:eval ,code)
           (lambda (output)
-            (slime-py-ai--handle-output output depth))
+            (slime-py-ai--handle-output output depth buffer))
           "ai")))
      (t
-      (message "gptel request failed: %S" info)))))
+      (slime-py-ai--insert
+       (plist-get info :buffer)
+       (propertize (format "gptel request failed: %S" info) 'face 'error))))))
 
-(defun slime-py-ai-request (prompt &optional depth)
+(defun slime-py-ai-request (prompt &optional depth buffer)
   "Run a LLM loop starting with PROMPT.
-Have already performed DEPTH steps."
+Have already performed DEPTH steps.  Display the interaction in BUFFER."
   (interactive "sPrompt: ")
-  (let ((gptel-use-tools nil)
+  (let ((buffer (or buffer (slime-py-ai-buffer)))
+        (gptel-use-tools nil)
         (gptel-use-context nil)
         (depth (or depth 1)))
+    (when (= depth 1)
+      (slime-py-ai--display-prompt buffer prompt)
+      (pop-to-buffer buffer))
     (gptel-request prompt
       :system slime-py-ai-code-act-system-prompt
       :stream t
+      :buffer buffer
       :context (list :depth depth
                      :streamed-response nil)
       :callback #'slime-py-ai--handle-response)))
