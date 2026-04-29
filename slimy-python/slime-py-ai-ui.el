@@ -7,6 +7,7 @@
 ;;; Code:
 
 (require 'comint)
+(require 'slime-py-common)
 
 (defvar slime-py-ai-buffer-name "*Swanky AI*"
   "Name of the buffer used to display AI interactions.")
@@ -36,6 +37,7 @@
               comint-use-prompt-regexp nil
               left-margin-width (max left-margin-width 1)
               truncate-lines nil)
+  (font-lock-mode -1)
   (visual-line-mode 1))
 
 (declare-function slime-py-ai-request "slime-py-ai")
@@ -69,6 +71,10 @@
                     (when (get-buffer-process (current-buffer))
                       (delete-process)))
                   nil t))
+      (let ((banner (with-temp-buffer
+                      (slime-py-repl-banner)
+                      (buffer-string))))
+        (slime-py-ai--output (concat banner "\n")))
       (slime-py-ai--show-prompt))
     (switch-to-buffer buffer)
     buffer))
@@ -112,10 +118,11 @@
 
 (defun slime-py-ai--show-prompt ()
   "Display a new AI prompt."
-  (let ((start (point)))
+  (let ((start (slime-py-ai--process-position)))
     (slime-py-ai--output (propertize "> " 'invisible t))
     (goto-char (point-max))
-    (slime-py-ai--add-margin start (point) 'slime-py-ai-prompt-margin-face)))
+    (slime-py-ai--add-margin
+     start (slime-py-ai--process-position) 'slime-py-ai-prompt-margin-face)))
 
 (provide 'slime-py-ai-ui)
 ;;; slime-py-ai-ui.el ends here
