@@ -18,6 +18,16 @@
   (concat "user-response-end-" slime-py-ai-user-response-id))
 (defconst slime-py-ai-max-recursion-depth 10)
 
+(defgroup slime-py-ai nil
+  "AI support for Swanky Python."
+  :group 'tools)
+
+(defcustom slime-py-ai-small-model nil
+  "Model used for lightweight AI requests.
+When nil, use `gptel-model'."
+  :type 'sexp
+  :group 'slime-py-ai)
+
 (defvar slime-py-ai-code-act-system-prompt
   "You are controlling a live Python process through Swanky Python.
 Respond only with Python code. Do not wrap code in Markdown.
@@ -36,6 +46,40 @@ When you are ready to answer the user, call respond with the response string.")
   (with-current-buffer buffer
     (setq slime-py-ai--busy nil)
     (slime-py-ai--show-prompt)))
+
+(defun slime-py-ai--simple-request (prompt callback &optional system)
+  "Submit PROMPT to the LLM and call CALLBACK with the full response.
+When SYSTEM is non-nil, use it as the system prompt.  Stream the
+response internally and accumulate it before calling CALLBACK."
+  (let ((chunks nil)
+        (gptel-model (or slime-py-ai-small-model gptel-model)))
+    (gptel-request prompt
+      :system system
+      :stream t
+      :callback (lambda (response _info)
+                  (pcase response
+                    ((pred stringp)
+                     (push response chunks))
+                    ('t
+                     (funcall callback (apply #'concat (nreverse chunks)))))))))
+
+(defun slime-py-ai--clean-title (title)
+  "Return TITLE trimmed for use in a Swanky AI buffer name."
+  (let ((title (replace-regexp-in-string "[[:space:]\n]+" " "
+                                         (string-trim title))))
+    (string-trim title "[\"'` ]+" "[\"'` ]+")))
+
+(defun slime-py-ai-title-after-first-prompt (buffer prompt)
+  "Title BUFFER by asking the LLM for a title based on PROMPT."
+  (slime-py-ai--simple-request
+   (format "Generate a title for this conversation:\n%s" prompt)
+   (lambda (title)
+     (when (buffer-live-p buffer)
+       (let ((title (slime-py-ai--clean-title title)))
+         (unless (string-empty-p title)
+           (with-current-buffer buffer
+             (rename-buffer (format "*Swanky AI: %s*" title) t))))))
+   "Respond only with a concise title. Do not use quotation marks."))
 
 (defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from a CodeAct step.

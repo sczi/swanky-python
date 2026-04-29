@@ -32,6 +32,9 @@
 (defvar-local slime-py-ai--busy nil
   "Non-nil while the AI is processing a request in this buffer.")
 
+(defvar-local slime-py-ai--title-requested nil
+  "Non-nil once an AI title has been requested for this buffer.")
+
 (define-derived-mode slime-py-ai-mode comint-mode "Slime-Py-AI"
   "Major mode for displaying Swanky Python AI interactions."
   (setq-local comint-input-sender #'slime-py-ai--send-input
@@ -49,6 +52,7 @@
           (if slime-py-ai--busy "⏳" "🚀")))
 
 (declare-function slime-py-ai-request "slime-py-ai")
+(declare-function slime-py-ai-title-after-first-prompt "slime-py-ai")
 
 (defun slime-py-ai--send-input (_proc string)
   "Send STRING from the current AI comint buffer to the LLM."
@@ -63,6 +67,9 @@
                              comint-last-input-end
                              'slime-py-ai-prompt-margin-face)
     (slime-py-ai--output "\n")
+    (unless slime-py-ai--title-requested
+      (setq slime-py-ai--title-requested t)
+      (slime-py-ai-title-after-first-prompt (current-buffer) string))
     (slime-py-ai-request string 1 (current-buffer))))
 
 (defun slime-py-ai ()
