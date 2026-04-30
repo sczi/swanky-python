@@ -7,6 +7,7 @@
 ;;; Code:
 
 (require 'gptel)
+(require 'markdown-mode)
 (require 'slime)
 (require 'slime-py-ai-ui)
 (require 'slime-py-common)
@@ -32,7 +33,8 @@ When nil, use `gptel-model'."
   "You are controlling a live Python process through Swanky Python.
 Respond only with Python code. Do not wrap code in Markdown.
 The code runs in the swanky_python.ai module.
-When you are ready to answer the user, call respond with the response string.")
+When you are ready to answer the user, call respond with the response string,
+which can use markdown.")
 
 (defun slime-py-ai--extract-user-response (output)
   "Return the marker-wrapped user response from OUTPUT, or nil."
@@ -69,6 +71,14 @@ response internally and accumulate it before calling CALLBACK."
                                          (string-trim title))))
     (string-trim title "[\"'` ]+" "[\"'` ]+")))
 
+(defun slime-py-ai--render-markdown (string)
+  "Render STRING in `gfm-view-mode'."
+  (with-temp-buffer
+    (insert string)
+    (delay-mode-hooks (gfm-view-mode))
+    (font-lock-ensure)
+    (buffer-string)))
+
 (defun slime-py-ai-title-after-first-prompt (buffer prompt)
   "Title BUFFER by asking the LLM for a title based on PROMPT."
   (slime-py-ai--simple-request
@@ -87,7 +97,7 @@ Have performed DEPTH steps.  Display progress in BUFFER."
   (if-let (response (slime-py-ai--extract-user-response output))
       (progn
         (slime-py-ai--record-message buffer 'assistant response)
-        (slime-py-ai--insert buffer response)
+        (slime-py-ai--insert buffer (slime-py-ai--render-markdown response))
         (slime-py-ai--done-ai-response buffer))
     (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
     (slime-py-ai--record-message
