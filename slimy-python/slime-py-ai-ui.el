@@ -35,6 +35,9 @@
 (defvar-local slime-py-ai--title-requested nil
   "Non-nil once an AI title has been requested for this buffer.")
 
+(defvar-local slime-py-ai--conversation nil
+  "Conversation sent to `gptel-request' for this Swanky AI buffer.")
+
 (define-derived-mode slime-py-ai-mode comint-mode "Slime-Py-AI"
   "Major mode for displaying Swanky Python AI interactions."
   (setq-local comint-input-sender #'slime-py-ai--send-input
@@ -44,6 +47,36 @@
               truncate-lines nil)
   (font-lock-mode -1)
   (visual-line-mode 1))
+
+(defun slime-py-ai--conversation-role (index)
+  "Return the inferred conversation role for message INDEX."
+  (if (zerop (mod index 2)) 'user 'assistant))
+
+(defun slime-py-ai--record-message (buffer role text)
+  "Record TEXT as ROLE in BUFFER's AI conversation.
+ROLE must be `user' or `assistant'.  Adjacent same-role messages are
+merged to preserve the alternating prompt format expected by
+`gptel-request'."
+  (unless (memq role '(user assistant))
+    (error "Invalid conversation role: %S" role))
+  (let ((text (substring-no-properties (string-trim text))))
+    (unless (string-empty-p text)
+      (with-current-buffer buffer
+        (let* ((messages slime-py-ai--conversation)
+               (message-count (length messages))
+               (last-role (and messages
+                               (slime-py-ai--conversation-role
+                                (1- message-count))))
+               (next-role (slime-py-ai--conversation-role message-count)))
+          (cond
+           ((eq role last-role)
+            (let ((last-message (last messages)))
+              (setcar last-message
+                      (concat (car last-message) "\n\n" text))))
+           ((eq role next-role)
+            (setq slime-py-ai--conversation (append messages (list text))))
+           (t
+            (error "Cannot record %S message after %S" role last-role))))))))
 
 (defun slime-py-ai--mode-line-process ()
   "Return AI status and model for the mode line."
@@ -70,7 +103,9 @@
     (unless slime-py-ai--title-requested
       (setq slime-py-ai--title-requested t)
       (slime-py-ai-title-after-first-prompt (current-buffer) string))
-    (slime-py-ai-request string 1 (current-buffer))))
+    (slime-py-ai--record-message (current-buffer) 'user string)
+    (slime-py-ai-request 1 (current-buffer))
+    (setq slime-py-ai--busy t)))
 
 (defun slime-py-ai ()
   "Create and return an AI interaction buffer."

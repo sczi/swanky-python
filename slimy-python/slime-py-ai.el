@@ -86,9 +86,15 @@ response internally and accumulate it before calling CALLBACK."
 Have performed DEPTH steps.  Display progress in BUFFER."
   (if-let (response (slime-py-ai--extract-user-response output))
       (progn
+        (slime-py-ai--record-message buffer 'assistant response)
         (slime-py-ai--insert buffer response)
         (slime-py-ai--done-ai-response buffer))
     (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
+    (slime-py-ai--record-message
+     buffer 'user
+     (if (string-empty-p output)
+         "The Python code produced no stdout or stderr. Continue."
+       output))
     (if (>= depth slime-py-ai-max-recursion-depth)
         (progn
           (slime-py-ai--insert
@@ -96,12 +102,7 @@ Have performed DEPTH steps.  Display progress in BUFFER."
            (propertize (format "AI recursion limit reached after %d steps" depth)
                        'face 'error))
           (slime-py-ai--done-ai-response buffer))
-      (slime-py-ai-request
-       (if (string-empty-p output)
-           "The Python code produced no stdout or stderr. Continue."
-         output)
-       (1+ depth)
-       buffer))))
+      (slime-py-ai-request (1+ depth) buffer))))
 
 
 (defun slime-py-ai--handle-response (response info)
@@ -122,6 +123,7 @@ Have performed DEPTH steps.  Display progress in BUFFER."
                           (nreverse (plist-get context :streamed-response))))
              (depth (plist-get context :depth))
              (buffer (plist-get info :buffer)))
+         (slime-py-ai--record-message buffer 'assistant code)
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
          (slime-eval-async `(ai:eval ,code)
            (lambda (output)
@@ -135,17 +137,15 @@ Have performed DEPTH steps.  Display progress in BUFFER."
                     'face 'error))
        (slime-py-ai--done-ai-response (plist-get info :buffer))))))
 
-(defun slime-py-ai-request (prompt &optional depth buffer)
-  "Run a LLM loop starting with PROMPT.
+(defun slime-py-ai-request (&optional depth buffer)
+  "Run a LLM loop using BUFFER's conversation history.
 Have already performed DEPTH steps.  Display the interaction in BUFFER."
   (let ((buffer (or buffer (current-buffer)))
         (gptel-use-tools nil)
         (gptel-use-context nil)
         (depth (or depth 1)))
-    (with-current-buffer buffer
-      (when (= depth 1)
-        (setq slime-py-ai--busy t)))
-    (gptel-request prompt
+    (gptel-request (with-current-buffer buffer
+                     slime-py-ai--conversation)
       :system slime-py-ai-code-act-system-prompt
       :stream t
       :buffer buffer
