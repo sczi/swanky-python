@@ -165,8 +165,12 @@ Have performed DEPTH steps.  Display progress in BUFFER."
              (buffer (plist-get info :buffer)))
          (slime-py-ai--insert buffer reasoning 'slime-py-ai-reasoning-margin-face)))
       ('t
-       (let ((code (apply #'concat
-                          (nreverse (plist-get context :streamed-response))))
+       (let ((code (string-remove-prefix
+                    "```python"
+                    (string-remove-suffix
+                     "```"
+                     (apply #'concat
+                            (nreverse (plist-get context :streamed-response))))))
              (depth (plist-get context :depth))
              (buffer (plist-get info :buffer)))
          (slime-py-ai--record-message buffer 'assistant code)
