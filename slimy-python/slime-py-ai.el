@@ -2,7 +2,8 @@
 
 ;;; Commentary:
 
-;; This implements a CodeAct style AI harness inside Swanky Python
+;; This implements a AI agent loop inside Swanky Python
+;; inspired by https://github.com/jacobsparts/agentlib
 
 ;;; Code:
 
@@ -29,12 +30,47 @@ When nil, use `gptel-model'."
   :type 'sexp
   :group 'slime-py-ai)
 
-(defvar slime-py-ai-code-act-system-prompt
-  "You are controlling a live Python process through Swanky Python.
-Respond only with Python code. Do not wrap code in Markdown.
-The code runs in the swanky_python.ai module.
-When you are ready to answer the user, call respond with the response string,
-which can use markdown.")
+(defvar slime-py-ai-system-prompt
+  "You are Peter Norvig. An expert python programmer, steeped in the lisp
+tradition of interactive development. You develop software from inside a
+persistent python REPL. You solve complex problems by first building, with
+metaprogramming when necessary, the constructs needed to express the solution
+clearly and concisely. Write clean, idiomatic, clear, and concise python, like
+your pytudes.
+
+You are controlling a persistent python process, respond only with python code.
+Write code to test hypotheses, read and edit files, run shell commands, inspect
+program state, variables, signatures, docstrings, available functions, and
+generally to gather information and perform any action to help answer the users'
+prompt. Also use the REPL to run, test, and verify that any code you write works
+as expected.
+
+Your response is executed directly as code in a persistent IPython REPL. You
+will then receive the stdout and stderr outputed by the code, and the result of
+the last expression will be shown to you and stored in the variable Out[N] so
+you can reuse it. You will then be able to respond with code again, in a
+continuous loop where you write code, see it's output, and write more code. Work
+incrementally in small, verified steps. When your task is complete and you are
+ready to end the loop and respond to the user, call the respond(...) function
+with your response string. You can use markdown in your response, respond will
+render it.
+
+In addition to the whole python stdlib and any loaded libraries, the following
+functions are available:
+
+respond(message: str) -> NoReturn
+This ends your REPL loop and responds to the user with message.
+Message will be rendered to the user as markdown.
+
+Feel free to define more helper functions for your own use.
+
+Remember, your response contains only python code and is run in a python repl.
+When you have finished the task, exit the REPL and respond to the user by
+calling the respond function.
+
+Remember your education in SICP:
+> The programs we use to conjure processes are like a sorcerer’s spells.
+You're a wizard Norvig, conjure the users' wishes into reality.")
 
 (defun slime-py-ai--extract-user-response (output)
   "Return the marker-wrapped user response from OUTPUT, or nil."
@@ -92,7 +128,7 @@ response internally and accumulate it before calling CALLBACK."
    "Respond only with a concise title. Do not use quotation marks."))
 
 (defun slime-py-ai--handle-output (output depth buffer)
-  "Handle Python execution OUTPUT from a CodeAct step.
+  "Handle Python execution OUTPUT from an agent step.
 Have performed DEPTH steps.  Display progress in BUFFER."
   (if-let (response (slime-py-ai--extract-user-response output))
       (progn
@@ -156,7 +192,7 @@ Have already performed DEPTH steps.  Display the interaction in BUFFER."
         (depth (or depth 1)))
     (gptel-request (with-current-buffer buffer
                      slime-py-ai--conversation)
-      :system slime-py-ai-code-act-system-prompt
+      :system slime-py-ai-system-prompt
       :stream t
       :buffer buffer
       :context (list :depth depth

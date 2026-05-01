@@ -1,6 +1,7 @@
 import contextlib
 import io
 import traceback
+from typing import NoReturn
 
 from .swank_common import defslimefun
 
@@ -13,7 +14,7 @@ class ResponseComplete(Exception):
     pass
 
 
-def respond(message):
+def respond(message: str) -> NoReturn:
     print(USER_RESPONSE_START, message, USER_RESPONSE_END, sep='')
     raise ResponseComplete
 
