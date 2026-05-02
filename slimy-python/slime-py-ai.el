@@ -3,7 +3,6 @@
 ;;; Commentary:
 
 ;; This implements a AI agent loop inside Swanky Python
-;; inspired by https://github.com/jacobsparts/agentlib
 
 ;;; Code:
 
@@ -137,28 +136,15 @@ ROLE must be `prompt' or `response'."
       (with-current-buffer buffer
         (push (cons role text) slime-py-ai--conversation)))))
 
-(defun slime-py-ai--record-python-exec (buffer code output)
-  "Record CODE and OUTPUT as a tool call in BUFFER."
-  (with-current-buffer buffer
-    (push `(tool . (:name "python"
-                    :args (:code ,code)
-                    :result ,output))
-          slime-py-ai--conversation)))
-
-(defun slime-py-ai--handle-output (output code depth buffer)
+(defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from an agent step.
-Have performed DEPTH steps.  CODE is the Python code that produced OUTPUT.
-Display progress in BUFFER."
+Have performed DEPTH steps. Display progress in BUFFER."
   (let (python-output response)
     (if (listp output)
         (setf python-output (cl-first output)
               response (cl-second output))
       (setf python-output output))
-    (slime-py-ai--record-python-exec
-     buffer code
-     (if (string-empty-p python-output)
-         "The Python code produced no stdout or stderr."
-       python-output))
+    (slime-py-ai--record-message buffer 'prompt python-output)
     (slime-py-ai--insert buffer python-output 'slime-py-ai-output-margin-face)
     (if response
         (progn
@@ -195,11 +181,12 @@ Display progress in BUFFER."
                      (apply #'concat
                             (nreverse (plist-get context :streamed-response))))))
              (depth (plist-get context :depth)))
+         (slime-py-ai--record-message buffer 'response code)
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
          (slime-eval-async `(ai:eval ,code ,(with-current-buffer buffer
                                                 slime-py-ai--session-id))
            (lambda (output)
-             (slime-py-ai--handle-output output code depth buffer))
+             (slime-py-ai--handle-output output depth buffer))
            "ai")))
       (_
        (let ((error (plist-get info :error)))

@@ -32,6 +32,7 @@ def eval(code, session_id):
     In.append(code)
     stdout = io.StringIO()
     stderr = io.StringIO()
+    tb_string = None
     result = None
     response = None
 
@@ -41,16 +42,25 @@ def eval(code, session_id):
     except ResponseComplete as exc:
         response = exc.message
     except Exception:
-        traceback.print_exc(file=stderr)
+        tb_string = traceback.format_exc()
 
-    output = f"<repl_stdout>\n{stdout.getvalue()}</repl_stdout>"
-    error_output = stderr.getvalue()
-    if error_output:
-        output += f"\n<repl_stderr>\n{error_output}</repl_stderr>"
+    output = """<repl_observation>
+This is the result of executing your previous raw Python cell.
+It is not a user message.
+Continue by outputting exactly one raw Python cell.
+"""
+
+    if stdout_output := stdout.getvalue():
+        output += f"<stdout>\n{stdout_output}\n</stdout>\n"
+    if error_output := stderr.getvalue():
+        output += f"<stderr>\n{error_output}\n</stderr>\n"
+    if tb_string:
+        output += f"<traceback>\n{tb_string}\n</traceback>\n"
     if result:
         prompt_n = len(In) - 1
-        output += f"\nOut[{prompt_n}]: {result}\n"
+        output += f"Out[{prompt_n}]: {result}\n"
         Out[prompt_n] = result
+    output += "</repl_observation>"
     if response is not None:
         return output, response
     return output
