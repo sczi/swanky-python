@@ -41,6 +41,15 @@ def eval(code, session_id):
             result = python_eval(code, globals(), ai=True)
     except ResponseComplete as exc:
         response = exc.message
+    except SyntaxError as e:
+        code = e.text[:e.offset - 1] + "⟦ERROR_HERE⟧" + e.text[e.offset - 1:]
+        return f"""<repl_observation>
+<syntax_error>
+{code}
+{type(e).__name__}: {e.msg}
+</syntax_error>
+</repl_observation>
+"""
     except Exception:
         tb_string = traceback.format_exc()
 
