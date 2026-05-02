@@ -192,6 +192,12 @@ Have performed DEPTH steps. Display progress in BUFFER."
                (slime-py-ai--handle-output output depth buffer))
              "ai")
            (cl-incf slime-py-ai--session-cell-number))))
+      ('abort
+       (slime-py-ai--insert
+        buffer
+        (propertize "request aborted"
+                    'face 'error))
+       (slime-py-ai--done-ai-response buffer))
       (_
        (let ((error (plist-get info :error)))
          (slime-py-ai--insert

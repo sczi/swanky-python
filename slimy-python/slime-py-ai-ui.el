@@ -38,6 +38,10 @@
 (defvar-local slime-py-ai--session-id nil
   "Unique id for this session buffer.")
 
+(defvar slime-py-ai-mode-map
+  (define-keymap
+    "C-c C-c" 'gptel-abort))
+
 (define-derived-mode slime-py-ai-mode comint-mode "Slime-Py-AI"
   "Major mode for displaying Swanky Python AI interactions."
   (setq-local comint-input-sender #'slime-py-ai--send-input
