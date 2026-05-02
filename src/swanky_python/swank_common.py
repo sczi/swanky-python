@@ -319,7 +319,8 @@ def import_module(module):
         importlib.import_module(module)
 
 
-def python_eval(string, globals=None, locals=None, *, filename=None):
+def python_eval(string, globals=None, locals=None, *, filename=None,
+                ai=False):
     global last_result
     io_output = ""
 
@@ -364,11 +365,15 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
             ast.copy_location(global_decl, body[0])
             body.insert(0, global_decl)
 
-    with redirect_io():
-        exec(compile(parsed, filename, 'exec'), globals, locals)
+    source = compile(parsed, filename, 'exec')
+    if ai:
+        exec(source, globals, locals)
+    else:
+        with redirect_io():
+            exec(source, globals, locals)
 
     result = globals['_'] if has_result else None
-    if result is not None:
+    if result is not None and not ai:
         last_result = result
     else:
         # set again immediately so completions on _ work correctly

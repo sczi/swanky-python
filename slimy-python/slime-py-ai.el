@@ -198,7 +198,7 @@ Display progress in BUFFER."
              (depth (plist-get context :depth))
              (buffer (plist-get info :buffer)))
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
-         (slime-eval-async `(ai:eval ,code)
+         (slime-eval-async `(ai:eval ,code ,depth)
            (lambda (output)
              (slime-py-ai--handle-output output code depth buffer))
            "ai")))
