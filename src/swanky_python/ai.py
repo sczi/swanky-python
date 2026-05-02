@@ -5,18 +5,15 @@ from typing import NoReturn
 
 from .swank_common import defslimefun, python_eval
 
-USER_RESPONSE_ID = "8cc8f4f9-614e-481d-a69c-74e52d583e1a"
-USER_RESPONSE_START = f"user-response-start-{USER_RESPONSE_ID}"
-USER_RESPONSE_END = f"user-response-end-{USER_RESPONSE_ID}"
-
 
 class ResponseComplete(Exception):
-    pass
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
 
 
 def respond(message: str) -> NoReturn:
-    print(USER_RESPONSE_START, message, USER_RESPONSE_END, sep='')
-    raise ResponseComplete
+    raise ResponseComplete(message)
 
 
 In = {}
@@ -29,12 +26,13 @@ def eval(code, depth):
     stdout = io.StringIO()
     stderr = io.StringIO()
     result = None
+    response = None
 
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             result = python_eval(code, globals(), ai=True)
-    except ResponseComplete:
-        pass
+    except ResponseComplete as exc:
+        response = exc.message
     except Exception:
         traceback.print_exc(file=stderr)
 
@@ -45,4 +43,6 @@ def eval(code, depth):
     if result:
         output += f"\nOut[{depth}]: {result}\n"
         Out[depth] = result
+    if response is not None:
+        return output, response
     return output

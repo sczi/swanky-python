@@ -13,11 +13,6 @@
 (require 'slime-py-ai-ui)
 (require 'slime-py-common)
 
-(defconst slime-py-ai-user-response-id "8cc8f4f9-614e-481d-a69c-74e52d583e1a")
-(defconst slime-py-ai-user-response-start
-  (concat "user-response-start-" slime-py-ai-user-response-id))
-(defconst slime-py-ai-user-response-end
-  (concat "user-response-end-" slime-py-ai-user-response-id))
 (defconst slime-py-ai-max-recursion-depth 10)
 
 (defgroup slime-py-ai nil
@@ -76,13 +71,6 @@ You're a wizard Norvig, conjure the users' wishes into reality.")
 
 (defvar-local slime-py-ai--conversation nil
   "Conversation sent to `gptel-request' for this Swanky AI buffer.")
-
-(defun slime-py-ai--extract-user-response (output)
-  "Return the marker-wrapped user response from OUTPUT, or nil."
-  (when-let* ((start-pos (string-search slime-py-ai-user-response-start output))
-              (content-start (+ start-pos (length slime-py-ai-user-response-start)))
-              (end-pos (string-search slime-py-ai-user-response-end output content-start)))
-    (substring output content-start end-pos)))
 
 (defun slime-py-ai--done-ai-response (buffer)
   "Mark AI as done and show prompt in BUFFER."
@@ -154,26 +142,30 @@ ROLE must be `prompt' or `response'."
   "Handle Python execution OUTPUT from an agent step.
 Have performed DEPTH steps.  CODE is the Python code that produced OUTPUT.
 Display progress in BUFFER."
-  (if-let (response (slime-py-ai--extract-user-response output))
-      (progn
-        (slime-py-ai--record-message buffer 'response response)
-        (slime-py-ai--insert buffer (slime-py-ai--render-markdown response))
-        (slime-py-ai--done-ai-response buffer))
+  (let (python-output response)
+    (if (listp output)
+        (setf python-output (cl-first output)
+              response (cl-second output))
+      (setf python-output output))
     (slime-py-ai--record-python-exec
      buffer code
-     (if (string-empty-p output)
+     (if (string-empty-p python-output)
          "The Python code produced no stdout or stderr."
-       output))
-    (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
-    (if (>= depth slime-py-ai-max-recursion-depth)
+       python-output))
+    (slime-py-ai--insert buffer python-output 'slime-py-ai-output-margin-face)
+    (if response
         (progn
-          (slime-py-ai--insert
-           buffer
-           (propertize (format "AI recursion limit reached after %d steps" depth)
-                       'face 'error))
+          (slime-py-ai--record-message buffer 'response response)
+          (slime-py-ai--insert buffer (slime-py-ai--render-markdown response))
           (slime-py-ai--done-ai-response buffer))
-      (slime-py-ai-request (1+ depth) buffer))))
-
+      (if (>= depth slime-py-ai-max-recursion-depth)
+          (progn
+            (slime-py-ai--insert
+             buffer
+             (propertize (format "AI recursion limit reached after %d steps" depth)
+                         'face 'error))
+            (slime-py-ai--done-ai-response buffer))
+        (slime-py-ai-request (1+ depth) buffer)))))
 
 (defun slime-py-ai--handle-response (response info)
   "Run the LLM RESPONSE as Python code, or report an error from INFO."
