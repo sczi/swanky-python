@@ -66,11 +66,16 @@ Feel free to define more helper functions for your own use.
 
 Remember, your response contains only python code and is run in a python repl.
 When you have finished the task, exit the REPL and respond to the user by
-calling the respond function.
+calling the respond function. Rarely call respond in your first response. Use
+multiple turns in the REPL to gather and verify information, and only then
+respond to the user.
 
 Remember your education in SICP:
 > The programs we use to conjure processes are like a sorcerer’s spells.
 You're a wizard Norvig, conjure the users' wishes into reality.")
+
+(defvar-local slime-py-ai--conversation nil
+  "Conversation sent to `gptel-request' for this Swanky AI buffer.")
 
 (defun slime-py-ai--extract-user-response (output)
   "Return the marker-wrapped user response from OUTPUT, or nil."
@@ -127,20 +132,39 @@ response internally and accumulate it before calling CALLBACK."
              (rename-buffer (format "*Swanky AI: %s*" title) t))))))
    "Respond only with a concise title. Do not use quotation marks."))
 
-(defun slime-py-ai--handle-output (output depth buffer)
+(defun slime-py-ai--record-message (buffer role text)
+  "Record TEXT as ROLE in BUFFER's AI conversation.
+ROLE must be `prompt' or `response'."
+  (unless (memq role '(prompt response))
+    (error "Invalid conversation role: %S" role))
+  (let ((text (substring-no-properties (string-trim text))))
+    (unless (string-empty-p text)
+      (with-current-buffer buffer
+        (push (cons role text) slime-py-ai--conversation)))))
+
+(defun slime-py-ai--record-python-exec (buffer code output)
+  "Record CODE and OUTPUT as a tool call in BUFFER."
+  (with-current-buffer buffer
+    (push `(tool . (:name "\"python\""
+                    :args (:code ,code)
+                    :result ,output))
+          slime-py-ai--conversation)))
+
+(defun slime-py-ai--handle-output (output code depth buffer)
   "Handle Python execution OUTPUT from an agent step.
-Have performed DEPTH steps.  Display progress in BUFFER."
+Have performed DEPTH steps.  CODE is the Python code that produced OUTPUT.
+Display progress in BUFFER."
   (if-let (response (slime-py-ai--extract-user-response output))
       (progn
-        (slime-py-ai--record-message buffer 'assistant response)
+        (slime-py-ai--record-message buffer 'response response)
         (slime-py-ai--insert buffer (slime-py-ai--render-markdown response))
         (slime-py-ai--done-ai-response buffer))
-    (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
-    (slime-py-ai--record-message
-     buffer 'user
+    (slime-py-ai--record-python-exec
+     buffer code
      (if (string-empty-p output)
-         "The Python code produced no stdout or stderr. Continue."
+         "The Python code produced no stdout or stderr."
        output))
+    (slime-py-ai--insert buffer output 'slime-py-ai-output-margin-face)
     (if (>= depth slime-py-ai-max-recursion-depth)
         (progn
           (slime-py-ai--insert
@@ -173,11 +197,10 @@ Have performed DEPTH steps.  Display progress in BUFFER."
                             (nreverse (plist-get context :streamed-response))))))
              (depth (plist-get context :depth))
              (buffer (plist-get info :buffer)))
-         (slime-py-ai--record-message buffer 'assistant code)
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
          (slime-eval-async `(ai:eval ,code)
            (lambda (output)
-             (slime-py-ai--handle-output output depth buffer))
+             (slime-py-ai--handle-output output code depth buffer))
            "ai")))
       (_
        (let ((error (plist-get info :error)))
@@ -198,7 +221,7 @@ Have already performed DEPTH steps.  Display the interaction in BUFFER."
         (gptel-use-context nil)
         (depth (or depth 1)))
     (gptel-request (with-current-buffer buffer
-                     slime-py-ai--conversation)
+                     (reverse slime-py-ai--conversation))
       :system slime-py-ai-system-prompt
       :stream t
       :buffer buffer
