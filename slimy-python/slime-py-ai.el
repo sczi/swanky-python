@@ -180,11 +180,14 @@ Have performed DEPTH steps.  Display progress in BUFFER."
              (slime-py-ai--handle-output output depth buffer))
            "ai")))
       (_
-       (slime-py-ai--insert
-        (plist-get info :buffer)
-        (propertize (format "gptel request failed\nresponse: %S\ninfo: %s\n"
-                            response info)
-                    'face 'error))
+       (let ((error (plist-get info :error)))
+         (slime-py-ai--insert
+          (plist-get info :buffer)
+          (propertize (format "gptel request failed[%s]: %s\n%s"
+                              (plist-get error :code)
+                              (plist-get error :message)
+                              (pp-to-string (plist-get error :metadata)))
+                      'face 'error)))
        (slime-py-ai--done-ai-response (plist-get info :buffer))))))
 
 (defun slime-py-ai-request (&optional depth buffer)
