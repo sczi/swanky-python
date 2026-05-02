@@ -78,6 +78,9 @@ You're a wizard Norvig, conjure the users' wishes into reality.")
 (defvar-local slime-py-ai--conversation nil
   "Conversation sent to `gptel-request' for this Swanky AI buffer.")
 
+(defvar-local slime-py-ai--session-cell-number 0
+  "Current cell number in IPython REPL.")
+
 (defun slime-py-ai--done-ai-response (buffer)
   "Mark AI as done and show prompt in BUFFER."
   (with-current-buffer buffer
@@ -183,11 +186,12 @@ Have performed DEPTH steps. Display progress in BUFFER."
              (depth (plist-get context :depth)))
          (slime-py-ai--record-message buffer 'response code)
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
-         (slime-eval-async `(ai:eval ,code ,(with-current-buffer buffer
-                                                slime-py-ai--session-id))
-           (lambda (output)
-             (slime-py-ai--handle-output output depth buffer))
-           "ai")))
+         (with-current-buffer buffer
+           (slime-eval-async `(ai:eval ,code ,slime-py-ai--session-id)
+             (lambda (output)
+               (slime-py-ai--handle-output output depth buffer))
+             "ai")
+           (cl-incf slime-py-ai--session-cell-number))))
       (_
        (let ((error (plist-get info :error)))
          (slime-py-ai--insert
@@ -206,15 +210,18 @@ Have already performed DEPTH steps.  Display the interaction in BUFFER."
         (gptel-use-tools nil)
         (gptel-use-context nil)
         (depth (or depth 1)))
-    (gptel-request (with-current-buffer buffer
-                     (reverse slime-py-ai--conversation))
-      :system slime-py-ai-system-prompt
-      :stream t
-      :buffer buffer
-      :context (list :depth depth
-                     :streamed-response nil
-                     :streamed-reasoning nil)
-      :callback #'slime-py-ai--handle-response)))
+    (with-current-buffer buffer
+      (push (cons 'prompt
+                  (format "\nIn [%d]: " slime-py-ai--session-cell-number))
+            slime-py-ai--conversation)
+      (gptel-request (reverse slime-py-ai--conversation)
+        :system slime-py-ai-system-prompt
+        :stream t
+        :buffer buffer
+        :context (list :depth depth
+                       :streamed-response nil
+                       :streamed-reasoning nil)
+        :callback #'slime-py-ai--handle-response))))
 
 (provide 'slime-py-ai)
 ;;; slime-py-ai.el ends here
