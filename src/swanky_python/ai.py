@@ -1,6 +1,7 @@
 import contextlib
 import io
 import traceback
+from collections import defaultdict
 from typing import NoReturn
 
 from .swank_common import defslimefun, python_eval
@@ -16,13 +17,19 @@ def respond(message: str) -> NoReturn:
     raise ResponseComplete(message)
 
 
-In = {}
-Out = {}
+# All_In[session_id] contains a list of str, like IPython In
+sessions_In: defaultdict[str, list[str]] = defaultdict(list)
+# All_Out[session_id] contains a dict of prompt number -> return val
+# like IPython Out
+sessions_Out: defaultdict[str, dict[int, str]] = defaultdict(dict)
 
 
 @defslimefun
-def eval(code, depth):
-    In[depth] = code
+def eval(code, session_id):
+    global In, Out
+    In = sessions_In[session_id]
+    Out = sessions_Out[session_id]
+    In.append(code)
     stdout = io.StringIO()
     stderr = io.StringIO()
     result = None
@@ -41,8 +48,9 @@ def eval(code, depth):
     if error_output:
         output += f"\n<repl_stderr>\n{error_output}</repl_stderr>"
     if result:
-        output += f"\nOut[{depth}]: {result}\n"
-        Out[depth] = result
+        prompt_n = len(In) - 1
+        output += f"\nOut[{prompt_n}]: {result}\n"
+        Out[prompt_n] = result
     if response is not None:
         return output, response
     return output

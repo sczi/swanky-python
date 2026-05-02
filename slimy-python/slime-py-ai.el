@@ -33,16 +33,16 @@ metaprogramming when necessary, the constructs needed to express the solution
 clearly and concisely. Write clean, idiomatic, clear, and concise python, like
 your pytudes.
 
-You are controlling a persistent python process, respond only with python code.
+You are operating in a turn-based REPL protocol, respond only with python code.
 Write code to test hypotheses, read and edit files, run shell commands, inspect
 program state, variables, signatures, docstrings, available functions, and
 generally to gather information and perform any action to help answer the users'
 prompt. Also use the REPL to run, test, and verify that any code you write works
 as expected.
 
-Your response is executed directly as code in a persistent IPython REPL. You
-will then receive the stdout and stderr outputed by the code, and the result of
-the last expression will be shown to you and stored in the variable Out[N] so
+Your response is executed directly as a code cell in a persistent IPython REPL.
+You will then receive the stdout and stderr outputed by the code, and the result
+of the last expression will be shown to you and stored in the variable Out[N] so
 you can reuse it. You will then be able to respond with code again, in a
 continuous loop where you write code, see it's output, and write more code. Work
 incrementally in small, verified steps. When your task is complete and you are
@@ -59,11 +59,18 @@ Message will be rendered to the user as markdown.
 
 Feel free to define more helper functions for your own use.
 
-Remember, your response contains only python code and is run in a python repl.
-When you have finished the task, exit the REPL and respond to the user by
-calling the respond function. Rarely call respond in your first response. Use
-multiple turns in the REPL to gather and verify information, and only then
-respond to the user.
+Remember, you are operating in a turn-based REPL protocol.
+
+Each assistant response is executed as exactly one IPython cell. After you output code, you must stop. You will receive the stdout, stderr, traceback, and updated Out[N] result in the next turn.
+
+Work in small cells. A normal investigative step should contain only one of:
+- a definition,
+- a single expression to evaluate,
+- a small print/inspection,
+- a small test,
+- or a final respond(...).
+
+Only call respond(...) when you have already observed enough results from previous REPL turns to answer confidently.
 
 Remember your education in SICP:
 > The programs we use to conjure processes are like a sorcerer’s spells.
@@ -133,7 +140,7 @@ ROLE must be `prompt' or `response'."
 (defun slime-py-ai--record-python-exec (buffer code output)
   "Record CODE and OUTPUT as a tool call in BUFFER."
   (with-current-buffer buffer
-    (push `(tool . (:name "\"python\""
+    (push `(tool . (:name "python"
                     :args (:code ,code)
                     :result ,output))
           slime-py-ai--conversation)))
@@ -169,7 +176,8 @@ Display progress in BUFFER."
 
 (defun slime-py-ai--handle-response (response info)
   "Run the LLM RESPONSE as Python code, or report an error from INFO."
-  (let ((context (plist-get info :context)))
+  (let ((context (plist-get info :context))
+        (buffer (plist-get info :buffer)))
     (pcase response
       ((pred stringp)
        (push response (plist-get context :streamed-response)))
@@ -177,8 +185,7 @@ Display progress in BUFFER."
        (push reasoning (plist-get context :streamed-reasoning)))
       ('(reasoning . t)
        (let ((reasoning (apply #'concat
-                               (nreverse (plist-get context :streamed-reasoning))))
-             (buffer (plist-get info :buffer)))
+                               (nreverse (plist-get context :streamed-reasoning)))))
          (slime-py-ai--insert buffer reasoning 'slime-py-ai-reasoning-margin-face)))
       ('t
        (let ((code (string-remove-prefix
@@ -187,23 +194,23 @@ Display progress in BUFFER."
                      "```"
                      (apply #'concat
                             (nreverse (plist-get context :streamed-response))))))
-             (depth (plist-get context :depth))
-             (buffer (plist-get info :buffer)))
+             (depth (plist-get context :depth)))
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
-         (slime-eval-async `(ai:eval ,code ,depth)
+         (slime-eval-async `(ai:eval ,code ,(with-current-buffer buffer
+                                                slime-py-ai--session-id))
            (lambda (output)
              (slime-py-ai--handle-output output code depth buffer))
            "ai")))
       (_
        (let ((error (plist-get info :error)))
          (slime-py-ai--insert
-          (plist-get info :buffer)
+          buffer
           (propertize (format "gptel request failed[%s]: %s\n%s"
                               (plist-get error :code)
                               (plist-get error :message)
                               (pp-to-string (plist-get error :metadata)))
                       'face 'error)))
-       (slime-py-ai--done-ai-response (plist-get info :buffer))))))
+       (slime-py-ai--done-ai-response buffer)))))
 
 (defun slime-py-ai-request (&optional depth buffer)
   "Run a LLM loop using BUFFER's conversation history.

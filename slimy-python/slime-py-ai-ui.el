@@ -35,12 +35,16 @@
 (defvar-local slime-py-ai--title-requested nil
   "Non-nil once an AI title has been requested for this buffer.")
 
+(defvar-local slime-py-ai--session-id nil
+  "Unique id for this session buffer.")
+
 (define-derived-mode slime-py-ai-mode comint-mode "Slime-Py-AI"
   "Major mode for displaying Swanky Python AI interactions."
   (setq-local comint-input-sender #'slime-py-ai--send-input
               comint-use-prompt-regexp nil
               mode-line-process '(:eval (slime-py-ai--mode-line-process))
               left-margin-width (max left-margin-width 1)
+              slime-py-ai--session-id (symbol-name (gensym))
               truncate-lines nil)
   (font-lock-mode -1)
   (visual-line-mode 1))
