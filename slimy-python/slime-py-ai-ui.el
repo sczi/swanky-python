@@ -9,6 +9,7 @@
 (require 'comint)
 (require 'gptel)
 (require 'slime-py-common)
+(require 'slime-presentations)
 
 (defvar slime-py-ai-buffer-name "*Swanky AI*"
   "Name of the buffer used to display AI interactions.")
@@ -44,7 +45,8 @@
 
 (defvar slime-py-ai-mode-map
   (define-keymap
-    "C-c C-c" 'gptel-abort))
+    "C-c C-c" 'gptel-abort
+    "C-c C-v" slime-presentation-command-map))
 
 (define-derived-mode slime-py-ai-mode comint-mode "Slime-Py-AI"
   "Major mode for displaying Swanky Python AI interactions."

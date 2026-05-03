@@ -4,7 +4,8 @@ import traceback
 from collections import defaultdict
 from typing import NoReturn
 
-from .swank_common import defslimefun, dict_to_alist, python_eval
+from . import swank_common
+from .swank_common import defslimefun, dict_to_alist, python_eval, repr
 
 
 class ResponseComplete(Exception):
@@ -34,6 +35,9 @@ def eval(code, session_id):
     stderr = io.StringIO()
     tb_string = None
     result = None
+    prompt_n = None
+    result_repr = None
+    presentation_id = None
     response = None
     syntax_error = None
 
@@ -51,7 +55,9 @@ def eval(code, session_id):
     if result is not None:
         prompt_n = len(In) - 1
         Out[prompt_n] = result
-        result = f"Out[{prompt_n}]: {result}"
+        result_repr = repr(result)
+        presentation_id = len(swank_common.presentations)
+        swank_common.presentations.append(result)
 
     return dict_to_alist({
         "stdout": stdout.getvalue(),
@@ -59,5 +65,7 @@ def eval(code, session_id):
         "tb_string": tb_string,
         "response": response,
         "syntax_error": syntax_error,
-        "result": result,
+        "result_prompt_n": prompt_n,
+        "result_repr": result_repr,
+        "result_presentation_id": presentation_id,
     })

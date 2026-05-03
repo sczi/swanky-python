@@ -9,6 +9,7 @@
 (require 'gptel)
 (require 'markdown-mode)
 (require 'slime)
+(require 'slime-presentations)
 (require 'slime-py-ai-ui)
 (require 'slime-py-common)
 
@@ -172,7 +173,21 @@ ROLE must be `prompt' or `response'."
     (slime-py-ai--insert buffer .:stderr 'slime-py-ai-error-output-margin-face)
     (slime-py-ai--insert buffer .:tb_string 'slime-py-ai-error-output-margin-face)
     (slime-py-ai--insert buffer .:syntax_error 'slime-py-ai-error-output-margin-face)
-    (slime-py-ai--insert buffer .:result 'slime-py-ai-output-margin-face)))
+    (slime-py-ai--insert-result buffer output)))
+
+(defun slime-py-ai--insert-result (buffer output)
+  "Insert Python result from OUTPUT into BUFFER as a presentation."
+  (let-alist output
+    (when .:result_repr
+      (with-current-buffer buffer
+        (let ((start (slime-py-ai--process-position))
+              (proc (slime-py-ai--process)))
+          (goto-char start)
+          (insert (format "Out[%d]: " .:result_prompt_n))
+          (slime-insert-presentation .:result_repr .:result_presentation_id)
+          (set-marker (process-mark proc) (point))
+          (slime-py-ai--add-margin start (point) 'slime-py-ai-output-margin-face)
+          (slime-py-ai--output "\n\n"))))))
 
 (defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from an agent step.
