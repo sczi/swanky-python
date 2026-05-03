@@ -33,6 +33,14 @@ glob(pattern: str, path=".") -> list[str]
 - Supports glob patterns like "**/*.py"
 - Use this function when you need to find files by name patterns
 
+read(path_or_paths, offset=1, limit=2000)
+- use this to bring files into context
+- path_or_paths can be an absolute path, or relative to the current directory,
+or a list of paths (so you can use the result of glob() here)
+- offset is the line number to start from (1-indexed, like grep).
+- read up to limit lines, the rest is truncated
+- the file is printed to stdout
+
 Feel free to define more helper functions for your own use.
 
 Remember, you are operating in a turn-based REPL protocol.

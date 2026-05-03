@@ -1,9 +1,14 @@
 import contextlib
+import html
 import io
+import os
 import shutil
 import subprocess
+import sys
 import traceback
 from collections import defaultdict
+from itertools import islice
+from pathlib import Path
 from typing import NoReturn
 
 from . import swank_common
@@ -29,6 +34,47 @@ def glob(pattern: str, path=".") -> list[str]:
     if path != '.':
         cmd.append(path)
     return subprocess.check_output(cmd).decode().splitlines()
+
+
+def read(path_or_paths, offset=1, limit=2000):
+    if offset < 1:
+        raise ValueError("offset must be >= 1")
+    if limit < 0:
+        raise ValueError("limit must be >= 0")
+
+    if isinstance(path_or_paths, (str, os.PathLike)):
+        paths = [path_or_paths]
+    else:
+        paths = path_or_paths
+
+    for raw_path in paths:
+        path = Path(raw_path)
+
+        with path.open("r", encoding="utf-8") as f:
+            lines = list(islice(f, offset - 1, offset - 1 + limit + 1))
+
+        truncated = len(lines) > limit
+        lines_to_print = lines[:limit]
+
+        start_line = offset
+        end_line = offset + len(lines_to_print) - 1 if lines_to_print else offset - 1
+
+        escaped_path = html.escape(str(path), quote=True)
+
+        print(
+            f'<file_contents path="{escaped_path}" '
+            f'start_line="{start_line}" '
+            f'end_line="{end_line}" '
+            f'truncated="{str(truncated).lower()}">'
+        )
+
+        for line in lines_to_print:
+            sys.stdout.write(line)
+
+        if lines_to_print and not lines_to_print[-1].endswith("\n"):
+            print()
+
+        print("</file_contents>")
 
 
 # All_In[session_id] contains a list of str, like IPython In
