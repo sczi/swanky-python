@@ -21,6 +21,10 @@
   '((t :inherit outline-6 :height reset))
   "Face for Python output margin highlights.")
 
+(defface slime-py-ai-error-output-margin-face
+  '((t :inherit error :height reset))
+  "Face for Python error output margin highlights.")
+
 (defface slime-py-ai-prompt-margin-face
   '((t :inherit outline-1 :height reset))
   "Face for user prompt margin highlights.")
@@ -135,7 +139,7 @@
 
 (defun slime-py-ai--insert (buffer text &optional face)
   "Insert TEXT into BUFFER, optionally margin-highlighted with FACE."
-  (unless (string-empty-p text)
+  (when (and (stringp text) (not (string-empty-p text)))
     (with-current-buffer buffer
       (let ((start (slime-py-ai--process-position)))
         (slime-py-ai--output (string-trim text))

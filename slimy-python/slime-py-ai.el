@@ -145,16 +145,42 @@ ROLE must be `prompt' or `response'."
     (with-current-buffer buffer
       (push (cons 'reasoning items) slime-py-ai--conversation))))
 
+(defun slime-py-ai--xml-section (tag text)
+  "Return an XML section named TAG containing TEXT, or nil."
+  (when (and (stringp text) (not (string-empty-p text)))
+    (format "<%s>\n%s\n</%s>\n" tag text tag)))
+
+(defun slime-py-ai--repl-observation-xml (output)
+  "Return XML observation for Python execution OUTPUT."
+  (let-alist output
+    (concat
+     "<repl_observation>\n"
+     "This is the result of executing your previous raw Python cell.\n"
+     "It is not a user message.\n"
+     "Continue by outputting exactly one raw Python cell.\n"
+     (slime-py-ai--xml-section "stdout" .:stdout)
+     (slime-py-ai--xml-section "stderr" .:stderr)
+     (slime-py-ai--xml-section "traceback" .:tb_string)
+     (slime-py-ai--xml-section "syntax_error" .:syntax_error)
+     .:result
+     "</repl_observation>")))
+
+(defun slime-py-ai--insert-output (buffer output)
+  "Insert structured Python OUTPUT into BUFFER."
+  (let-alist output
+    (slime-py-ai--insert buffer .:stdout 'slime-py-ai-output-margin-face)
+    (slime-py-ai--insert buffer .:stderr 'slime-py-ai-error-output-margin-face)
+    (slime-py-ai--insert buffer .:tb_string 'slime-py-ai-error-output-margin-face)
+    (slime-py-ai--insert buffer .:syntax_error 'slime-py-ai-error-output-margin-face)
+    (slime-py-ai--insert buffer .:result 'slime-py-ai-output-margin-face)))
+
 (defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from an agent step.
 Have performed DEPTH steps. Display progress in BUFFER."
-  (let (python-output response)
-    (if (listp output)
-        (setf python-output (cl-first output)
-              response (cl-second output))
-      (setf python-output output))
+  (let* ((python-output (slime-py-ai--repl-observation-xml output))
+         (response (alist-get :response output)))
     (slime-py-ai--record-message buffer 'prompt python-output)
-    (slime-py-ai--insert buffer python-output 'slime-py-ai-output-margin-face)
+    (slime-py-ai--insert-output buffer output)
     (if response
         (progn
           (slime-py-ai--record-message buffer 'response response)

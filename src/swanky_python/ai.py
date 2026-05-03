@@ -4,7 +4,7 @@ import traceback
 from collections import defaultdict
 from typing import NoReturn
 
-from .swank_common import defslimefun, python_eval
+from .swank_common import defslimefun, dict_to_alist, python_eval
 
 
 class ResponseComplete(Exception):
@@ -35,6 +35,7 @@ def eval(code, session_id):
     tb_string = None
     result = None
     response = None
+    syntax_error = None
 
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -43,33 +44,20 @@ def eval(code, session_id):
         response = exc.message
     except SyntaxError as e:
         code = e.text[:e.offset - 1] + "⟦ERROR_HERE⟧" + e.text[e.offset - 1:]
-        return f"""<repl_observation>
-<syntax_error>
-{code}
-{type(e).__name__}: {e.msg}
-</syntax_error>
-</repl_observation>
-"""
+        syntax_error = f"{code}\n{type(e).__name__}: {e.msg}"
     except Exception:
         tb_string = traceback.format_exc()
 
-    output = """<repl_observation>
-This is the result of executing your previous raw Python cell.
-It is not a user message.
-Continue by outputting exactly one raw Python cell.
-"""
-
-    if stdout_output := stdout.getvalue():
-        output += f"<stdout>\n{stdout_output}\n</stdout>\n"
-    if error_output := stderr.getvalue():
-        output += f"<stderr>\n{error_output}\n</stderr>\n"
-    if tb_string:
-        output += f"<traceback>\n{tb_string}\n</traceback>\n"
-    if result:
+    if result is not None:
         prompt_n = len(In) - 1
-        output += f"Out[{prompt_n}]: {result}\n"
         Out[prompt_n] = result
-    output += "</repl_observation>"
-    if response is not None:
-        return output, response
-    return output
+        result = f"Out[{prompt_n}]: {result}"
+
+    return dict_to_alist({
+        "stdout": stdout.getvalue(),
+        "stderr": stderr.getvalue(),
+        "tb_string": tb_string,
+        "response": response,
+        "syntax_error": syntax_error,
+        "result": result,
+    })
