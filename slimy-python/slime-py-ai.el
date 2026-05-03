@@ -139,6 +139,12 @@ ROLE must be `prompt' or `response'."
       (with-current-buffer buffer
         (push (cons role text) slime-py-ai--conversation)))))
 
+(defun slime-py-ai--record-reasoning (buffer info)
+  "Record raw reasoning replay items from INFO in BUFFER's AI conversation."
+  (when-let* ((items (plist-get info :openai-responses-reasoning-items)))
+    (with-current-buffer buffer
+      (push (cons 'reasoning items) slime-py-ai--conversation))))
+
 (defun slime-py-ai--handle-output (output depth buffer)
   "Handle Python execution OUTPUT from an agent step.
 Have performed DEPTH steps. Display progress in BUFFER."
@@ -184,6 +190,7 @@ Have performed DEPTH steps. Display progress in BUFFER."
                      (apply #'concat
                             (nreverse (plist-get context :streamed-response))))))
              (depth (plist-get context :depth)))
+         (slime-py-ai--record-reasoning buffer info)
          (slime-py-ai--record-message buffer 'response code)
          (slime-py-ai--insert buffer (slime-py--fontify code) 'slime-py-ai-code-margin-face)
          (with-current-buffer buffer
