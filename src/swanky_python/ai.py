@@ -1,11 +1,17 @@
 import contextlib
 import io
+import shutil
+import subprocess
 import traceback
 from collections import defaultdict
 from typing import NoReturn
 
 from . import swank_common
 from .swank_common import defslimefun, dict_to_alist, python_eval, repr
+
+_fd = (shutil.which("fd")
+       or shutil.which("fdfind")
+       or FileNotFoundError("Neither 'fd' nor 'fdfind' was found on PATH"))
 
 
 class ResponseComplete(Exception):
@@ -16,6 +22,13 @@ class ResponseComplete(Exception):
 
 def respond(message: str) -> NoReturn:
     raise ResponseComplete(message)
+
+
+def glob(pattern: str, path=".") -> list[str]:
+    cmd = [_fd, '--glob', '--color=never', pattern]
+    if path != '.':
+        cmd.append(path)
+    return subprocess.check_output(cmd).decode().splitlines()
 
 
 # All_In[session_id] contains a list of str, like IPython In
