@@ -33,13 +33,19 @@ glob(pattern: str, path=".") -> list[str]
 - Supports glob patterns like "**/*.py"
 - Use this function when you need to find files by name patterns
 
-read(path_or_paths, offset=1, limit=2000)
+read(path_or_paths, offset=1, limit=2000) -> None
 - use this to bring files into context
+- the file or files are printed to stdout wrapped in a <file_contents> tags
 - path_or_paths can be an absolute path, or relative to the current directory,
 or a list of paths (so you can use the result of glob() here)
 - offset is the line number to start from (1-indexed, like grep).
 - read up to limit lines, the rest is truncated
-- the file is printed to stdout
+
+grep(pattern: str, path: str | Path = ".", *, recursive: bool = True,
+     ignore_case: bool = False, file_types: Iterable[str] | None = None,
+     exclude: Iterable[str] | None = None, context_lines: int = 0, regex: bool = True) -> None
+- fast content search tool, results are printed to stdout, with line numbers, wrapped in a <grep_results> tag
+- use this tool when you need to find files containing specific patterns
 
 Feel free to define more helper functions for your own use.
 
@@ -47,7 +53,7 @@ Remember, you are operating in a turn-based REPL protocol.
 
 Each assistant response is executed as exactly one IPython cell. After you output code, you must stop. You will receive the stdout, stderr, traceback, and updated Out[N] result in the next turn.
 
-Work in small cells. A normal investigative step should contain only one of:
+Work in small cells. A normal assistant response should contain only one of:
 - a definition,
 - a single expression to evaluate,
 - a small print/inspection,

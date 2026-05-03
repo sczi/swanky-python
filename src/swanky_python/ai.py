@@ -9,14 +9,18 @@ import traceback
 from collections import defaultdict
 from itertools import islice
 from pathlib import Path
-from typing import NoReturn
+from typing import Iterable, NoReturn
 
 from . import swank_common
 from .swank_common import defslimefun, dict_to_alist, python_eval, repr
 
-_fd = (shutil.which("fd")
-       or shutil.which("fdfind")
-       or FileNotFoundError("Neither 'fd' nor 'fdfind' was found on PATH"))
+_fd = shutil.which("fd") or shutil.which("fdfind")
+_rg = shutil.which("rg")
+
+if not _fd:
+    raise FileNotFoundError("Neither 'fd' nor 'fdfind' was found on PATH")
+if not _rg:
+    raise RuntimeError("ripgrep is not installed or `rg` is not on PATH")
 
 
 class ResponseComplete(Exception):
@@ -36,7 +40,11 @@ def glob(pattern: str, path=".") -> list[str]:
     return subprocess.check_output(cmd).decode().splitlines()
 
 
-def read(path_or_paths, offset=1, limit=2000):
+def _xml_escape_attr(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def read(path_or_paths, offset=1, limit=2000) -> None:
     if offset < 1:
         raise ValueError("offset must be >= 1")
     if limit < 0:
@@ -59,10 +67,8 @@ def read(path_or_paths, offset=1, limit=2000):
         start_line = offset
         end_line = offset + len(lines_to_print) - 1 if lines_to_print else offset - 1
 
-        escaped_path = html.escape(str(path), quote=True)
-
         print(
-            f'<file_contents path="{escaped_path}" '
+            f'<file_contents path="{_xml_escape_attr(path)}" '
             f'start_line="{start_line}" '
             f'end_line="{end_line}" '
             f'truncated="{str(truncated).lower()}">'
@@ -75,6 +81,59 @@ def read(path_or_paths, offset=1, limit=2000):
             print()
 
         print("</file_contents>")
+
+
+def grep(
+    pattern: str,
+    path: str | Path = ".",
+    *,
+    recursive: bool = True,
+    ignore_case: bool = False,
+    file_types: Iterable[str] | None = None,
+    exclude: Iterable[str] | None = None,
+    context_lines: int = 0,
+    regex: bool = True,
+) -> None:
+    """
+    Search files using ripgrep and print raw rg output wrapped in a grep_results tag.
+    """
+
+    if not pattern:
+        raise ValueError("pattern must not be empty")
+
+    cmd = [_rg, '--line-number']
+
+    if ignore_case:
+        cmd.append("--ignore-case")
+
+    if not recursive:
+        cmd.append("--max-depth=1")
+
+    if context_lines > 0:
+        cmd.extend(["--context", str(context_lines)])
+
+    if not regex:
+        cmd.append("--fixed-strings")
+
+    if file_types:
+        for ext in file_types:
+            ext = ext.lstrip(".")
+            cmd.extend(["--glob", f"*.{ext}"])
+
+    if exclude:
+        for item in exclude:
+            cmd.extend(["--glob", f"!{item}"])
+
+    cmd.extend([pattern, str(path)])
+
+    print(f'<grep_results source="ripgrep" pattern="{_xml_escape_attr(pattern)}" path="{_xml_escape_attr(path)}">')
+    result = subprocess.run(cmd,
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE,
+                            text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    print("</grep_results>")
 
 
 # All_In[session_id] contains a list of str, like IPython In
