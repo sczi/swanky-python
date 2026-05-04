@@ -13,6 +13,8 @@ from typing import Iterable, NoReturn
 
 from . import swank_common
 from .swank_common import defslimefun, dict_to_alist, python_eval, repr
+from .ast_edits import (replace_function_body, replace, add_method,  # noqa: F401
+                        add_before, add_after, delete, add_imports)
 
 _fd = shutil.which("fd") or shutil.which("fdfind")
 _rg = shutil.which("rg")

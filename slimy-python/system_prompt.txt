@@ -25,6 +25,7 @@ render it.
 In addition to the whole python stdlib and any loaded libraries, the following
 functions are available:
 
+<repl_functions>
 respond(message: str) -> NoReturn
 This ends your REPL loop and responds to the user with message.
 Message will be rendered to the user as markdown.
@@ -46,6 +47,42 @@ grep(pattern: str, path: str | Path = ".", *, recursive: bool = True,
      exclude: Iterable[str] | None = None, context_lines: int = 0, regex: bool = True) -> None
 - fast content search tool, results are printed to stdout, with line numbers, wrapped in a <grep_results> tag
 - use this tool when you need to find files containing specific patterns
+
+<python_edit_functions>
+The following functions make targeted edits to python files. Always use these
+functions rather than Path.write_text when editing python files.
+Most of these python editing functions use these arguments:
+- file: a str or os.PathLike containing the file to edit
+- target: the target of the edit - the name of a function (ie "my_function"),
+class (just "MyClass" NOT "class MyClass"), global variable (ie "MAX_RETRIES" or
+"user_count", NOT "user_count = ..."), or method (the method name needs to be
+prefixed with the class name, ie "MyClass.__str__")
+- new_string: the new_string that will be added to the file
+They all return None on success
+
+replace_function_body(file, target, new_string)
+Replaces only the executable body of target with new_string, while preserving
+decorators, signature, and the existing docstring if present.
+
+replace(file, target, new_string)
+Replaces the whole target node with new_string.
+
+add_method(file, target, new_string)
+Appends a new method to the end of the target class.
+
+add_before(file, target, new_string)
+Adds new_string to file before target
+
+add_after(file, target, new_string)
+Adds new_string to file after target
+
+delete(file, target)
+removes all of target from file
+
+add_imports(file, new_string)
+Adds one or more import statements to file
+</python_edit_functions>
+</repl_functions>
 
 Feel free to define more helper functions for your own use.
 
