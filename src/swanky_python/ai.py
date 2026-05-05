@@ -16,12 +16,12 @@ from .swank_common import defslimefun, dict_to_alist, python_eval, repr
 from .ast_edits import (replace_function_body, replace, add_method,  # noqa: F401
                         add_before, add_after, delete, add_imports)
 
-_fd = shutil.which("fd") or shutil.which("fdfind")
-_rg = shutil.which("rg")
+FDFIND = shutil.which("fd") or shutil.which("fdfind")
+RIPGREP = shutil.which("rg")
 
-if not _fd:
+if not FDFIND:
     raise FileNotFoundError("Neither 'fd' nor 'fdfind' was found on PATH")
-if not _rg:
+if not RIPGREP:
     raise RuntimeError("ripgrep is not installed or `rg` is not on PATH")
 
 
@@ -36,7 +36,7 @@ def respond(message: str) -> NoReturn:
 
 
 def glob(pattern: str, path=".") -> list[str]:
-    cmd = [_fd, '--glob', '--color=never', pattern]
+    cmd = [FDFIND, '--glob', '--color=never', pattern]
     if path != '.':
         cmd.append(path)
     return subprocess.check_output(cmd).decode().splitlines()
@@ -103,7 +103,7 @@ def grep(
     if not pattern:
         raise ValueError("pattern must not be empty")
 
-    cmd = [_rg, '--line-number']
+    cmd = [RIPGREP, '--line-number']
 
     if ignore_case:
         cmd.append("--ignore-case")
@@ -158,11 +158,20 @@ def edit(file, old_string, new_string):
         f.write(updated_content)
 
 
+def repl_globals():
+    tools = ('respond', 'glob', 'read', 'grep', 'edit', 'replace_function_body',
+             'replace', 'add_method', 'add_before', 'add_after', 'delete', 'add_imports')
+    g = globals()
+    return {'__name__': '__repl__',
+            **{tool: g[tool] for tool in tools}}
+
+
 # All_In[session_id] contains a list of str, like IPython In
 sessions_In: defaultdict[str, list[str]] = defaultdict(list)
 # All_Out[session_id] contains a dict of prompt number -> return val
 # like IPython Out
 sessions_Out: defaultdict[str, dict[int, str]] = defaultdict(dict)
+sessions_globals: defaultdict[str, dict] = defaultdict(repl_globals)
 
 
 @defslimefun
@@ -183,7 +192,7 @@ def eval(code, session_id):
 
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            result = python_eval(code, globals(), ai=True)
+            result = python_eval(code, sessions_globals[session_id], ai=True)
     except ResponseComplete as exc:
         response = exc.message
     except SyntaxError as e:

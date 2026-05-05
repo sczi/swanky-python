@@ -35,7 +35,7 @@ glob(pattern: str, path=".") -> list[str]
 - Use this function when you need to find files by name patterns
 
 read(path_or_paths, offset=1, limit=2000) -> None
-- use this to bring files into context
+- use this to bring files into context, DO NOT use Path.read_text
 - the file or files are printed to stdout wrapped in a <file_contents> tags
 - path_or_paths can be an absolute path, or relative to the current directory,
 or a list of paths (so you can use the result of glob() here)
