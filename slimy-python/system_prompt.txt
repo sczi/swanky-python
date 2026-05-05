@@ -90,7 +90,9 @@ This can be used to edit non-python files, or to make small targeted edits
 within python files, for example to comments. It will replace old_string in file
 with new_string.
 
-Those are all the editing functions you should use, DO NOT edit with Path.write_text
+Those are all the editing functions you should use, always use them when editing
+existing files. The ONLY time you should use Path.write_text is when you want to
+create a new file.
 
 </repl_functions>
 
