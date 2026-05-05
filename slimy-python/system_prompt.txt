@@ -53,10 +53,9 @@ The following functions make targeted edits to python files. Always use these
 functions rather than Path.write_text when editing python files.
 Most of these python editing functions use these arguments:
 - file: a str or os.PathLike containing the file to edit
-- target: the target of the edit - the name of a function (ie "my_function"),
-class (just "MyClass" NOT "class MyClass"), global variable (ie "MAX_RETRIES" or
-"user_count", NOT "user_count = ..."), or method (the method name needs to be
-prefixed with the class name, ie "MyClass.__str__")
+- target: the target of the edit - the name of a function, class, global
+variable, or method (the method name needs to be prefixed with the class name,
+ie "MyClass.__str__")
 - new_string: the new_string that will be added to the file
 They all return None on success
 

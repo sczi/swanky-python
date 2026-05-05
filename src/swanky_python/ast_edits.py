@@ -236,7 +236,23 @@ def add_imports(file, new_string):
 # Finding targets
 # ----------------------------
 
+def _normalize_target(target: str) -> str:
+    target = target.strip()
+
+    assignment_match = re.match(r"^([A-Za-z_]\w*)\s*=(?!=).*$", target)
+    if assignment_match:
+        return assignment_match.group(1)
+
+    class_match = re.match(r"^(?:class\s+)?([A-Za-z_]\w*)\s*:?\s*$", target)
+    if class_match:
+        return class_match.group(1)
+
+    return target
+
+
 def _find_function_target(module: ast.Module, target: str):
+    target = target.strip()
+
     if "." in target:
         class_name, method_name = _split_class_target(target)
         cls = _find_class(module, class_name)
@@ -255,6 +271,8 @@ def _find_function_target(module: ast.Module, target: str):
 
 
 def _find_replace_target(module: ast.Module, target: str):
+    target = _normalize_target(target)
+
     if "." in target:
         return _find_function_target(module, target)
 
@@ -262,6 +280,8 @@ def _find_replace_target(module: ast.Module, target: str):
 
 
 def _find_module_target(module: ast.Module, target: str):
+    target = _normalize_target(target)
+
     if "." in target:
         raise TargetNotFound(f"Expected a module-level target, got: {target}")
 
@@ -277,6 +297,8 @@ def _find_module_target(module: ast.Module, target: str):
 
 
 def _find_class(module: ast.Module, class_name: str):
+    class_name = _normalize_target(class_name)
+
     for node in module.body:
         if isinstance(node, ast.ClassDef) and node.name == class_name:
             return node
@@ -286,9 +308,10 @@ def _find_class(module: ast.Module, class_name: str):
 
 def _split_class_target(target: str):
     parts = target.split(".")
-    if len(parts) != 2 or not all(parts):
+    if len(parts) != 2 or not all(part.strip() for part in parts):
         raise ValueError(f"Expected target like 'Class.method', got: {target!r}")
-    return parts[0], parts[1]
+
+    return _normalize_target(parts[0]), parts[1].strip()
 
 
 def _assignment_has_name(node: ast.AST, name: str) -> bool:
