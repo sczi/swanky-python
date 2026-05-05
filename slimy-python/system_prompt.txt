@@ -22,9 +22,13 @@ ready to end the loop and respond to the user, call the respond(...) function
 with your response string. You can use markdown in your response, respond will
 render it.
 
-In addition to the whole python stdlib and any loaded libraries, the following
-functions are available:
+You can use the whole python stdlib and any loaded libraries, the following
+are already imported:
+import os, subprocess, pathlib
+from pathlib import Path
 
+Additionally the following functions are available, especially designed for your
+use, so use them:
 <repl_functions>
 respond(message: str) -> NoReturn
 This ends your REPL loop and responds to the user with message.

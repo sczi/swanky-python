@@ -2,6 +2,7 @@ import contextlib
 import html
 import io
 import os
+import pathlib  # noqa: F401
 import shutil
 import subprocess
 import sys
@@ -12,9 +13,9 @@ from pathlib import Path
 from typing import Iterable, NoReturn
 
 from . import swank_common
+from .ast_edits import (add_after, add_before, add_imports,  # noqa: F401
+                        add_method, delete, replace, replace_function_body)
 from .swank_common import defslimefun, dict_to_alist, python_eval, repr
-from .ast_edits import (replace_function_body, replace, add_method,  # noqa: F401
-                        add_before, add_after, delete, add_imports)
 
 FDFIND = shutil.which("fd") or shutil.which("fdfind")
 RIPGREP = shutil.which("rg")
@@ -160,7 +161,8 @@ def edit(file, old_string, new_string):
 
 def repl_globals():
     tools = ('respond', 'glob', 'read', 'grep', 'edit', 'replace_function_body',
-             'replace', 'add_method', 'add_before', 'add_after', 'delete', 'add_imports')
+             'replace', 'add_method', 'add_before', 'add_after', 'delete',
+             'add_imports', 'os', 'subprocess', 'pathlib', 'Path')
     g = globals()
     return {'__name__': '__repl__',
             **{tool: g[tool] for tool in tools}}
