@@ -138,6 +138,26 @@ def grep(
     print("</grep_results>")
 
 
+def edit(file, old_string, new_string):
+    with open(file, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    count = content.count(old_string)
+
+    if count == 0:
+        raise Exception("old_string not found in file")
+
+    if count > 1:
+        raise Exception(
+            "Found multiple matches for old_string. Provide more surrounding lines in old_string to identify the correct match."
+        )
+
+    updated_content = content.replace(old_string, new_string, 1)
+
+    with open(file, "w", encoding="utf-8") as f:
+        f.write(updated_content)
+
+
 # All_In[session_id] contains a list of str, like IPython In
 sessions_In: defaultdict[str, list[str]] = defaultdict(list)
 # All_Out[session_id] contains a dict of prompt number -> return val
