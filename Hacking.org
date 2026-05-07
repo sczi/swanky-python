@@ -242,6 +242,43 @@ add annotation-function for docstrings for python files and the slime-help buffe
   uses AI to generate values for variables to make it easy to eval code within
   any context of a program
 - [[https://github.com/marimo-team/marimo-pair][marimo pair: Drop agents inside running marimo notebook sessions]]
+- see https://github.com/dirac-run/dirac
+  + what ast stuff does it provide?
+  + what does it do for context curation?
+- [[https://arxiv.org/abs/2512.24601][Recursive Language Models]]
+  treats input as variable in python repl, optionally queries subagents on parts
+  of context, performs better on ultra long context
+- [[https://geometricagi.github.io/2026/04/02/ast-edits.html][AST Edits: The Code Editing Format Nobody Uses | Geometric]]
+  + [[https://github.com/Instagram/LibCST][GitHub - Instagram/LibCST: A concrete syntax tree parser and serializer libra...]]
+- [[https://blog.can.ac/2026/02/12/the-harness-problem/][I Improved 15 LLMs at Coding in One Afternoon. Only the Harness Changed. | Ca...]]
+  other benchmarks don't find improvement from hashline
+*** CodeAct / code only
+I tried making a code only agent, in the experimental-ai branch, it performed
+worse. LLM have been trained so much on tool calls, they seem to do better with
+a couple basic tools for gathering context (read, grep, glob) and for editing
+(edit), than performing those actions through code
+
+Openhands CodeAct since 2.1 also is using tool calls, has an edit tool,
+task_tracker tool etc, pretty much identical to claude code tools. really they
+only have minor differences in system prompt and tool descriptions, I'm not sure
+if their better benchmark on swe-bench than claude code was just a lucky run
+- [[https://github.com/huggingface/smolagents][GitHub - huggingface/smolagents: 🤗 smolagents: a barebones library for agents...]]
+  + [[https://github.com/huggingface/smolagents/issues/1956][also found tool calls work better]]
+- [[https://news.ycombinator.com/item?id=46674416][The Code-Only Agent | Hacker News]]
+  also has comment saying since mid 2025 models are performing better with a
+  small set of tools than with just code
+- [[https://arxiv.org/abs/2402.01030][codeact]]
+- [[https://docs.symbolica.ai/concepts/how-it-works][How It Works - Agentica SDK]]
+- [[https://www.reddit.com/r/LocalLLaMA/comments/1rrisqn/i_was_backend_lead_at_manus_after_building_agents/?rdt=39952][I was backend lead at Manus. After building agents for 2 years, I stopped using function calling entirely. Here's what I use instead. (unix cli)]]
+- [[https://lucumr.pocoo.org/2025/8/18/code-mcps/][Your MCP Doesn’t Need 30 Tools: It Needs Code | Armin Ronacher's Thoughts and...]]
+- [[https://github.com/jacobsparts/agentlib][GitHub - jacobsparts/agentlib: A simple framework for building agents.]]
+  + [[https://news.ycombinator.com/item?id=46553274][Seems everyone is working on the same things these days. I built a persistent...]]
+- [[https://openhands.dev/blog/openhands-codeact-21-an-open-state-of-the-art-software-development-agent][OpenHands CodeAct 2.1: An Open, State-of-the-Art Software Development AgentNo...]]
+- [[https://www.anthropic.com/engineering/code-execution-with-mcp][Code execution with MCP: building more efficient AI agents \ Anthropic]]
+- [[https://blog.cloudflare.com/code-mode/][Code Mode: the better way to use MCP]]
+- [[https://lucumr.pocoo.org/2025/7/3/tools/][Tools: Code Is All You Need | Armin Ronacher's Thoughts and Writings]]
+- [[https://walters.app/blog/composing-apis-clis][The best code is no code: composing APIs and CLIs in the era of LLMs]]
+
 ** take stuff from [[https://github.com/jorgenschaefer/elpy][elpy]]
 ** exceptions
 - improve support for chained exceptions
