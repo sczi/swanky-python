@@ -62,9 +62,10 @@ class Backtrace:
 # mapping of thread id to backtrace info
 backtraces: dict[int, Backtrace] = {}
 
-repr = reprlib.Repr(maxtuple=500, maxlist=1000, maxarray=1000,
-                    maxdict=1000, maxfrozenset=1000, maxdeque=1000,
-                    maxstring=1000, maxlong=1000, maxother=1000).repr
+repr = reprlib.Repr(maxtuple=100, maxlist=100, maxarray=100,
+                    maxdict=100, maxfrozenset=100, maxdeque=100,
+                    maxstring=100, maxlong=100, maxother=100,
+                    indent=2).repr
 
 
 def safe_str(obj):
