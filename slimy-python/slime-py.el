@@ -255,9 +255,20 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (advice-add 'slime-qualify-cl-symbol-name :override #'identity)
 
+(defun slime-py--run-fun-restricted-to-repl-input (fun)
+  "Return a function that will narrow to the current repl input and then run FUN."
+  (lambda ()
+    (interactive)
+    (save-restriction
+      (when (derived-mode-p 'slime-repl-mode)
+        (narrow-to-region slime-repl-input-start-mark (point)))
+      (if (interactive-form fun)
+          (call-interactively fun)
+        (funcall fun)))))
+
 (setopt slime-help-parse-docstrings nil
         slime-company-after-completion nil
-        slime-operator-before-point-function 'python-info-current-symbol
+        slime-operator-before-point-function (slime-py--run-fun-restricted-to-repl-input #'python-info-current-symbol)
         slime-star-display-eval-result-in-buffer t
         slime-help-package-format "This is a Python module with %d identifiers."
         slime-help-system-format "This is a Python package distribution with %d dependencies."
@@ -329,16 +340,6 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   (insert "\n")
   (slime-py--repl-indent-line))
 (advice-add 'slime-repl-newline-and-indent :override 'slime-py--repl-newline-and-indent)
-
-(defun slime-py--run-fun-restricted-to-repl-input (fun)
-  "Return a function that will narrow to the current repl input and then run FUN."
-  (lambda ()
-    (interactive)
-    (save-restriction
-      (narrow-to-region slime-repl-input-start-mark (point))
-      (if (interactive-form fun)
-          (call-interactively fun)
-        (funcall fun)))))
 
 (defun slime-py--repl-indent-line ()
   "Indent current repl input line."
