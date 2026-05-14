@@ -319,7 +319,7 @@ def import_module(module):
         importlib.import_module(module)
 
 
-def python_eval(string, globals=None, locals=None, *, filename=None):
+def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
     global last_result
     io_output = ""
 
@@ -331,7 +331,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
     if not locals:
         locals = globals
     globals['__swank_presentations__'] = presentations
-    globals['_'] = last_result
+    if not ai:
+        globals['_'] = last_result
     old_objects = all_old_objects[globals['__name__']]
     for name, obj in globals.items():
         try:
@@ -364,15 +365,20 @@ def python_eval(string, globals=None, locals=None, *, filename=None):
             ast.copy_location(global_decl, body[0])
             body.insert(0, global_decl)
 
-    with redirect_io():
-        exec(compile(parsed, filename, 'exec'), globals, locals)
+    source = compile(parsed, filename, 'exec')
+    if ai:
+        exec(source, globals, locals)
+    else:
+        with redirect_io():
+            exec(source, globals, locals)
 
     result = globals['_'] if has_result else None
-    if result is not None:
-        last_result = result
-    else:
-        # set again immediately so completions on _ work correctly
-        globals['_'] = last_result
+    if not ai:
+        if result is not None:
+            last_result = result
+        else:
+            # set again immediately so completions on _ work correctly
+            globals['_'] = last_result
 
     def same_name(obj1, obj2):
         try:

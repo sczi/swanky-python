@@ -20,6 +20,12 @@ from .swank_common import (Abort, current_thread_id, filename_to_module_name,
                            request, swank_environment, swank_recv, swank_send,
                            swank_write_string, waiting_events)
 
+try:
+    from . import mcp_server
+    mcp_server_available = True
+except ImportError:
+    mcp_server_available = False
+
 sock = None
 repl_thread = repl_id = None
 interrupted_ids = set()
@@ -208,11 +214,18 @@ def start(port=0):
     port = sock.getsockname()[1]
     thread = Thread(target=swank_accept_connection, name="Swank", daemon=True)
     thread.start()
+
+    if mcp_server_available:
+        mcp_server.start_mcp()
+
     return thread, port
 
 
 def stop():
     sys.monitoring.free_tool_id(3)
+
+    if mcp_server_available:
+        mcp_server.stop_mcp()
 
     if sock:
         sock.close()
