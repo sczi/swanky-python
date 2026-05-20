@@ -237,7 +237,7 @@ the evalution request.
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoimport.mp4" controls></video>
 ** Integrated AI
 :PROPERTIES:
-:CUSTOM_ID:       10142bd2-0b23-479d-9d5b-d557f12c2a21
+:CUSTOM_ID: 10142bd2-0b23-479d-9d5b-d557f12c2a21
 :END:
 If the python package is installed with the =[all]= or =[ai]= optional dependencies,
 then swanky python will start an MCP server that currently contains one tool,
@@ -258,7 +258,7 @@ The default port of 8000 can be changed by setting the environment variable =SWA
 
 ** Remote Development
 :PROPERTIES:
-:CUSTOM_ID:       f25c24f5-1d09-44a7-a97b-00128654b23c
+:CUSTOM_ID: f25c24f5-1d09-44a7-a97b-00128654b23c
 :END:
 Set [[#e85974a9-289d-4f80-8b00-5bc7b3000fdc][~/.slime-secret]], add =slime-tramp= to =slime-contribs=, and add to your config:
 #+begin_src elisp
@@ -311,7 +311,7 @@ In the future I plan to integrate [[https://rope.readthedocs.io/en/latest/][rope
 * Security
 ** ~/.slime-secret
 :PROPERTIES:
-:CUSTOM_ID:       e85974a9-289d-4f80-8b00-5bc7b3000fdc
+:CUSTOM_ID: e85974a9-289d-4f80-8b00-5bc7b3000fdc
 :END:
 When the swanky python backend listens for a connection on TCP, the first
 message it receives needs to contain the contents of =~/.slime-secret=
@@ -361,7 +361,7 @@ decided to build on top of slime rather than forking it.
 
 * Why SLIME?
 :PROPERTIES:
-:CUSTOM_ID:       84a20120-9241-432c-a2ca-84470ae9e56a
+:CUSTOM_ID: 84a20120-9241-432c-a2ca-84470ae9e56a
 :END:
 In its beginning, although developed for CL, SLIME was seen with the potential
 to support multiple languages, and basic proof-of-concept backends were written
