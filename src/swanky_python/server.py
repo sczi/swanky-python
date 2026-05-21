@@ -15,9 +15,10 @@ from sexpdata import Quoted, Symbol
 from . import (autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, refactor, rpc, swank, swank_common, swank_help,
                swank_repl, swank_trace_buffer, swank_trace_dialog)
-from .swank_common import (Abort, current_thread_id, filename_to_module_name,
-                           import_module, is_connected, msg_matches, pyname,
-                           request, swank_environment, swank_recv, swank_send,
+from .swank_common import (Abort, current_thread_id, defslimefun,
+                           filename_to_module_name, import_module,
+                           is_connected, msg_matches, pyname, request,
+                           swank_environment, swank_recv, swank_send,
                            swank_write_string, waiting_events)
 
 try:
@@ -29,6 +30,11 @@ except ImportError:
 sock = None
 repl_thread = repl_id = None
 interrupted_ids = set()
+
+
+@defslimefun
+def mcp_server_available_p():
+    return mcp_server_available
 
 
 def not_keyword(form):

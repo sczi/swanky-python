@@ -11,9 +11,10 @@ from typing import Any
 import uvicorn
 from authlib.deprecate import AuthlibDeprecationWarning
 from fastmcp import Context, FastMCP
+from fastmcp.server.middleware import Middleware, MiddlewareContext
 from pydantic import BaseModel, Field
 
-from .swank_common import python_eval, repr
+from .swank_common import defslimefun, python_eval, repr
 
 # needed to filter deprecation warning inside fastmcp jwt.py
 with warnings.catch_warnings():
@@ -47,8 +48,32 @@ class ExecutionResult(BaseModel):
     output: str = Field(description="stdout and stderr outputted by code")
 
 
+class OpencodeContextMiddleware(Middleware):
+    async def on_call_tool(self, context: MiddlewareContext, call_next):
+        args = context.message.arguments
+
+        session_id = args.pop("_opencode_session_id", None)
+
+        if session_id is not None:
+            ctx = context.fastmcp_context
+            await ctx.set_state("opencode_session_id", session_id, serializable=False)
+
+        return await call_next(context)
+
+
+mcp.add_middleware(OpencodeContextMiddleware())
+
+
+def python_eval_with_output(code, globals):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        result = python_eval(code, globals=globals, ai=True)
+    return result, output.getvalue()
+
+
+
 @mcp.tool
-def execute_python(code: str, ctx: Context) -> ExecutionResult:
+async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     """Execute Python code within the persistent python process of the
     application you are helping to develop.
 
@@ -62,21 +87,22 @@ def execute_python(code: str, ctx: Context) -> ExecutionResult:
         result: repr of the result of the last expression in code
         output: stdout and stderr outputted by code
     """
-
-    output = io.StringIO()
-    session_id = ctx.session_id
+    session_id = await ctx.get_state("opencode_session_id") or ctx.session_id
 
     globals = _globals_for_session(session_id)
     previous_result = globals.get("_")
 
-    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-        result = python_eval(code, globals=globals, ai=True)
+    result, output = await asyncio.to_thread(
+        python_eval_with_output,
+        code,
+        globals
+    )
 
     if result is None:
         globals["_"] = previous_result
 
     return ExecutionResult(result=repr(result),
-                           output=output.getvalue())
+                           output=output)
 
 
 def _run_mcp():
@@ -113,6 +139,7 @@ def start_mcp():
                      daemon=True).start()
 
 
+@defslimefun
 def stop_mcp():
     if _mcp_server is not None:
         _mcp_server.should_exit = True

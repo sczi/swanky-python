@@ -321,7 +321,6 @@ def import_module(module):
 
 def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
     global last_result
-    io_output = ""
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",

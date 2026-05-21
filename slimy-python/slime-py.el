@@ -247,6 +247,23 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (advice-add 'slime-start-lisp :around #'slime-py--start-lisp-no-tty)
 
+(defconst slime-py--dir (file-name-directory load-file-name))
+
+(defun slime-py--install-opencode--plugin ()
+  "Install opencode plugin needed for Swanky Python MCP to work."
+  (when (slime-eval '(server:mcp-server-available-p))
+    (let ((plugin-path (expand-file-name "~/.config/opencode/plugins/inject-mcp-context.ts")))
+      (unless (file-exists-p plugin-path)
+        (if (y-or-n-p
+             "Swanky Python MCP requires an opencode plugin to function, install it? ")
+            (let ((plugin-src (expand-file-name "inject-mcp-context.ts" slime-py--dir)))
+              (make-directory (file-name-directory plugin-path) t)
+              (copy-file plugin-src plugin-path))
+          (message "Required opencode plugin not installed: inject-mcp-context.ts")
+          (slime-eval-async '(mcp-server:stop-mcp)))))))
+
+(add-hook 'slime-connected-hook 'slime-py--install-opencode--plugin)
+
 (defun slime-py-toggle-threads-tasks ()
   "Switch the slime-list-threads view between threads and async tasks."
   (interactive)
@@ -643,8 +660,6 @@ j888888888888888888888888888888888888888'  8888888888888
                        (line-beginning-position) (line-end-position)
                        'face yellow)))
              (insert "\n"))))
-
-(defconst slime-py--dir (file-name-directory load-file-name))
 
 (defun slime-py-snake ()
   "Draw random ascii snake."
