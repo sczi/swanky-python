@@ -1,6 +1,20 @@
 from .swank_common import defslimefun, get_jedi, jedilock
+from .rpc import background_message
 
 completions = []
+
+
+# work around https://github.com/davidhalter/jedi/issues/1990
+# when that issue is fixed, remove this
+def _jedi_safe_complete(jedi_object, position, **kwargs):
+    try:
+        return jedi_object.complete(*position, **kwargs)
+    except AttributeError as e:
+        if 'with_generics' not in str(e):
+            raise
+
+        background_message('Awaiting fix for Jedi #1990: completions unavailable for this expression')
+        return []
 
 
 @defslimefun('swank')
@@ -16,7 +30,7 @@ def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     global completions
 
     j, position = get_jedi()
-    completions = j.complete(*position, fuzzy=True)
+    completions = _jedi_safe_complete(j, position, fuzzy=True)
 
     if limit:
         completions = completions[:limit]
@@ -44,7 +58,7 @@ def basic_completions(_string, _package):
     global completions
 
     j, position = get_jedi()
-    completions = j.complete(*position)
+    completions = _jedi_safe_complete(j, position)
 
     return [(completion.name, completion.type)
             for completion in completions]

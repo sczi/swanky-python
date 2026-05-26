@@ -36,6 +36,11 @@ def y_or_n_p(question):
     return bool(wait_for_event([Symbol(':emacs-return'), request.thread, tag_id, Any])[3])
 
 
+def background_message(message):
+    """Show message in emacs."""
+    swank_send([Symbol(':background-message'), message])
+
+
 def inspector_reinspect(parts):
     """Refresh the inspector in emacs with parts."""
     emacs_rpc('slime-py--inspector-reinspect', parts)
