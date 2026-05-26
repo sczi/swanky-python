@@ -4,6 +4,7 @@ import io
 import logging
 import os
 import threading
+import traceback
 import warnings
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,7 @@ def seed_autodebug_context(session_id, thread_id):
 class ExecutionResult(BaseModel):
     result: str = Field(description="repr of the result of the last expression in code")
     output: str = Field(description="stdout and stderr outputted by code")
+    error: bool = Field(description="whether an exception was raised when executing code")
 
 
 class OpencodeContextMiddleware(Middleware):
@@ -96,23 +98,33 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     Returns:
         result: repr of the result of the last expression in code
         output: stdout and stderr outputted by code
+        error: true if an exception was raised while executing code, if so the traceback is in output
     """
     session_id = await ctx.get_state("opencode_session_id") or ctx.session_id
 
     globals = _globals_for_session(session_id)
     previous_result = globals.get("_")
 
-    result, output = await asyncio.to_thread(
-        python_eval_with_output,
-        code,
-        globals
-    )
+    try:
+        result, output = await asyncio.to_thread(
+            python_eval_with_output,
+            code,
+            globals
+        )
+    except Exception:
+        globals["_"] = previous_result
+        return ExecutionResult(
+            result=repr(None),
+            output=traceback.format_exc(),
+            error=True,
+        )
 
     if result is None:
         globals["_"] = previous_result
 
     return ExecutionResult(result=repr(result),
-                           output=output)
+                           output=output,
+                           error=False)
 
 
 def _run_mcp():

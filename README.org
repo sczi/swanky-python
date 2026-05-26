@@ -256,6 +256,9 @@ opencode, add to opencode.json:
 #+end_src
 The default port of 8000 can be changed by setting the environment variable =SWANKY_PYTHON_MCP_PORT=
 
+After restarting Swanky Python, you will also need to restart OpenCode.
+Otherwise OpenCode will be using a =MCP-Session-Id= that is no longer valid.
+
 ** Remote Development
 :PROPERTIES:
 :CUSTOM_ID: f25c24f5-1d09-44a7-a97b-00128654b23c
