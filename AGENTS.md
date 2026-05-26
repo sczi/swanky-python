@@ -16,7 +16,7 @@ emacs process to perform introspection, find information about functions, values
 of variables etc. Use it to run and verify that code you write is working
 correctly.
 
-## Verification Commands
+# Verification Commands
 
 DO NOT compile files to check for warnings. After you are finished you will be
 presented all warnings and errors from emacs' flycheck, including compiler
@@ -27,3 +27,7 @@ and you will be notified if any failed.
 DO use `emacs_eval_elisp` when editing elisp, and `swanky_python_execute_python`
 when editing python, to perform runtime verification that the code you edited
 works as expected.
+
+# Tests
+
+pytest is used, tests are in `tests/`

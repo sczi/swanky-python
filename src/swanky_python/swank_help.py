@@ -97,7 +97,8 @@ def get_type_hints(cls):
             stubs = get_stub_names(c.__module__)
             if stubs:
                 if name_info := stubs.get(c.__qualname__):
-                    all_child_nodes.append(name_info.child_nodes)
+                    if name_info.child_nodes:
+                        all_child_nodes.append(name_info.child_nodes)
 
     return {name: ast_type(name_info) for name, name_info in ChainMap(*all_child_nodes).items()
             if ast_type(name_info)}
