@@ -112,6 +112,7 @@ then eval defun (or optionally another function) at mark"
 
 (after! slime
   (map! (:map sldb-mode-map
+         :n "A" #'slime-py-autodebug
          :n "r" #'slime-py-set-repl-to-frame
          :n "o" #'sldb-show-source
          :n "B" nil

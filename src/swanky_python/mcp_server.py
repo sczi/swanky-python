@@ -14,7 +14,8 @@ from fastmcp import Context, FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from pydantic import BaseModel, Field
 
-from .swank_common import defslimefun, python_eval, repr
+from . import ai
+from .swank_common import backtraces, defslimefun, python_eval, repr
 
 # needed to filter deprecation warning inside fastmcp jwt.py
 with warnings.catch_warnings():
@@ -43,6 +44,16 @@ def _globals_for_session(session_id: str) -> dict[str, Any]:
     return _session_globals.setdefault(session_id, {"__name__": f"__mcp_{session_id}__"})
 
 
+@defslimefun
+def seed_autodebug_context(session_id, thread_id):
+    """Seed SESSION_ID globals with debugger context for THREAD_ID."""
+    frames = backtraces[thread_id].frames
+
+    globals = _globals_for_session(session_id)
+    globals['frame_locals'] = [frame.f_locals for frame in frames]
+    globals['frame_source'] = lambda id: ai.frame_source(frames[id])
+
+
 class ExecutionResult(BaseModel):
     result: str = Field(description="repr of the result of the last expression in code")
     output: str = Field(description="stdout and stderr outputted by code")
@@ -69,7 +80,6 @@ def python_eval_with_output(code, globals):
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         result = python_eval(code, globals=globals, ai=True)
     return result, output.getvalue()
-
 
 
 @mcp.tool

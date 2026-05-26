@@ -15,7 +15,6 @@ from sexpdata import Symbol
 from . import server
 from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
-from .server import send_result
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, is_connected,
@@ -280,7 +279,7 @@ def restart(func):
                     case 3:
                         raise
                     case 4 | 'abort':
-                        send_result({'abort': repr(e)})
+                        server.send_result({'abort': repr(e)})
                         _thread.exit()
         else:
             return func(*args, **kwargs)
