@@ -411,7 +411,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
             continue
 
     from . import inspector
-    if getattr(inspector.inspector_state, 'autorefresh', False):
+    if not ai and getattr(inspector.inspector_state, 'autorefresh', False):
         inspector.reinspect()
     return result
 
