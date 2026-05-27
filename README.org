@@ -261,7 +261,8 @@ Otherwise OpenCode will be using a =MCP-Session-Id= that is no longer valid.
 *** AI Commands
 - =slime-py-autodebug=
   When in an exception buffer, this will launch an opencode session that will
-  debug the error and propose a fix.
+  debug the error and propose a fix. With a prefix argument it will prompt for
+  what model and variant to use.
 
 ** Remote Development
 :PROPERTIES:

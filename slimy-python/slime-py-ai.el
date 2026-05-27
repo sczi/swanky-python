@@ -27,7 +27,7 @@
   slime-py--mcp-server-available)
 
 (defun slime-py--mcp-cleanup-session (id)
-  "Cleanup python references when opencode session is deleted."
+  "Cleanup python references when opencode session ID is deleted."
   (when (slime-connected-p)
     (slime-eval-async `(mcp-server:cleanup-session ,id))))
 
@@ -40,9 +40,10 @@
                 opencode-session-agents)
       (user-error "No opencode plan agent found")))
 
-(defun slime-py-autodebug ()
-  "Create a plan-mode opencode session to diagnose the current SLDB exception."
-  (interactive)
+(defun slime-py-autodebug (prefix)
+  "Create a plan-mode opencode session to diagnose the current SLDB exception.
+If called with PREFIX, will prompt for the model and variant to use."
+  (interactive "P")
   (unless (derived-mode-p 'sldb-mode)
     (user-error "Run this command from an SLDB backtrace buffer"))
   (unless (numberp slime-current-thread)
@@ -59,6 +60,9 @@
                      (let ((buffer (opencode-open-session session)))
                        (with-current-buffer buffer
                          (setq opencode-session-agent (slime-py--opencode-plan-agent))
+                         (when prefix
+                           (opencode-select-model)
+                           (opencode-select-variant))
                          (insert prompt)
                          (comint-send-input)))))))))
 
