@@ -78,8 +78,8 @@ def safe_str(obj):
 def safe_signature(obj):
     try:
         return str(inspect.signature(obj))
-    except ValueError:
-        return obj.__text_signature__
+    except (TypeError, ValueError):
+        return getattr(obj, '__text_signature__', None)
 
 
 def is_connected():

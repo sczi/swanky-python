@@ -100,6 +100,17 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
         output: stdout and stderr outputted by code
         error: true if an exception was raised while executing code, if so the traceback is in output
     """
+    # the model can get confused seeing this argument and start trying to pass
+    # it as part of code
+    # hopefully opencode #28225 or similar is implemented, allowing us a way to
+    # pass the session id in a cleaner way without the model seeing it
+    if '_opencode_session_id=' in code:
+        return ExecutionResult(
+            result=repr(None),
+            output="DO NOT try to pass in _opencode_session_id, "
+            "it is added to the tool arguments automatically",
+            error=True
+        )
     session_id = await ctx.get_state("opencode_session_id") or ctx.session_id
 
     globals = _globals_for_session(session_id)
