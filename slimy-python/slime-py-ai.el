@@ -12,6 +12,7 @@
 ;;; Code:
 
 (require 'slime)
+(require 'slime-repl)
 (require 'opencode)
 (require 'seq)
 
@@ -65,6 +66,17 @@ If called with PREFIX, will prompt for the model and variant to use."
                            (opencode-select-variant))
                          (insert prompt)
                          (comint-send-input)))))))))
+
+(defun slime-py-set-repl-to-opencode-session ()
+  "Set the repl to the globals used for the current OpenCode session.
+Use slime-repl-pop-package to restore the previous package."
+  (interactive)
+  (unless (derived-mode-p 'opencode-session-mode)
+    (user-error "Not in an OpenCode session"))
+  (let ((original-package (slime-lisp-package)))
+    (slime-repl-set-package (format "OpenCode [%s]" opencode-session-id))
+    (slime-switch-to-output-buffer)
+    (push original-package slime-repl-package-stack)))
 
 (defun slime-py--install-opencode--plugin ()
   "Install opencode plugin needed for Swanky Python MCP to work."

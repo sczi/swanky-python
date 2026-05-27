@@ -253,6 +253,9 @@ def pydict():
         if m := re.fullmatch(r"[\w.]+ \[frame (\d+) in thread (\d+)\]", request.module):
             frame = backtraces[int(m[2])].frames[int(m[1])]
             return [frame.f_globals, frame.f_locals]
+        elif m := re.fullmatch(r"OpenCode \[(\w+)\]", request.module):
+            from . import mcp_server
+            return [mcp_server._globals_for_session(m[1]), None]
         else:
             return [sys.modules[request.module].__dict__, None]
     except KeyError:

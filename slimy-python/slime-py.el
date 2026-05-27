@@ -371,7 +371,8 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (defun slime-py--repl-set-package (_package)
   "Get python modulename for current filename, to use as default choice."
-  (interactive (list (let* ((p (slime-eval `(swank::guess-package ,(slime-current-package))))
+  (interactive (list (let* ((p (ignore-errors
+                                 (slime-eval `(swank::guess-package ,(slime-current-package)))))
                             (p (and (not (equal p (slime-lisp-package))) p)))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
