@@ -78,6 +78,18 @@ Use slime-repl-pop-package to restore the previous package."
     (slime-switch-to-output-buffer)
     (push original-package slime-repl-package-stack)))
 
+(defun slime-py--opencode-logo (oldfun)
+  "Use `slime-py-repl-banner' when slime is connected.
+Calls OLDFUN when slime isn't connected."
+  (declare-function slime-py-repl-banner "slime-py")
+  (if (slime-connected-p)
+      (opencode--output (with-temp-buffer
+                          (slime-py-repl-banner)
+                          (buffer-string)))
+    (funcall oldfun)))
+
+(advice-add 'opencode-insert-logo :around 'slime-py--opencode-logo)
+
 (defun slime-py--install-opencode--plugin ()
   "Install opencode plugin needed for Swanky Python MCP to work."
   (when (slime-py--mcp-server-available-p)
