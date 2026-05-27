@@ -45,7 +45,7 @@ def _format_frames(frames):
 def autodebug_prompt():
     """Return prompt and context for an AI autodebugging session."""
     backtrace = backtraces[request.thread]
-    exception_description = debugger.debugger_condition_for_emacs(None)
+    exception_description = debugger.debugger_condition_for_emacs()
     frames = backtrace.frames
     return f"""Diagnose this Python exception. Identify the root cause and plan a fix.
 

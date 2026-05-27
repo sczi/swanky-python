@@ -29,24 +29,25 @@ restarts_for_thread: dict[int, Queue] = {}
 
 
 @defslimefun('swank')
-def debugger_info_for_emacs(start, end, restarts=None, chained=None):
-    return [debugger_condition_for_emacs(chained),
+def debugger_info_for_emacs(start, end, restarts=None):
+    return [debugger_condition_for_emacs(),
             restarts or [['abort', "Exit debugger, returning to top level."]],
             backtrace(start, end),
             [request.id]]
 
 
-def debugger_condition_for_emacs(chained):
-    exception = backtraces[request.thread].exception
+def debugger_condition_for_emacs():
+    backtrace = backtraces[request.thread]
+    exception = backtrace.exception
     if isinstance(exception, SyntaxError):
         msg = f'''  File "{exception.filename}", line {exception.lineno}
     {exception.text}{" " * (3 + exception.offset)}^
 {exception.msg}'''
     else:
         msg = str(exception)
-        if chained:
+        if backtrace.chained:
             msg += "\n"
-            for e in chained:
+            for e in backtrace.chained:
                 msg += f"\nCaused: {e}"
 
     return [msg, f"   [Exception of type {type(exception).__name__}"
@@ -99,10 +100,10 @@ def start_debugger(exception, native_id, frames, restarts=None, chained=None):
     request.thread = native_id
     if not hasattr(request, 'id'):
         request.id = None
-    backtraces[request.thread] = Backtrace(exception, frames, request.id)
+    backtraces[request.thread] = Backtrace(exception, frames, request.id, chained)
 
     swank_send([Symbol(':debug'), request.thread, 1,
-                *debugger_info_for_emacs(0, initial_frame_count, restarts=restarts, chained=chained)])
+                *debugger_info_for_emacs(0, initial_frame_count, restarts=restarts)])
     swank_send([Symbol(':debug-activate'), request.thread, 1, None])
 
 

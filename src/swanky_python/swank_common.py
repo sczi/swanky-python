@@ -57,6 +57,7 @@ class Backtrace:
     exception: Exception
     frames: list[FrameType]
     id: int
+    chained: list[BaseException] | None
 
 
 # mapping of thread id to backtrace info
