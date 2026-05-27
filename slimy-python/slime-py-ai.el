@@ -26,6 +26,13 @@
           (slime-eval '(server:mcp-server-available-p))))
   slime-py--mcp-server-available)
 
+(defun slime-py--mcp-cleanup-session (id)
+  "Cleanup python references when opencode session is deleted."
+  (when (slime-connected-p)
+    (slime-eval-async `(mcp-server:cleanup-session ,id))))
+
+(add-hook 'opencode-session-deleted-functions 'slime-py--mcp-cleanup-session)
+
 (defun slime-py--opencode-plan-agent ()
   "Return the plan agent for the current opencode session buffer."
   (or (seq-find (lambda (agent)

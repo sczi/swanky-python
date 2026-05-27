@@ -46,6 +46,11 @@ def _globals_for_session(session_id: str) -> dict[str, Any]:
 
 
 @defslimefun
+def cleanup_session(session_id: str):
+    _session_globals.pop(session_id, None)
+
+
+@defslimefun
 def seed_autodebug_context(session_id, thread_id):
     """Seed SESSION_ID globals with debugger context for THREAD_ID."""
     frames = backtraces[thread_id].frames

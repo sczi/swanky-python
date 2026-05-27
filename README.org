@@ -258,6 +258,10 @@ The default port of 8000 can be changed by setting the environment variable =SWA
 
 After restarting Swanky Python, you will also need to restart OpenCode.
 Otherwise OpenCode will be using a =MCP-Session-Id= that is no longer valid.
+*** AI Commands
+- =slime-py-autodebug=
+  When in an exception buffer, this will launch an opencode session that will
+  debug the error and propose a fix.
 
 ** Remote Development
 :PROPERTIES:
