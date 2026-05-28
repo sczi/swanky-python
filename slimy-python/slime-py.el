@@ -663,7 +663,8 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
   (:license "GPL")
-  (:slime-dependencies slime-help slime-presentations sldb-source-eval slime-autodoc))
+  (:slime-dependencies slime-help slime-presentations sldb-source-eval
+                       slime-autodoc slime-media))
 
 (provide 'slime-py)
 ;;; slime-py.el ends here

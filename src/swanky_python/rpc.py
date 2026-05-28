@@ -1,3 +1,4 @@
+import base64
 import itertools
 from typing import Any
 
@@ -39,6 +40,21 @@ def y_or_n_p(question):
 def background_message(message):
     """Show message in emacs."""
     swank_send([Symbol(':background-message'), message])
+
+
+def write_image(type: str, data: bytes, string: str):
+    """
+    Display an image in emacs' slime REPL.
+
+    Args:
+        type: The type of the image — jpeg, png, etc
+        data: Binary image data
+        string: alternate text
+    """
+    swank_send([Symbol(':write-image'),
+                [{'type': Symbol(type),
+                  'data': base64.b64encode(data).decode()}],
+                string])
 
 
 def inspector_reinspect(parts):
