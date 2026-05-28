@@ -252,6 +252,16 @@ add annotation-function for docstrings for python files and the slime-help buffe
   + [[https://github.com/Instagram/LibCST][GitHub - Instagram/LibCST: A concrete syntax tree parser and serializer libra...]]
 - [[https://blog.can.ac/2026/02/12/the-harness-problem/][I Improved 15 LLMs at Coding in One Afternoon. Only the Harness Changed. | Ca...]]
   other benchmarks don't find improvement from hashline
+*** autodebug
+- [[https://openreview.net/forum?id=9HXfisrWl1&utm_source=chatgpt.com][DeepDebug: Fixing Python Bugs Using Stack Traces, Backtranslation, and Code S...]]
+- [[https://github.com/plasma-umass/ChatDBG][GitHub - plasma-umass/ChatDBG: ChatDBG - AI-assisted debugging. Uses AI to an...]]
+- [[https://huggingface.co/datasets/PELAB-LiU/JunoBench][JunoBench]]
+- [[https://github.com/soarsmu/bugsinpy][BugsInPy]]
+- [[https://github.com/acheshkov/pytracebugs][pytracebugs]]
+- [[https://github.com/dessertlab/PyResBugs][PyResBugs]]
+- [[https://github.com/ncusi/HaPy-Bug][HaPy-Bug - Human Annotated Python Bug Resolution Dataset]]
+- [[https://arxiv.org/html/2506.13824v1][MLDebugging: Towards Benchmarking Code Debugging Across Multi-Library Scenarios]]
+- Tests4Py
 *** CodeAct / code only
 I tried making a code only agent, in the experimental-ai branch, it performed
 worse. LLM have been trained so much on tool calls, they seem to do better with
