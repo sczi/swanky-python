@@ -17,6 +17,7 @@
 (require 'slime-autodoc)
 (require 'slime-help)
 (require 'slime-presentations)
+(require 'slime-py-common)
 (require 'transient)
 
 (when (require 'opencode nil t)
@@ -62,14 +63,6 @@
   (interactive)
   (slime-py--eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
 
-(defun slime-py--beginning-of-decorators ()
-  "Navigate to the start of a group of decorators."
-  (unless (bobp)
-    (forward-line -1)
-    (while (eq ?@ (char-after))
-      (forward-line -1))
-    (forward-line)))
-
 (defun slime-py--eval-defun ()
   "Eval the current function, including decorators at the start."
   (save-excursion
@@ -98,13 +91,7 @@
   "Eval the current class, including decorators at the start."
   (interactive)
   (save-excursion
-    ;; when python-nav-backward-up-list no longer moves point,
-    ;; then we should be at top level class definition
-    (beginning-of-line) ; python-nav-backward-up-list gets stuck inside quotes
-    (cl-do ((prev nil pos)
-            (pos (point) (point)))
-        ((eql prev pos))
-      (python-nav-backward-up-list))
+    (slime-py--goto-top-level-statement)
 
     (if (looking-at "class ")
         (progn
@@ -133,8 +120,8 @@
   "Restore the repl package when the backtrace is closed.
 THREAD identifies sldb buffer."
   (with-current-buffer (sldb-find-buffer thread)
-      (when slime-py-repl-original-package
-        (slime-repl-set-package slime-py-repl-original-package))))
+    (when slime-py-repl-original-package
+      (slime-repl-set-package slime-py-repl-original-package))))
 
 (advice-add 'sldb-exit :before 'slime-py--sldb-restore-repl-package-on-close)
 
@@ -250,8 +237,6 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (advice-add 'slime-start-lisp :around #'slime-py--start-lisp-no-tty)
 
-(defconst slime-py--dir (file-name-directory load-file-name))
-
 (defun slime-py-toggle-threads-tasks ()
   "Switch the slime-list-threads view between threads and async tasks."
   (interactive)
@@ -356,7 +341,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   :group 'slime-py)
 
 (custom-set-faces
-  '(slime-repl-input-face ((t ()))))
+ '(slime-repl-input-face ((t ()))))
 
 (defun slime-py--multiline-dots ()
   "Redraw dots to show indentation for multiline repl inputs."
@@ -427,7 +412,8 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   (defvar slime-company-major-modes)
   (defvar company-backends)
 
-  (slime-company-init)
+  (unless (memq 'slime-company-maybe-enable slime-mode-hook)
+    (slime-company-init))
   (add-to-list 'slime-company-major-modes 'python-mode)
   (add-to-list 'company-backends 'company-slime)
   ;; for doom emacs
@@ -571,8 +557,8 @@ If ALLP return all possible candidates."
               `(:annotation-function
                 ,(lambda (candidate)
                    (concat (make-string (+ 5 (- candidate-size
-                                             (length candidate)))
-                                      ?\s)
+                                                (length candidate)))
+                                        ?\s)
                            (cadr (assoc candidate candidates #'string=)))))))
         (completing-read (concat "Modules with " name ": ")
                          candidates nil t)))))
@@ -595,86 +581,6 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
   "Show the current global variables."
   (interactive)
   (slime-inspect "\"inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5\""))
-
-(defun slime-py-logo ()
-  "Draw ascii python logo."
-  (let ((logo "\
-                   _.gj8888888lkoz.,_
-                d888888888888888888888b,
-               j88P\"\"V8888888888888888888
-               888    8888888888888888888
-               888baed8888888888888888888
-               88888888888888888888888888
-                            8888888888888
-    ,ad8888888888888888888888888888888888  888888be,
-   d8888888888888888888888888888888888888  888888888b,
-  d88888888888888888888888888888888888888  8888888888b,
- j888888888888888888888888888888888888888  88888888888p,
-j888888888888888888888888888888888888888'  8888888888888
-8888888888888888888888888888888888888^\"   ,8888888888888
-88888888888888^'                        .d88888888888888
-8888888888888\"   .a8888888888888888888888888888888888888
-8888888888888  ,888888888888888888888888888888888888888^
-^888888888888  888888888888888888888888888888888888888^
- V88888888888  88888888888888888888888888888888888888Y
-  V8888888888  8888888888888888888888888888888888888Y
-   `\"^8888888  8888888888888888888888888888888888^\"'
-               8888888888888
-               88888888888888888888888888
-               8888888888888888888P\"\"V888
-               8888888888888888888    888
-               8888888888888888888baed88V
-                `^888888888888888888888^
-                  `'\"^^V888888888V^^'")
-        (blue '(:foreground "#4584b6" :weight bold))
-        (yellow '(:foreground "#ffde57" :weight bold)))
-    (cl-loop for line in (string-lines logo)
-             for lineno from 0
-             do (insert line)
-             (cond ((< lineno 7)
-                    (put-text-property
-                     (line-beginning-position) (line-end-position)
-                     'face blue))
-                   ((< lineno 20)
-                    (save-excursion
-                      (backward-word)
-                      (forward-whitespace -1)
-                      (put-text-property
-                       (line-beginning-position) (point)
-                       'face blue)
-                      (put-text-property
-                       (point) (line-end-position)
-                       'face yellow)))
-                   (t (put-text-property
-                       (line-beginning-position) (line-end-position)
-                       'face yellow)))
-             (insert "\n"))))
-
-(defun slime-py-snake ()
-  "Draw random ascii snake."
-  (thread-first
-    (with-temp-buffer
-      (insert-file-contents (expand-file-name "snakes.txt" slime-py--dir))
-      (buffer-string))
-    (string-split "\n\n")
-    seq-random-elt
-    insert)
-  (insert "\n"))
-
-(defun slime-py-repl-banner ()
-  "Draw something pretty before repl prompt."
-  (let ((start (point)))
-    (unless (bolp)
-      (insert "\n"))
-    (if (zerop (random 3))
-        (slime-py-logo)
-      (slime-py-snake))
-    (insert (slime-random-words-of-encouragement))
-    (let ((fill-column (cl-loop for line in (string-lines (buffer-string))
-                                maximize (length line))))
-      (center-line))
-    (insert "\n")
-    (add-text-properties start (point) '(field output))))
 
 (defun slime-py-add-to-pythonpath ()
   "Add the current buffer's directory to python's sys.path."

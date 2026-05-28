@@ -30,7 +30,7 @@ First install [[https://github.com/slime/slime][slime]], [[https://github.com/mm
 (package! slime-py
   :recipe (:host codeberg
            :repo "sczi/swanky-python"
-           :files ("slimy-python/slime-py.el")))
+           :files ("slimy-python/*.el")))
 #+end_src
 *** emacs configuration
 In your =init.el= add:
