@@ -533,6 +533,7 @@ def resolve_object_path(full_name):
     return None, None
 
 
+@defslimefun
 @jedilock
 def resolve_name(name):
     """Try to return (object, full_name) for partially or fully qualified name."""

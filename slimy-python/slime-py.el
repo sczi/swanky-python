@@ -611,15 +611,19 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
     (error "Doesn't take region"))
   (slime-py--extract new-name 'refactor:rename))
 
-(defun slime-py-edit-definition ()
-  "Lookup the definition of the name at point."
+(defun slime-py-edit-definition (&optional name where)
+  "Lookup the definition of the NAME, default to name at point.
+Open in WHERE or current buffer."
   (interactive)
-  (slime-eval-async `(swank:find-definition)
+  (slime-eval-async (if name
+                        `(swank:find-definition-for-thing
+                          (swank-common:resolve-name ,name))
+                      `(swank:find-definition))
     (lambda (location)
       (if location
           (progn
             (slime-push-definition-stack)
-            (slime-pop-to-location location))
+            (slime-pop-to-location location where))
         (message "Definition not found.")))))
 
 (advice-add 'slime-edit-definition :override 'slime-py-edit-definition)
