@@ -1,4 +1,5 @@
 import inspect
+import json
 
 from . import debugger
 from .swank_common import backtraces, defslimefun, get_repl_source, request
@@ -23,13 +24,14 @@ def frame_source(frame):
     positions = info.positions
     _insert_marker(lines, positions.end_lineno - start_line, positions.end_col_offset, ERROR_END_MARKER)
     _insert_marker(lines, positions.lineno - start_line, positions.col_offset, ERROR_START_MARKER)
-    return f"""<frame_source file="{info.filename}" start_line="{info.lineno}">
-{"".join(lines)}</frame_source>
+    return f"""```python file={json.dumps(info.filename)} start_line="{info.lineno}"
+{"".join(lines).rstrip()}
+```
 """
 
 
 def _format_locals(frame):
-    return "\n".join(f"- {name}: {repr(value)}"
+    return "\n".join(f"{name}: {repr(value)}"
                      for name, value
                      in frame.f_locals.items())
 
@@ -77,8 +79,12 @@ Top frame source:
 {frame_source(frames[0])}
 
 Top frame local variables:
+```text locals
 {_format_locals(frames[0])}
+```
 
 Stack frames with function arguments:
+```text stack
 {_format_frames(frames)}
+```
 """
