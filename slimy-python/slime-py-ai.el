@@ -139,6 +139,14 @@
           (python-mode))
         (funcall function)))))
 
+(defmacro slime-py--run-with-autoconfirm (&rest body)
+  "Run BODY automatically answering y to an y-or-no-p from swank."
+  (declare (indent defun))
+  `(let ((slime-find-buffer-package-function
+          (lambda ()
+            (concat "autoconfirm:" (slime-py-find-buffer-package)))))
+     ,@body))
+
 (defun slime-py--opencode-reeval-python-file (file ranges)
   "Re-evaluate Python FILE regions edited by opencode.
 RANGES is from `opencode-file-edited-functions'.  If RANGES is nil,
@@ -149,12 +157,13 @@ compile and load the whole file."
         (slime-py--opencode-with-python-file-buffer
          file
          (lambda ()
-           (if ranges
-               (dolist (region (slime-py--opencode-merge-regions
-                                (delq nil (mapcar #'slime-py--opencode-range-region
-                                                  ranges))))
-                 (slime-eval-region (car region) (cdr region)))
-             (slime-compile-and-load-file))))
+           (slime-py--run-with-autoconfirm
+             (if ranges
+                 (dolist (region (slime-py--opencode-merge-regions
+                                  (delq nil (mapcar #'slime-py--opencode-range-region
+                                                    ranges))))
+                   (slime-eval-region (car region) (cdr region)))
+               (slime-compile-and-load-file)))))
       (error
        (message "Error re-evaluating %s after opencode edit: %s"
                 file (error-message-string err))))))

@@ -32,9 +32,15 @@ def emacs_autoimport(name, all=False):
 
 def y_or_n_p(question):
     """Prompt a y/n question in emacs and return True/False."""
-    tag_id = next(tag_gen)
-    swank_send([Symbol(':y-or-n-p'), request.thread, tag_id, question])
-    return bool(wait_for_event([Symbol(':emacs-return'), request.thread, tag_id, Any])[3])
+    if request.autoconfirm:
+        return True
+    else:
+        tag_id = next(tag_gen)
+        swank_send([Symbol(':y-or-n-p'), request.thread, tag_id, question])
+        return bool(wait_for_event([Symbol(':emacs-return'),
+                                    request.thread,
+                                    tag_id,
+                                    Any])[3])
 
 
 def background_message(message):

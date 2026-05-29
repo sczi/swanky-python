@@ -86,6 +86,12 @@ def handle_msg(msg):
 
     form, request.module, request.thread, request.id = msg[1:]
 
+    if request.module.startswith("autoconfirm:"):
+        request.module = request.module.removeprefix("autoconfirm:")
+        request.autoconfirm = True
+    else:
+        request.autoconfirm = False
+
     # from sldb-reinitialize or sometimes other requests can come with thread t
     # and expect to use the most recently added backtrace
     # nothing else uses the value of thread besides the debug/backtrace code
