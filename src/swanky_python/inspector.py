@@ -17,6 +17,10 @@ inspector_state, inspector_history, history_ids = None, [], set()
 INSPECT_GLOBALS = 'inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5'
 
 
+def is_inspect_globals(value):
+    return type(value) is str and value == INSPECT_GLOBALS
+
+
 @dataclass
 class InspectorState:
     object: Any
@@ -31,7 +35,7 @@ class InspectorState:
     autorefresh: bool = False
 
     def __post_init__(self):
-        if self.object == INSPECT_GLOBALS:
+        if is_inspect_globals(self.object):
             self.autorefresh = True
 
     def label_value_line(self, label, value, as_string=False):
@@ -45,7 +49,7 @@ class InspectorState:
                              "\n"])
 
     def prepare_title(self):
-        if self.object == INSPECT_GLOBALS:
+        if is_inspect_globals(self.object):
             return "Global Variables"
         elif self.is_verbose:
             return safe_str(self.object)
@@ -96,7 +100,7 @@ class InspectorState:
         if isinstance(object, Sized):
             self.content.append(f"len: {len(object)}\n")
 
-        if object == INSPECT_GLOBALS:
+        if is_inspect_globals(object):
             self.content = []
             globals, locals = pydict()
             for key, value in globals.items():
