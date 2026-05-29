@@ -15,7 +15,8 @@ from sexpdata import Symbol
 from typeshed_client.parser import get_stub_names
 
 from .swank_common import (defslimefun, dict_to_alist, format_type, isdunder,
-                           resolve_name, safe_signature, safe_str, type_name)
+                           resolve_name, safe_module_name, safe_signature,
+                           safe_str, type_name)
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -67,7 +68,9 @@ def _symbol_type(obj):
 
 
 def _class_symbol(c):
-    return Symbol(c.__module__ + '.' + c.__qualname__)
+    if mod := safe_module_name(c):
+        return Symbol(mod + '.' + c.__qualname__)
+    return Symbol(c.__qualname__)
 
 
 def get_type_hints(cls):

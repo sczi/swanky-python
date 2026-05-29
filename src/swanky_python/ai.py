@@ -59,9 +59,15 @@ Return:
 - Root cause.
 - Minimal fix plan.
 - Minimal test case that reproduces the issue.
-- Verification steps. When implementing in build mode you should first implement
-  a test case that reproduces the issue, then check the test fails, then implement
-  the fix and finally check that the test now passes.
+- Build-mode implementation order:
+  1. Add the minimal failing test case first.
+  2. Run the test and confirm it fails for the expected reason.
+  3. Implement the minimal fix.
+  4. Run the same test again and confirm it passes.
+
+Do not implement the fix before adding and running the failing test. If you
+cannot write a reproducing test first, stop and explain why before making code
+changes.
 
 Exception:
 {exception_description[0]}

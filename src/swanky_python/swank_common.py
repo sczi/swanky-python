@@ -160,13 +160,31 @@ def defslimemacro(package_or_fullname_or_func):
 
 def format_type(t):
     if isinstance(t, type):
-        mod = t.__module__
-        if mod == 'builtins' or mod == request.module:
+        mod = safe_module_name(t)
+        if mod in (None, 'builtins', request.module):
             return t.__qualname__
         else:
             return mod + '.' + t.__qualname__
     else:
         return str(t)
+
+
+def safe_module_name(obj):
+    """For some classes, ie _ObjectProxyMetaType,
+    __module__ is not a str, but a property.
+
+    Returns:
+    A string, or None if unable to resolve."""
+    mod = getattr(obj, '__module__', None)
+    if isinstance(mod, str):
+        return mod
+
+    getter = getattr(mod, 'fget', None)
+    getter_module = getattr(getter, '__module__', None)
+    if isinstance(getter_module, str):
+        return getter_module
+
+    return None
 
 
 def isdunder(name):

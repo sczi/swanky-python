@@ -61,7 +61,8 @@ def seed_autodebug_context(session_id, thread_id):
 
 
 class ExecutionResult(BaseModel):
-    result: str = Field(description="repr of the result of the last expression in code")
+    result: str = Field(description="repr of the result of the last top-level "
+                        "expression or assignment in code, or None if the final top-level form is a statement")
     output: str = Field(description="stdout and stderr outputted by code")
     error: bool = Field(description="whether an exception was raised when executing code")
 
@@ -108,7 +109,8 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     - You do not need to restart the process or manually reload modules to test newly edited code.
 
     Returns:
-        result: repr of the result of the last expression in code
+        result: repr of the result of the last top-level expression or assignment in code,
+                or None if the final top-level form is a statement
         output: stdout and stderr outputted by code
         error: true if an exception was raised while executing code, if so the traceback is in output
     """
