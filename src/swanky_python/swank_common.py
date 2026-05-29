@@ -65,7 +65,7 @@ backtraces: dict[int, Backtrace] = {}
 
 repr = reprlib.Repr(maxtuple=100, maxlist=100, maxarray=100,
                     maxdict=100, maxfrozenset=100, maxdeque=100,
-                    maxstring=100, maxlong=100, maxother=100,
+                    maxstring=500, maxlong=100, maxother=1000,
                     indent=2).repr
 
 

@@ -2,7 +2,8 @@ import inspect
 import json
 
 from . import debugger
-from .swank_common import backtraces, defslimefun, get_repl_source, request
+from .swank_common import (backtraces, defslimefun, get_repl_source, repr,
+                           request)
 
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
