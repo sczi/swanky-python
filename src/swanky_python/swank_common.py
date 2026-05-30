@@ -341,7 +341,8 @@ def import_module(module):
         importlib.import_module(module)
 
 
-def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
+def python_eval(string, globals=None, locals=None, *,
+                filename=None, save_result=True, capture_output=False):
     global last_result
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
@@ -352,7 +353,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
     if not locals:
         locals = globals
     globals['__swank_presentations__'] = presentations
-    if not ai:
+    if save_result:
         globals['_'] = last_result
     old_objects = all_old_objects[globals['__name__']]
     for name, obj in globals.items():
@@ -387,14 +388,16 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
             body.insert(0, global_decl)
 
     source = compile(parsed, filename, 'exec')
-    if ai:
-        exec(source, globals, locals)
+    if capture_output:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            exec(source, globals, locals)
     else:
         with redirect_io():
             exec(source, globals, locals)
 
     result = globals['_'] if has_result else None
-    if not ai:
+    if save_result:
         if result is not None:
             last_result = result
         else:
@@ -429,9 +432,12 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
             continue
 
     from . import inspector
-    if not ai and getattr(inspector.inspector_state, 'autorefresh', False):
+    if save_result and getattr(inspector.inspector_state, 'autorefresh', False):
         inspector.reinspect()
-    return result
+    if capture_output:
+        return output.getvalue(), result
+    else:
+        return result
 
 
 def _keyword_list(*strings):

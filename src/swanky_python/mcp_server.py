@@ -83,13 +83,6 @@ class OpencodeContextMiddleware(Middleware):
 mcp.add_middleware(OpencodeContextMiddleware())
 
 
-def python_eval_with_output(code, globals):
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-        result = python_eval(code, globals=globals, ai=True)
-    return result, output.getvalue()
-
-
 @mcp.tool
 async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     """Execute Python code within the persistent python process of the
@@ -131,10 +124,12 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     previous_result = globals.get("_")
 
     try:
-        result, output = await asyncio.to_thread(
-            python_eval_with_output,
+        output, result = await asyncio.to_thread(
+            python_eval,
             code,
-            globals
+            globals,
+            save_result=False,
+            capture_output=True
         )
     except Exception:
         globals["_"] = previous_result

@@ -406,8 +406,8 @@ def xref(type, name):
 
 @defslimefun
 def eval_and_grab_output(string):
-    # first value is stdout, not needed to return for now
-    return ["", repr(python_eval(string))]
+    output, result = python_eval(string, capture_output=True)
+    return [output, repr(result)]
 
 
 @defslimefun
