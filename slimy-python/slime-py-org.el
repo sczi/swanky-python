@@ -227,5 +227,65 @@ Call OLDFUN otherwise."
 
 (advice-add 'org-babel-execute:python :around 'slime-py--org-babel-execute-python)
 
+(defun slime-py--org-prepare-imported-python-blocks (file)
+  "Normalize Python source blocks in FILE for Swank Org Babel execution."
+  (with-current-buffer (find-file-noselect file)
+    (org-mode)
+    (org-babel-map-src-blocks nil
+      (when (member lang '("python" "jupyter-python"))
+        (save-excursion
+          (when (string= lang "jupyter-python")
+            (goto-char beg-lang)
+            (delete-region beg-lang end-lang)
+            (insert "python"))
+          (goto-char beg-block)
+          (let ((first-line (buffer-substring-no-properties
+                             (line-beginning-position)
+                             (line-end-position))))
+            (unless (string-match-p (rx (or line-start blank) ":slime" (or line-end blank))
+                                    first-line)
+              (goto-char (line-end-position))
+              (insert " :slime"))))))
+    (save-buffer)))
+
+(defun slime-py-org-import-ipynb (input-file output-file)
+  "Convert INPUT-FILE notebook to OUTPUT-FILE Org using pandoc.
+Then add :slime to Python source block headers."
+  (interactive
+   (let* ((current-ipynb (and buffer-file-name
+                              (string-match-p (rx ".ipynb" string-end) buffer-file-name)
+                              buffer-file-name))
+          (input-file (read-file-name "Notebook file: "
+                                      nil
+                                      current-ipynb
+                                      t
+                                      (when current-ipynb
+                                        (file-name-nondirectory current-ipynb))
+                                      (lambda (file)
+                                        (or (file-directory-p file)
+                                            (string-match-p (rx ".ipynb" string-end) file)))))
+          (default-output-file (concat (file-name-sans-extension input-file) ".org")))
+     (list input-file
+           (read-file-name "Output Org file: "
+                           (file-name-directory input-file)
+                           default-output-file
+                           nil
+                           (when default-output-file
+                             (file-name-nondirectory default-output-file))))))
+  (unless (executable-find "pandoc")
+    (user-error "Could not find pandoc in PATH"))
+  (let* ((error-buffer (get-buffer-create "*slime-py pandoc*"))
+         (status (process-file "pandoc" nil error-buffer nil
+                               "-f" "ipynb"
+                               "-t" "org"
+                               "-o" output-file
+                               input-file)))
+    (unless (eq status 0)
+      (user-error "pandoc failed with exit code %s (see %s)"
+                  status
+                  (buffer-name error-buffer))))
+  (slime-py--org-prepare-imported-python-blocks output-file)
+  (find-file output-file))
+
 (provide 'slime-py-org)
 ;;; slime-py-org.el ends here
