@@ -13,6 +13,7 @@
 
 (require 'cl-lib)
 (require 'ob-python)
+(require 'org)
 (require 'slime)
 (require 'slime-repl)
 
@@ -38,6 +39,16 @@ def __org_babel_python_format_value(result, result_file, result_params):
   (cl-destructuring-bind (output _value)
       (slime-eval `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload)) module)
     output))
+
+(defun slime-py--org-babel-python-send-string-async (module body callback
+                                                            &optional disable_autoreload)
+  "Evaluate Python BODY in MODULE with Swank, then call CALLBACK with output."
+  (slime-eval-async `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload))
+    (lambda (result)
+      (cl-destructuring-bind (output _value) result
+        (when callback
+          (funcall callback output))))
+    module))
 
 (defun slime-py--org-image-result (result)
   "Return image data encoded in RESULT as (TYPE . DATA), or nil.
@@ -67,11 +78,26 @@ DATA is a base64-encoded string."
       (setcdr file-param filename)
     (nconc params (list (cons :file filename)))))
 
+(defun slime-py--org-set-session-param (params session)
+  "Set PARAMS' :session value to SESSION in place."
+  (if-let* ((session-param (assq :session params)))
+      (setcdr session-param session)
+    (nconc params (list (cons :session session)))))
+
 (defun slime-py--org-mark-result-as-image-file (params filename)
   "Mutate PARAMS so Org inserts FILENAME as a graphics file result."
   (slime-py--org-add-result-param params "file")
   (slime-py--org-add-result-param params "graphics")
   (slime-py--org-set-file-param params filename))
+
+(defun slime-py--org-handle-image-result (result params)
+  "If RESULT encodes image data, write it, update PARAMS, and return filename.
+Return RESULT unchanged otherwise."
+  (if-let* ((image (slime-py--org-image-result result)))
+      (let ((filename (slime-py--org-write-image-result image params)))
+        (slime-py--org-mark-result-as-image-file params filename)
+        filename)
+    result))
 
 (defun slime-py--org-image-target-file (params type)
   "Return final image filename for PARAMS and image TYPE."
@@ -90,27 +116,105 @@ DATA is a base64-encoded string."
       (write-region (point-min) (point-max) filename nil 'silent))
     filename))
 
+(defun slime-py--org-babel-async-insert-result (buffer placeholder directory result-fn)
+  "Replace async Org Babel PLACEHOLDER in BUFFER with RESULT-FN's result."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char (point-min))
+          (when (search-forward placeholder nil t)
+            (org-babel-previous-src-block)
+            (let* ((info (org-babel-get-src-block-info))
+                   (params (nth 2 info))
+                   (default-directory directory)
+                   (result (funcall result-fn params)))
+              (org-babel-insert-result
+               result
+               (cdr (assq :result-params params))
+               info)
+              (when (member "graphics" (cdr (assq :result-params params)))
+                (org-display-inline-images)))))))))
+
+(defun slime-py--org-format-async-output-result (output params)
+  "Format async OUTPUT according to PARAMS."
+  (let ((result-params (cdr (assq :result-params params))))
+    (org-babel-result-cond result-params
+      output
+      (org-babel-python-table-or-string output))))
+
+(defun slime-py--org-format-async-value-result (results-file params)
+  "Read RESULTS-FILE and format it according to PARAMS."
+  (let ((result (org-babel-eval-read-file results-file)))
+    (if (slime-py--org-image-result result)
+        (slime-py--org-handle-image-result result params)
+      (let ((result-params (cdr (assq :result-params params))))
+        (org-babel-result-cond result-params
+          result
+          (org-babel-python-table-or-string result))))))
+
+(defun slime-py--org-babel-python-async-evaluate-session
+    (module body result-type result-params graphics-file)
+  "Asynchronously evaluate Org Babel Python BODY in MODULE with Swank."
+  (let* ((buffer (current-buffer))
+         (directory default-directory)
+         (tmp-src-file (org-babel-temp-file "python-")))
+    (with-temp-file tmp-src-file
+      (insert (if (and graphics-file (eq result-type 'output))
+                  (format org-babel-python--output-graphics-wrapper
+                          body graphics-file)
+                body)))
+    (pcase result-type
+      (`output
+       (let ((placeholder (org-id-uuid))
+             (code (format "\
+with open('%s') as __org_babel_python_tmpfile:
+    exec(compile(__org_babel_python_tmpfile.read(), __org_babel_python_tmpfile.name, 'exec'))"
+                           (org-babel-process-file-name tmp-src-file 'noquote))))
+         (slime-py--org-babel-python-send-string-async
+          module code
+          (lambda (output)
+            (slime-py--org-babel-async-insert-result
+             buffer placeholder directory
+             (lambda (params)
+               (slime-py--org-format-async-output-result output params)))))
+         placeholder))
+      (`value
+       (let ((results-file (or graphics-file
+                               (org-babel-temp-file "python-"))))
+         (slime-py--org-babel-python-send-string-async
+          module
+          (org-babel-python-format-session-value
+           tmp-src-file results-file result-params)
+          (unless graphics-file
+            (lambda (_output)
+              (slime-py--org-babel-async-insert-result
+               buffer results-file directory
+               (lambda (params)
+                 (slime-py--org-format-async-value-result results-file params))))))
+         results-file)))))
+
 (defun slime-py--org-babel-python-execute (oldfun body params)
   "Call OLDFUN with BODY and PARAMS using Swank for :slime blocks."
   (unless (slime-connected-p)
     (user-error "SLIME is not connected"))
   (let ((module (or (cdr (assq :module params))
                     (slime-lisp-package))))
+    (slime-py--org-set-session-param params "slime")
     (slime-py--org-babel-python-send-string module org-babel-python--def-format-value)
     (slime-py--org-babel-python-send-string module slime-py--org-format-value t)
     (cl-letf (((symbol-function 'org-babel-python-initiate-session)
                (lambda (&rest _args) "slime"))
-              ((symbol-function 'org-babel-comint-use-async)
-               (lambda (_params) nil))
+              ((symbol-function 'org-babel-python-async-evaluate-session)
+               (lambda (_session code &optional result-type result-params graphics-file)
+                 (slime-py--org-babel-python-async-evaluate-session
+                  module code result-type result-params graphics-file)))
               ((symbol-function 'org-babel-python-send-string)
                (lambda (_session code)
                  (slime-py--org-babel-python-send-string module code))))
       (let ((result (funcall oldfun body params)))
-        (if-let* ((image (slime-py--org-image-result result)))
-            (let ((filename (slime-py--org-write-image-result image params)))
-              (slime-py--org-mark-result-as-image-file params filename)
-              filename)
-          result)))))
+        (slime-py--org-handle-image-result result params)))))
 
 (defun slime-py--org-babel-execute-python (oldfun body params)
   "Run Org Babel Python BODY with Swank when PARAMS has :slime.
