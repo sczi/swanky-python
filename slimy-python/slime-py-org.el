@@ -31,8 +31,7 @@ def __org_babel_python_format_value(result, result_file, result_params):
         result_file,
         result_params
     )"
-  "If result is an image, save it to a file and return
-__slime_py_org_image__:filename")
+  "If result is an image, return __slime_py_org_image__:type:base64-data.")
 
 (defun slime-py--org-babel-python-send-string (module body &optional disable_autoreload)
   "Evaluate Python BODY in MODULE with Swank and return its output."
@@ -40,11 +39,15 @@ __slime_py_org_image__:filename")
       (slime-eval `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload)) module)
     output))
 
-(defun slime-py--org-image-result-file (result)
-  "Return the image filename encoded in RESULT, or nil."
+(defun slime-py--org-image-result (result)
+  "Return image data encoded in RESULT as (TYPE . DATA), or nil.
+DATA is a base64-encoded string."
   (when (and (stringp result)
              (string-prefix-p slime-py--org-image-result-prefix result))
-    (substring result (length slime-py--org-image-result-prefix))))
+    (let ((payload (substring result (length slime-py--org-image-result-prefix))))
+      (when (string-match "\\`\\([^:]+\\):\\(.*\\)\\'" payload)
+        (cons (match-string 1 payload)
+              (match-string 2 payload))))))
 
 (defun slime-py--org-add-result-param (params param)
   "Add PARAM to PARAMS' :result-params list in place."
@@ -70,14 +73,21 @@ __slime_py_org_image__:filename")
   (slime-py--org-add-result-param params "graphics")
   (slime-py--org-set-file-param params filename))
 
-(defun slime-py--org-image-target-file (params filename)
-  "Return final image filename for PARAMS, renaming FILENAME when needed."
-  (if-let* ((target (cdr (assq :file params))))
-      (progn
-        (unless (string-equal (expand-file-name filename)
-                              (expand-file-name target))
-          (rename-file filename target t))
-        target)
+(defun slime-py--org-image-target-file (params type)
+  "Return final image filename for PARAMS and image TYPE."
+  (or (cdr (assq :file params))
+      (org-babel-temp-file "slime-py-org-image-" (concat "." type))))
+
+(defun slime-py--org-write-image-result (image params)
+  "Write IMAGE to a file according to PARAMS and return the filename."
+  (let* ((type (car image))
+         (filename (slime-py--org-image-target-file params type))
+         (data (base64-decode-string (cdr image))))
+    (make-directory (file-name-directory (expand-file-name filename)) t)
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (insert data)
+      (write-region (point-min) (point-max) filename nil 'silent))
     filename))
 
 (defun slime-py--org-babel-python-execute (oldfun body params)
@@ -96,10 +106,10 @@ __slime_py_org_image__:filename")
                (lambda (_session code)
                  (slime-py--org-babel-python-send-string module code))))
       (let ((result (funcall oldfun body params)))
-        (if-let* ((filename (slime-py--org-image-result-file result)))
-            (let ((target (slime-py--org-image-target-file params filename)))
-              (slime-py--org-mark-result-as-image-file params target)
-              target)
+        (if-let* ((image (slime-py--org-image-result result)))
+            (let ((filename (slime-py--org-write-image-result image params)))
+              (slime-py--org-mark-result-as-image-file params filename)
+              filename)
           result)))))
 
 (defun slime-py--org-babel-execute-python (oldfun body params)

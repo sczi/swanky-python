@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import importlib
 import inspect
 import io
@@ -10,7 +11,6 @@ import time
 from datetime import timedelta
 from dis import Bytecode
 from pprint import pprint
-from tempfile import NamedTemporaryFile
 
 from more_itertools.recipes import nth
 from psutil import Process
@@ -407,12 +407,14 @@ def xref(type, name):
 
 
 def try_saving_image_for_org_babel(result):
-    """If we can convert result to an image, then save it to a file and return
-    __slime_py_org_image__:filename, otherwise return result unchanged."""
+    """If possible, return result as image data for org-babel.
+
+    Returns __slime_py_org_image__:type:base64-data when RESULT can be rendered
+    as an image, otherwise returns RESULT unchanged.
+    """
     if image := get_result_image(result):
-        with NamedTemporaryFile(delete=False, suffix=f".{image['type']}") as f:
-            f.write(image['data'])
-            return '__slime_py_org_image__:' + f.name
+        data = base64.b64encode(image['data']).decode()
+        return f"__slime_py_org_image__:{image['type']}:{data}"
     return result
 
 
