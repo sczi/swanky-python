@@ -36,19 +36,21 @@ def __org_babel_python_format_value(result, result_file, result_params):
 
 (defun slime-py--org-babel-python-send-string (module body &optional disable_autoreload)
   "Evaluate Python BODY in MODULE with Swank and return its output."
-  (cl-destructuring-bind (output _value)
-      (slime-eval `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload)) module)
-    output))
+  (let ((slime-current-thread 'org))
+    (cl-destructuring-bind (output _value)
+        (slime-eval `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload)) module)
+      output)))
 
 (defun slime-py--org-babel-python-send-string-async (module body callback
                                                             &optional disable_autoreload)
   "Evaluate Python BODY in MODULE with Swank, then call CALLBACK with output."
-  (slime-eval-async `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload))
-    (lambda (result)
-      (cl-destructuring-bind (output _value) result
-        (when callback
-          (funcall callback output))))
-    module))
+  (let ((slime-current-thread 'org))
+    (slime-eval-async `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload))
+      (lambda (result)
+        (cl-destructuring-bind (output _value) result
+          (when callback
+            (funcall callback output))))
+      module)))
 
 (defun slime-py--org-image-result (result)
   "Return image data encoded in RESULT as (TYPE . DATA), or nil.
