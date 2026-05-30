@@ -51,6 +51,9 @@ all_old_objects = defaultdict(lambda: defaultdict(set))
 # automatically untrace the old function and trace the new
 traced_funcs: dict[CodeType, FunctionType] = {}
 
+# a dict mapping classes to functions that will return an image for that class
+result_image_handlers = {}
+
 
 @dataclass
 class Backtrace:
@@ -562,3 +565,12 @@ def resolve_name(name):
             return obj, resolved_full_name
 
     return None, None
+
+
+def get_result_image(result):
+    """Returns image if result could be rendered as image, otherwise None.
+    image is dict with keys type, data, and string, for passing to rpc.write_image"""
+    if result is not None:
+        for type, handler in result_image_handlers.items():
+            if isinstance(result, type):
+                return handler(result)
