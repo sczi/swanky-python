@@ -10,6 +10,7 @@ import time
 from datetime import timedelta
 from dis import Bytecode
 from pprint import pprint
+from tempfile import NamedTemporaryFile
 
 from more_itertools.recipes import nth
 from psutil import Process
@@ -19,8 +20,9 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
-                           import_module, jedilock, python_eval, repr, request,
-                           resolve_name, safe_signature)
+                           get_result_image, import_module, jedilock,
+                           python_eval, repr, request, resolve_name,
+                           safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -404,9 +406,19 @@ def xref(type, name):
             for r in j.get_references(*position)]
 
 
+def try_saving_image_for_org_babel(result):
+    """If we can convert result to an image, then save it to a file and return
+    __slime_py_org_image__:filename, otherwise return result unchanged."""
+    if image := get_result_image(result):
+        with NamedTemporaryFile(delete=False, suffix=f".{image['type']}") as f:
+            f.write(image['data'])
+            return '__slime_py_org_image__:' + f.name
+    return result
+
+
 @defslimefun
-def eval_and_grab_output(string):
-    output, result = python_eval(string, capture_output=True)
+def eval_and_grab_output(string, autoreload=True):
+    output, result = python_eval(string, capture_output=True, enable_autoreload=autoreload)
     return [output, repr(result)]
 
 
