@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import importlib
 import inspect
 import io
@@ -19,8 +20,9 @@ from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
 from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
-                           import_module, jedilock, python_eval, repr, request,
-                           resolve_name, safe_signature)
+                           get_result_image, import_module, jedilock,
+                           python_eval, repr, request, resolve_name,
+                           safe_signature)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -404,10 +406,22 @@ def xref(type, name):
             for r in j.get_references(*position)]
 
 
+def try_saving_image_for_org_babel(result):
+    """If possible, return result as image data for org-babel.
+
+    Returns __slime_py_org_image__:type:base64-data when RESULT can be rendered
+    as an image, otherwise returns RESULT unchanged.
+    """
+    if image := get_result_image(result):
+        data = base64.b64encode(image['data']).decode()
+        return f"__slime_py_org_image__:{image['type']}:{data}"
+    return result
+
+
 @defslimefun
-def eval_and_grab_output(string):
-    # first value is stdout, not needed to return for now
-    return ["", repr(python_eval(string))]
+def eval_and_grab_output(string, autoreload=True):
+    output, result = python_eval(string, capture_output=True, enable_autoreload=autoreload)
+    return [output, repr(result)]
 
 
 @defslimefun

@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import logging
+import os
 import socket
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +31,39 @@ except ImportError:
 sock = None
 repl_thread = repl_id = None
 interrupted_ids = set()
+
+
+class KeyedExecutor:
+    """Route keyed requests onto stable single-thread lanes."""
+
+    def __init__(self, lanes=None, *, thread_name_prefix="Swank"):
+        if lanes is None:
+            lanes = min(32, (os.cpu_count() or 1) + 4)
+        if lanes <= 0:
+            raise ValueError("lanes must be positive")
+
+        self._keyed = [
+            ThreadPoolExecutor(max_workers=1,
+                               thread_name_prefix=f"{thread_name_prefix}-keyed-{i}")
+            for i in range(lanes)
+        ]
+        self._unkeyed = ThreadPoolExecutor(thread_name_prefix=f"{thread_name_prefix}-free")
+
+    def submit(self, key, fn, /, *args, **kwargs):
+        if key is True:
+            return self._unkeyed.submit(fn, *args, **kwargs)
+        return self._keyed[hash(key) % len(self._keyed)].submit(fn, *args, **kwargs)
+
+    def shutdown(self, wait=True, *, cancel_futures=False):
+        self._unkeyed.shutdown(wait=wait, cancel_futures=cancel_futures)
+        for executor in self._keyed:
+            executor.shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.shutdown()
 
 
 @defslimefun
@@ -148,8 +182,22 @@ def matches_wait_for_event(msg):
             return True
 
 
+def executor_key_for_msg(msg):
+    """Return keyed-executor key for incoming :emacs-rex MSG.
+
+    Requests that target a paused debugger thread run in the unkeyed pool so
+    restart/inspect requests cannot deadlock behind the paused computation.
+    """
+    thread = msg[3]
+    if thread is True:
+        return True
+    if isinstance(thread, int) and thread in debugger.backtraces:
+        return True
+    return thread
+
+
 def handle_msgs():
-    with ThreadPoolExecutor(thread_name_prefix="Swank") as e:
+    with KeyedExecutor(thread_name_prefix="Swank") as e:
         while msg := swank_recv():
             if matches_wait_for_event(msg):
                 continue
@@ -157,7 +205,7 @@ def handle_msgs():
                 if msg[1] == [Symbol('swank:quit-lisp')]:
                     stop()
                     return
-                e.submit(handle_msg, msg)
+                e.submit(executor_key_for_msg(msg), handle_msg, msg)
             elif msg == [Symbol(':emacs-interrupt'), Symbol(':repl-thread')]:
                 debugger.debug_thread(repl_thread)
                 request.id = repl_id

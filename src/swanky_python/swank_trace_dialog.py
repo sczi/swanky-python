@@ -4,7 +4,8 @@ from sys import monitoring
 
 from sexpdata import Symbol
 
-from .swank_common import defslimefun, resolve_name, swank_send, traced_funcs, repr
+from .IPython.autoreload import traced_funcs
+from .swank_common import defslimefun, repr, resolve_name, swank_send
 
 id_gen = itertools.count()
 traces = {}

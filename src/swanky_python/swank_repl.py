@@ -1,10 +1,8 @@
 import io
 
-from . import server, swank_common, rpc
-from .swank_common import defslimefun, pp, python_eval
-
-# a dict mapping python classes to functions that will display that class
-repl_image_handlers = {}
+from . import rpc, server, swank_common
+from .swank_common import (defslimefun, get_result_image, pp, python_eval,
+                           result_image_handlers)
 
 # max image size in pixels
 MAX_IMAGE_SIZE = 800
@@ -12,8 +10,8 @@ MAX_IMAGE_SIZE = 800
 try:
     import matplotlib
     from matplotlib.artist import Artist
-    from matplotlib.container import Container
     from matplotlib.colorbar import Colorbar
+    from matplotlib.container import Container
 
     matplotlib.use("Agg")
 
@@ -21,36 +19,36 @@ try:
         if fig.axes:
             buffer = io.BytesIO()
             fig.savefig(buffer, format="png", bbox_inches="tight", pad_inches=0.03)
-            rpc.write_image('png', buffer.getvalue(), "plot")
-        else:
-            pp(fig)
+            return {'type': 'png',
+                    'data': buffer.getvalue(),
+                    'string': "plot"}
 
     def display_container(obj):
         for child in obj.get_children():
-            if render_result_image(child):
-                return
-        pp(obj)
+            if image := get_result_image(child):
+                return image
 
     def display_list(list):
-        if not list or not render_result_image(list[0]):
-            pp(list)
+        if list:
+            if image := get_result_image(list[0]):
+                return image
 
     def display_tuple(t):
-        if not t or not render_result_image(t[-1]):
-            pp(t)
+        if t:
+            if image := get_result_image(t[-1]):
+                return image
 
     def display_dict(d):
         for value in d.values():
-            if render_result_image(value):
-                return
-        pp(d)
+            if image := get_result_image(value):
+                return image
 
-    repl_image_handlers[Artist] = lambda obj: display_figure(obj.get_figure())
-    repl_image_handlers[Colorbar] = lambda obj: display_figure(obj.ax.figure)
-    repl_image_handlers[Container] = display_container
-    repl_image_handlers[list] = display_list
-    repl_image_handlers[tuple] = display_tuple
-    repl_image_handlers[dict] = display_dict
+    result_image_handlers[Artist] = lambda obj: display_figure(obj.get_figure())
+    result_image_handlers[Colorbar] = lambda obj: display_figure(obj.ax.figure)
+    result_image_handlers[Container] = display_container
+    result_image_handlers[list] = display_list
+    result_image_handlers[tuple] = display_tuple
+    result_image_handlers[dict] = display_dict
 except ImportError:
     pass
 
@@ -63,9 +61,11 @@ try:
         img.thumbnail((MAX_IMAGE_SIZE, MAX_IMAGE_SIZE))
         buffer = io.BytesIO()
         img.save(buffer, format=fmt)
-        rpc.write_image(fmt, buffer.getvalue(), "PIL")
+        return {'type': fmt,
+                'data': buffer.getvalue(),
+                'string': "PIL"}
 
-    repl_image_handlers[PIL.Image.Image] = display_pil_image
+    result_image_handlers[PIL.Image.Image] = display_pil_image
 except ImportError:
     pass
 
@@ -80,18 +80,12 @@ def create_repl(_target):
     return [swank_common.initial_module, module_string_for_prompt(swank_common.initial_module)]
 
 
-def render_result_image(result):
-    if result is not None:
-        for type, handler in repl_image_handlers.items():
-            if isinstance(result, type):
-                handler(result)
-                return True
-
-
 @defslimefun
 def listener_eval(string):
     result = python_eval(string)
-    if not render_result_image(result) and result is not None:
+    if image := get_result_image(result):
+        rpc.write_image(**image)
+    elif result is not None:
         pp(result)
 
 

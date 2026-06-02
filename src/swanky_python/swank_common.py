@@ -10,22 +10,21 @@ import re
 import reprlib
 import sys
 import threading
-import weakref
-from collections import defaultdict, namedtuple
+from collections import namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import reduce, wraps
 from io import StringIO
 from pathlib import PosixPath
 from queue import Queue
-from types import CodeType, FrameType, FunctionType
+from types import FrameType
 from typing import Any
 
 import jedi
 import sexpdata
 from sexpdata import Symbol
 
-from .IPython.autoreload import isinstance2, update_generic
+from .IPython import autoreload
 
 jedi.settings.case_insensitive_completion = False
 presentations: list[Any] = []
@@ -44,12 +43,8 @@ waiting_events = []
 
 repl_source: list[str] = []
 
-all_old_objects = defaultdict(lambda: defaultdict(set))
-
-# needs to be a dict to keep a reference to function, so that it will stay alive
-# in autoreload's old_objects, which holds weakrefs, so autoreload can
-# automatically untrace the old function and trace the new
-traced_funcs: dict[CodeType, FunctionType] = {}
+# a dict mapping classes to functions that will return an image for that class
+result_image_handlers = {}
 
 
 @dataclass
@@ -341,7 +336,9 @@ def import_module(module):
         importlib.import_module(module)
 
 
-def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
+def python_eval(string, globals=None, locals=None, *,
+                filename=None, save_result=True, capture_output=False,
+                enable_autoreload=True):
     global last_result
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
@@ -352,15 +349,11 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
     if not locals:
         locals = globals
     globals['__swank_presentations__'] = presentations
-    if not ai:
+    if save_result:
         globals['_'] = last_result
-    old_objects = all_old_objects[globals['__name__']]
-    for name, obj in globals.items():
-        try:
-            old_objects[name].add(weakref.ref(obj))
-        except TypeError:
-            pass
 
+    if enable_autoreload:
+        autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
 
     if not filename:
@@ -387,51 +380,33 @@ def python_eval(string, globals=None, locals=None, *, filename=None, ai=False):
             body.insert(0, global_decl)
 
     source = compile(parsed, filename, 'exec')
-    if ai:
-        exec(source, globals, locals)
+    if capture_output:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            exec(source, globals, locals)
     else:
         with redirect_io():
             exec(source, globals, locals)
 
     result = globals['_'] if has_result else None
-    if not ai:
+    if save_result:
         if result is not None:
             last_result = result
         else:
             # set again immediately so completions on _ work correctly
             globals['_'] = last_result
 
-    def same_name(obj1, obj2):
-        try:
-            return obj1.__module__ == obj2.__module__ and obj1.__qualname__ == obj2.__qualname__
-        except AttributeError:
-            return False
-
     # autoreload
-    for name, new_obj in globals.items():
-        try:
-            if weakref.ref(new_obj) not in old_objects[name]:
-                for old_weakref in list(old_objects[name]):
-                    old_obj = old_weakref()
-                    if old_obj is not None:
-                        if same_name(old_obj, new_obj):
-                            logging.info(f"updating: {name}")
-
-                            if isinstance2(old_obj, new_obj, FunctionType):
-                                if old_obj.__code__ in traced_funcs:
-                                    del traced_funcs[old_obj.__code__]
-                                    traced_funcs[new_obj.__code__] = new_obj
-
-                            update_generic(old_obj, new_obj)
-                    else:
-                        old_objects[name].remove(old_weakref)
-        except TypeError:
-            continue
+    if enable_autoreload:
+        autoreload.autoreload(globals)
 
     from . import inspector
-    if not ai and getattr(inspector.inspector_state, 'autorefresh', False):
+    if save_result and getattr(inspector.inspector_state, 'autorefresh', False):
         inspector.reinspect()
-    return result
+    if capture_output:
+        return output.getvalue(), result
+    else:
+        return result
 
 
 def _keyword_list(*strings):
@@ -556,3 +531,12 @@ def resolve_name(name):
             return obj, resolved_full_name
 
     return None, None
+
+
+def get_result_image(result):
+    """Returns image if result could be rendered as image, otherwise None.
+    image is dict with keys type, data, and string, for passing to rpc.write_image"""
+    if result is not None:
+        for type, handler in result_image_handlers.items():
+            if isinstance(result, type):
+                return handler(result)

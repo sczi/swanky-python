@@ -20,8 +20,11 @@
 (require 'slime-py-common)
 (require 'transient)
 
-(when (require 'opencode nil t)
+(with-eval-after-load 'opencode
   (require 'slime-py-ai))
+
+(with-eval-after-load 'ob-python
+  (require 'slime-py-org))
 
 (defun slime-py-eval-sexp-at-point ()
   "Eval the sexp the point is in."

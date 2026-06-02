@@ -1,3 +1,11 @@
+import ctypes
+import gc
+import logging
+import types
+import weakref
+from collections import defaultdict
+from types import CodeType, FunctionType
+
 # -----------------------------------------------------------------------------
 #  Copyright (C) 2000 Thomas Heller
 #  Copyright (C) 2008 Pauli Virtanen <pav@iki.fi>
@@ -14,11 +22,15 @@
 # Imports
 # -----------------------------------------------------------------------------
 
-import ctypes
-import gc
-import types
 
 ctypes.pythonapi.PyFunction_SetClosure.argtypes = [ctypes.py_object, ctypes.py_object]
+
+all_old_objects = defaultdict(lambda: defaultdict(set))
+
+# needs to be a dict to keep a reference to function, so that it will stay alive
+# in autoreload's old_objects, which holds weakrefs, so autoreload can
+# automatically untrace the old function and trace the new
+traced_funcs: dict[CodeType, FunctionType] = {}
 
 func_attrs = [
     "__annotations__",
@@ -124,3 +136,43 @@ def update_generic(a, b):
             update(a, b)
             return True
     return False
+
+
+def autoreload_setup(globals):
+    """Run this before evaling code, then autoreload after."""
+    old_objects = all_old_objects[globals['__name__']]
+    for name, obj in globals.items():
+        try:
+            old_objects[name].add(weakref.ref(obj))
+        except TypeError:
+            pass
+
+
+def same_name(obj1, obj2):
+    try:
+        return obj1.__module__ == obj2.__module__ and obj1.__qualname__ == obj2.__qualname__
+    except AttributeError:
+        return False
+
+
+def autoreload(globals):
+    old_objects = all_old_objects[globals['__name__']]
+    for name, new_obj in globals.items():
+        try:
+            if weakref.ref(new_obj) not in old_objects[name]:
+                for old_weakref in list(old_objects[name]):
+                    old_obj = old_weakref()
+                    if old_obj is not None:
+                        if same_name(old_obj, new_obj):
+                            logging.info(f"updating: {name}")
+
+                            if isinstance2(old_obj, new_obj, FunctionType):
+                                if old_obj.__code__ in traced_funcs:
+                                    del traced_funcs[old_obj.__code__]
+                                    traced_funcs[new_obj.__code__] = new_obj
+
+                            update_generic(old_obj, new_obj)
+                    else:
+                        old_objects[name].remove(old_weakref)
+        except TypeError:
+            continue
