@@ -333,6 +333,49 @@ Add =:slime= to the parameter list for python src blocks in org to run them with
 slime. If you have pandoc installed, you can import jupyter notebooks with
 =slime-py-org-import-ipynb=. As in the REPL, if a graphical representation is
 known for the resulting python object, it will be shown as an image.
+** Jupyter Notebooks
+To have your jupyter notebooks autoconnect to slime, add to
+=.ipython/profile_default/startup/swanky.py=:
+#+begin_src python
+import subprocess
+import warnings
+
+import swanky_python
+
+thread, port_number = swanky_python.start()
+
+try:
+    subprocess.run(
+        ["emacsclient", "--eval", f'(slime-connect "127.0.0.1" {port_number})'],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+except (FileNotFoundError, subprocess.CalledProcessError):
+    warnings.warn(f"Couldn't run emacsclient; SLIME started on port {port_number}")
+#+end_src
+
+This will allow you to use the emacs SLIME REPL in the context of your jupyter
+notebook, exceptions from the notebook will open the interactive backtrace
+buffer in emacs, and you'll be able to use =slime-py-inspect-last-result= to
+inspect results from the last notebook cell ran. You can use [[https://jupytext.readthedocs.io/en/latest/paired-notebooks.html][jupytext paired
+notebooks]] to edit the notebook from emacs.
+** Google Collab
+You can connect SLIME in emacs to Google Collab and use its free GPUs:
+1. On your server with a public IP do:
+   #+begin_src sh
+socat -d -d tcp-l:4000 tcp-l:4001
+   #+end_src
+2. In Google Collab run (replacing your own values inside ={{...}}=):
+   #+begin_src python
+!uv pip install "git+https://codeberg.org/sczi/swanky-python@main"
+!echo '{{your local ~/.slime-secret}}' > ~/.slime-secret
+import swanky_python
+_thread, port_number = swanky_python.start()
+!socat tcp:localhost:{port_number} tcp:{{your server IP}}:4000 > socat.log 2>&1 < /dev/null & echo $! > socat.pid
+   #+end_src
+   Then run =slime-connect= in emacs, and enter your server IP and port. To run a
+   local python script within google collab, in the file buffer run: =(setq-local slime-buffer-package "__main__")=
 
 * Security
 ** ~/.slime-secret
