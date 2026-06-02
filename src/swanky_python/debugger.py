@@ -17,7 +17,7 @@ from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
-                           defslimefun, emacs_location, is_connected,
+                           defslimefun, emacs_location, ipython, is_connected,
                            python_eval, repr, request, swank_send,
                            swank_write_string, wait_for_event)
 
@@ -235,14 +235,25 @@ def sys_excepthook(type, value, traceback, restarts=None):
     excepthook(Args(type, value, traceback, threading.current_thread()), restarts=restarts)
 
 
+def ipython_excepthook(shell, etype, value, tb, tb_offset=None):
+    sys_excepthook(etype, value, tb)
+
+    shell.showtraceback((etype, value, tb),
+                        tb_offset=tb_offset)
+
+
 def set_excepthook():
     threading.excepthook = excepthook
     sys.excepthook = sys_excepthook
+    if ipython:
+        ipython.set_custom_exc((Exception,), ipython_excepthook)
 
 
 def unset_excepthook():
     threading.excepthook = threading.__excepthook__
     sys.excepthook = sys.__excepthook__
+    if ipython:
+        ipython.set_custom_exc((), None)
 
 
 def restart(func):

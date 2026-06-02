@@ -46,6 +46,12 @@ repl_source: list[str] = []
 # a dict mapping classes to functions that will return an image for that class
 result_image_handlers = {}
 
+try:
+    from IPython import get_ipython
+    ipython = get_ipython()
+except ImportError:
+    ipython = None
+
 
 @dataclass
 class Backtrace:
