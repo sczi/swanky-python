@@ -496,7 +496,8 @@ the buffer."
             (goto-char (point-min))
             (insert statement ?\n)
             (py-isort-buffer))
-          (slime-eval `(swank:interactive-eval ,statement))
+          (let ((slime-current-thread t))
+            (slime-eval `(swank:interactive-eval ,statement)))
           (message "added: %s" statement))))))
 
 (defslimefun slime-py--inspector-reinspect (parts)
