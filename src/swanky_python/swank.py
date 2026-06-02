@@ -419,8 +419,8 @@ def try_saving_image_for_org_babel(result):
 
 
 @defslimefun
-def eval_and_grab_output(string, autoreload=True):
-    output, result = python_eval(string, capture_output=True, enable_autoreload=autoreload)
+def eval_and_grab_output(string):
+    output, result = python_eval(string, capture_output=True)
     return [output, repr(result)]
 
 

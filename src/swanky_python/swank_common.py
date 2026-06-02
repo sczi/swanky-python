@@ -337,8 +337,7 @@ def import_module(module):
 
 
 def python_eval(string, globals=None, locals=None, *,
-                filename=None, save_result=True, capture_output=False,
-                enable_autoreload=True):
+                filename=None, save_result=True, capture_output=False):
     global last_result
 
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
@@ -352,8 +351,7 @@ def python_eval(string, globals=None, locals=None, *,
     if save_result:
         globals['_'] = last_result
 
-    if enable_autoreload:
-        autoreload.autoreload_setup(globals)
+    autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
 
     if not filename:
@@ -397,8 +395,7 @@ def python_eval(string, globals=None, locals=None, *,
             globals['_'] = last_result
 
     # autoreload
-    if enable_autoreload:
-        autoreload.autoreload(globals)
+    autoreload.autoreload(globals)
 
     from . import inspector
     if save_result and getattr(inspector.inspector_state, 'autorefresh', False):

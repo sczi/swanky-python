@@ -9,6 +9,22 @@
 
 ;; Integration with org babel
 
+;; Currently this is a horrible hack dependent on ob-python internals that could
+;; break at any moment:
+;;
+;; 1. We're dynamically rebinding org-babel-python-send-string among other internal
+;; ob-python functions to make it send to slime if :slime is present in params
+;; 2. We mutate result-params in place so it shows result as an image if python
+;; can convert the result to an image
+;;
+;; Probably I'll leave it like this until something breaks, at which point I'll
+;; reimplement properly as a separate org babel backend. Then we can implement
+;; image and rich results as emacs-jupyter does.
+;;
+;; The advantage of implementing it by advising ob-python internals was we don't
+;; have to reimplement handling conversions of panda dataframes to org babel
+;; tables, and a bunch of other such things ob-python implements.
+
 ;;; Code:
 
 (require 'cl-lib)
@@ -34,18 +50,17 @@ def __org_babel_python_format_value(result, result_file, result_params):
     )"
   "If result is an image, return __slime_py_org_image__:type:base64-data.")
 
-(defun slime-py--org-babel-python-send-string (module body &optional disable_autoreload)
+(defun slime-py--org-babel-python-send-string (module body)
   "Evaluate Python BODY in MODULE with Swank and return its output."
   (let ((slime-current-thread 'org))
     (cl-destructuring-bind (output _value)
-        (slime-eval `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload)) module)
+        (slime-eval `(swank:eval-and-grab-output ,body) module)
       output)))
 
-(defun slime-py--org-babel-python-send-string-async (module body callback
-                                                            &optional disable_autoreload)
+(defun slime-py--org-babel-python-send-string-async (module body callback)
   "Evaluate Python BODY in MODULE with Swank, then call CALLBACK with output."
   (let ((slime-current-thread 'org))
-    (slime-eval-async `(swank:eval-and-grab-output ,body :autoreload ,(not disable_autoreload))
+    (slime-eval-async `(swank:eval-and-grab-output ,body)
       (lambda (result)
         (cl-destructuring-bind (output _value) result
           (when callback
@@ -87,7 +102,7 @@ DATA is a base64-encoded string."
     (nconc params (list (cons :session session)))))
 
 (defun slime-py--org-mark-result-as-image-file (params filename)
-  "Mutate PARAMS so Org inserts FILENAME as a graphics file result."
+  "Mutate PARAMS so Org will insert FILENAME as a graphics file result."
   (slime-py--org-add-result-param params "file")
   (slime-py--org-add-result-param params "graphics")
   (slime-py--org-set-file-param params filename))
@@ -205,7 +220,7 @@ with open('%s') as __org_babel_python_tmpfile:
                     (slime-lisp-package))))
     (slime-py--org-set-session-param params "slime")
     (slime-py--org-babel-python-send-string module org-babel-python--def-format-value)
-    (slime-py--org-babel-python-send-string module slime-py--org-format-value t)
+    (slime-py--org-babel-python-send-string module slime-py--org-format-value)
     (cl-letf (((symbol-function 'org-babel-python-initiate-session)
                (lambda (&rest _args) "slime"))
               ((symbol-function 'org-babel-python-async-evaluate-session)
@@ -281,7 +296,7 @@ Then add :slime to Python source block headers."
                                "-o" output-file
                                input-file)))
     (unless (eq status 0)
-      (user-error "pandoc failed with exit code %s (see %s)"
+      (user-error "Pandoc failed with exit code %s (see %s)"
                   status
                   (buffer-name error-buffer))))
   (slime-py--org-prepare-imported-python-blocks output-file)
