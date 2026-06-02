@@ -2,7 +2,7 @@ import io
 
 from . import rpc, server, swank_common
 from .swank_common import (defslimefun, get_result_image, pp, python_eval,
-                           result_image_handlers)
+                           result_image_handlers, set_last_result)
 
 # max image size in pixels
 MAX_IMAGE_SIZE = 800
@@ -100,10 +100,10 @@ def listener_save_value(slimefun, *args):
 
 @defslimefun
 def listener_get_value():
-    swank_common.last_result = listener_saved_value
+    set_last_result(listener_saved_value)
     pp(listener_saved_value)
 
 
 @defslimefun
 def clear_repl_variables():
-    swank_common.last_result = None
+    set_last_result(None)

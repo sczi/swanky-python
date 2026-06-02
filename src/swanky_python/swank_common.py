@@ -342,10 +342,23 @@ def import_module(module):
         importlib.import_module(module)
 
 
+def get_last_result():
+    if ipython:
+        return ipython.displayhook._
+    else:
+        return last_result
+
+
+def set_last_result(result):
+    global last_result
+    if ipython:
+        ipython.displayhook.update_user_ns(result)
+    else:
+        last_result = result
+
+
 def python_eval(string, globals=None, locals=None, *,
                 filename=None, save_result=True, capture_output=False):
-    global last_result
-
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
                     string)
@@ -354,8 +367,9 @@ def python_eval(string, globals=None, locals=None, *,
     if not locals:
         locals = globals
     globals['__swank_presentations__'] = presentations
-    if save_result:
-        globals['_'] = last_result
+    if save_result and (not ipython
+                        or request.module != ipython.user_module.__name__):
+        globals['_'] = get_last_result()
 
     autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
@@ -367,7 +381,7 @@ def python_eval(string, globals=None, locals=None, *,
     parsed = ast.parse(string, filename)
     has_result = False
     if body := parsed.body:
-        result_var = ast.Name(id='_', ctx=ast.Store())
+        result_var = ast.Name(id='__swanky_result', ctx=ast.Store())
         ast.copy_location(result_var, body[-1])
         match body[-1]:
             case ast.Expr():
@@ -379,7 +393,7 @@ def python_eval(string, globals=None, locals=None, *,
                 has_result = True
                 targets.append(result_var)
         if has_result:
-            global_decl = ast.Global(names=["_"])
+            global_decl = ast.Global(names=["__swanky_result"])
             ast.copy_location(global_decl, body[0])
             body.insert(0, global_decl)
 
@@ -392,13 +406,10 @@ def python_eval(string, globals=None, locals=None, *,
         with redirect_io():
             exec(source, globals, locals)
 
-    result = globals['_'] if has_result else None
+    result = globals.pop('__swanky_result') if has_result else None
     if save_result:
         if result is not None:
-            last_result = result
-        else:
-            # set again immediately so completions on _ work correctly
-            globals['_'] = last_result
+            set_last_result(result)
 
     # autoreload
     autoreload.autoreload(globals)
