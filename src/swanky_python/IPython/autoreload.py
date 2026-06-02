@@ -1,6 +1,7 @@
 import ctypes
 import gc
 import logging
+import re
 import types
 import weakref
 from collections import defaultdict
@@ -26,6 +27,9 @@ from types import CodeType, FunctionType
 ctypes.pythonapi.PyFunction_SetClosure.argtypes = [ctypes.py_object, ctypes.py_object]
 
 all_old_objects = defaultdict(lambda: defaultdict(set))
+
+# list of regex, where names won't be autoreloaded if they match
+autoreload_blacklist: list[str] = ['__org_babel_python_format_value']
 
 # needs to be a dict to keep a reference to function, so that it will stay alive
 # in autoreload's old_objects, which holds weakrefs, so autoreload can
@@ -138,10 +142,17 @@ def update_generic(a, b):
     return False
 
 
+def reloadable_items(globals):
+    """Return name, obj for all names in globals that aren't blacklisted."""
+    for name, obj in globals.items():
+        if not any(re.fullmatch(regex, name) for regex in autoreload_blacklist):
+            yield name, obj
+
+
 def autoreload_setup(globals):
     """Run this before evaling code, then autoreload after."""
     old_objects = all_old_objects[globals['__name__']]
-    for name, obj in globals.items():
+    for name, obj in reloadable_items(globals):
         try:
             old_objects[name].add(weakref.ref(obj))
         except TypeError:
@@ -157,7 +168,7 @@ def same_name(obj1, obj2):
 
 def autoreload(globals):
     old_objects = all_old_objects[globals['__name__']]
-    for name, new_obj in globals.items():
+    for name, new_obj in reloadable_items(globals):
         try:
             if weakref.ref(new_obj) not in old_objects[name]:
                 for old_weakref in list(old_objects[name]):

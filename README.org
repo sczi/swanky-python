@@ -213,8 +213,10 @@ called with a =str= and provides =str= completion options.
 We use code adapted from the autoreload extension for IPython to update old
 references to functions and classes with the new version when code is changed.
 The goal is to enable interactive development where you never need to restart
-your program on changes. If you run into situations where you do need to
-restart python for changes to take effect, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]].
+your program on changes. If you run into situations where you do need to restart
+python for changes to take effect, please [[https://codeberg.org/sczi/swanky-python/issues][open an issue]]. You can prevent names
+from being autoreloaded by adding a regex matching the name to
+=swanky_python.autoreload_blacklist=.
 
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/autoreload.mp4" controls></video>
 ** Autoimport
