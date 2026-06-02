@@ -189,7 +189,7 @@ def executor_key_for_msg(msg):
     restart/inspect requests cannot deadlock behind the paused computation.
     """
     thread = msg[3]
-    if thread is True:
+    if thread is True or thread == Symbol(':repl-thread'):
         return True
     if isinstance(thread, int) and thread in debugger.backtraces:
         return True
