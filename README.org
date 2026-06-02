@@ -328,6 +328,11 @@ handlers to graphically display your own types in the REPL with
 handlers for types of common Python libraries.
 
 [[file:screenshots/repl_plot.png]]
+** Org Babel
+Add =:slime= to the parameter list for python src blocks in org to run them with
+slime. If you have pandoc installed, you can import jupyter notebooks with
+=slime-py-org-import-ipynb=. As in the REPL, if a graphical representation is
+known for the resulting python object, it will be shown as an image.
 
 * Security
 ** ~/.slime-secret

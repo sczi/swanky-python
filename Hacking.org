@@ -368,6 +368,10 @@ call on aren't deepcopyable?
   [[https://news.ycombinator.com/item?id=45566501][what intellij implements]]
 - [[https://github.com/willcrichton/flowistry][GitHub - willcrichton/flowistry: Flowistry is an IDE plugin for Rust that hel...]]
 ** read through slime and swank source, and slime manual
+** Org Babel
+- right now implemention is a hack advising ob-python internals, eventually
+  write our own org babel backend
+- work with [[https://elpa.gnu.org/devel/polymode.html][polymode]] for better python src editing in org buffers
 
 * swank functions
 - =swank::menu-choices-for-presentation-id=

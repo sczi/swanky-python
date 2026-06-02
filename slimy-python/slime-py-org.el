@@ -9,6 +9,22 @@
 
 ;; Integration with org babel
 
+;; Currently this is a horrible hack dependent on ob-python internals that could
+;; break at any moment:
+;;
+;; 1. We're dynamically rebinding org-babel-python-send-string among other internal
+;; ob-python functions to make it send to slime if :slime is present in params
+;; 2. We mutate result-params in place so it shows result as an image if python
+;; can convert the result to an image
+;;
+;; Probably I'll leave it like this until something breaks, at which point I'll
+;; reimplement properly as a separate org babel backend. Then we can implement
+;; image and rich results as emacs-jupyter does.
+;;
+;; The advantage of implementing it by advising ob-python internals was we don't
+;; have to reimplement handling conversions of panda dataframes to org babel
+;; tables, and a bunch of other such things ob-python implements.
+
 ;;; Code:
 
 (require 'cl-lib)
