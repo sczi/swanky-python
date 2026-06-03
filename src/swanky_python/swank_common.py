@@ -442,6 +442,22 @@ def _(obj, **kwds):
     return sexpdata.tosexp(str(obj))
 
 
+class Vector:
+    def __init__(self, *items):
+        self.items = items
+
+
+@sexpdata.tosexp.register(Vector)
+def _(obj, **kwds):
+    return "#(" + " ".join(sexpdata.tosexp(x, **kwds) for x in obj.items) + ")"
+
+
+@sexpdata.tosexp.register(bytes)
+def _(data, **kwds):
+    encoded = ''.join(f'\\{b:03o}' for b in data)
+    return f'"{encoded}"'
+
+
 def dict_to_alist(d):
     return [Cons(Symbol(':' + key), value) for key, value in d.items()]
 

@@ -9,8 +9,8 @@ from typing import Any, Optional
 from sexpdata import Symbol
 
 from . import rpc
-from .swank_common import (defslimefun, format_type, isdunder, pydict, repr,
-                           safe_str, type_name)
+from .swank_common import (Vector, defslimefun, format_type, get_result_image,
+                           isdunder, pydict, repr, safe_str, type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -110,6 +110,12 @@ class InspectorState:
                 self.label_value_line(key, value)
         elif not self.is_verbose:
             self.prepare_object(object)
+        elif image := get_result_image(object):
+            self.content.append(Vector("image", 0, 5,
+                                       [Symbol("display"),
+                                        [Symbol('image'),
+                                         Symbol(':type'), Symbol(image['type']),
+                                         Symbol(':data'), image['data']]]))
         elif isinstance(object, int):
             self.content.append(f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n")
             if 0 <= object <= 0x10FFFF:

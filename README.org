@@ -323,9 +323,10 @@ In the future I plan to integrate [[https://rope.readthedocs.io/en/latest/][rope
 ** Graphical REPL
 Python objects can be displayed graphically in the REPL. By default we have
 handlers for matplotlib and PIL to display their plots and images. You can add
-handlers to graphically display your own types in the REPL with
-=swanky_python.swank_repl.repl_image_handlers=. Pull requests are welcome to add
-handlers for types of common Python libraries.
+handlers to graphically display your own types with
+=swanky_python.result_image_handlers=. This will also show the objects graphically
+when returned from org babel blocks, or inspected in verbose mode. Pull requests
+are welcome to add handlers for types of common Python libraries.
 
 [[file:screenshots/repl_plot.png]]
 ** Org Babel
@@ -411,6 +412,8 @@ sensitive python code from another project.
 
 If you find any other way that the swank backend can run code in or retrieve
 information from emacs, I consider it a security issue so please let me know.
+
+*warning*: [[https://github.com/slime/slime/issues/928][the swank backend can currently run code inside emacs]]
 ** Sandboxed development
 A way swanky python can improve your security is by making it easier to develop
 inside a container and have your python environment fully sandboxed. See the

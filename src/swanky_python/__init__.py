@@ -1,6 +1,7 @@
 from .debugger import restart
 from .IPython.autoreload import autoreload_blacklist
 from .server import start, stop
-from .swank_common import pp
+from .swank_common import pp, result_image_handlers
 
-__all__ = ['start', 'stop', 'pp', 'restart', 'autoreload_blacklist']
+__all__ = ['start', 'stop', 'pp', 'restart', 'autoreload_blacklist',
+           'result_image_handlers']
