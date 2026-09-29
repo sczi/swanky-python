@@ -377,6 +377,8 @@ call on aren't deepcopyable?
 - =swank::menu-choices-for-presentation-id=
   + add custom presentations
   + cl swank has dissassemble menu option for functions, and edit, load, dired for pathname
+  + [[https://github.com/dharmatech/2026-09-21-pbui-python-terminal][GitHub - dharmatech/2026-09-21-pbui-python-terminal · GitHub]] has lots of
+    custom actions for presentations
 - =swank::describe-to-string=
 
   take into account width of display and show colors, maybe custom instead of
