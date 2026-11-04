@@ -71,7 +71,7 @@ python backend. Can use =slime-tests=, see =contrib/test= in slime for examples.
 ** [[https://docs.python.org/3.14/howto/remote_debugging.html#remote-debugging][remote exec]]
 start swank within a running python process
 ** Refactoring
-integrate [[https://github.com/python-rope/rope/][rope]]
+integrate [[https://github.com/python-rope/rope/][rope]], see [[https://github.com/bigbuger/python-rope.el][GitHub - bigbuger/python-rope.el: Using rope to do python code refactoring in...]]
 
 it also sorts imports, so once we add rope as a dependency we can remove
 external isort
@@ -175,6 +175,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 *** [[https://youtu.be/IdpD5QIVOKQ?t=1228][Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated - YouTube]]
 *** [[https://github.com/vedant-asati03/telelog][GitHub - Vedant-Asati03/Telelog: High-performance structured logging library ...]]
 *** all functions like [[https://www.newsyeah.fun/voyager/][FastAPI Voyager]]?
+*** UML sequence diagrams
 ** repl
 - ascii snakes
 

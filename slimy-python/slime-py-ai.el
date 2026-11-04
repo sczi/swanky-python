@@ -241,7 +241,7 @@ Calls OLDFUN when slime isn't connected."
 (add-hook 'slime-connected-hook 'slime-py--install-opencode--plugin)
 
 (opencode-define-tool-formatter "swanky_python_execute_python"
-    (concat "swanky_python_execute_python:\n"
+    (concat "🐍 swanky_python_execute_python:\n"
             (opencode--fenced-block .code "python")))
 
 (provide 'slime-py-ai)
