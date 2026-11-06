@@ -252,7 +252,8 @@ opencode, add to opencode.json:
         "url": "http://127.0.0.1:8000/mcp",
         "headers": {
             "Authorization": "Bearer {{value of ~/.slime-secret}}"
-        }
+        },
+        "codemode": false
     }
 }
 #+end_src
@@ -263,6 +264,11 @@ Otherwise OpenCode will be using a =MCP-Session-Id= that is no longer valid.
 You can open the repl being used by an OpenCode session with
 =slime-py-set-repl-to-opencode-session=, and restore the previous repl package
 with =slime-repl-pop-package=.
+
+I recommend configuring the MCP with ~"codemode": false~, as codemode trims
+descriptions so it misses part of the instructions on how to use the tool. And
+it doesn't need a js interpreter to compose different functions, when it already
+has a python one.
 *** AI Commands
 - =slime-py-autodebug=
   When in an exception buffer, this will launch an opencode session that will
