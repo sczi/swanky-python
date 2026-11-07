@@ -48,7 +48,7 @@ then eval defun (or optionally another function) at mark"
        "<tab>" nil)
 
  (:map slime-help-mode-map
-  :n "q" '+popup/quit-window
+  :n "q" 'quit-window
   :n "Q" 'slime-help-quit
   "<tab>" 'forward-button
   "<backtab>" 'backward-button)
