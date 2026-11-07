@@ -49,7 +49,7 @@ def connection_info():
         },
         "modules": list(sys.modules.keys()),
         "package": {"name": swank_common.initial_module, "prompt": ">>>"},
-        "version": "2.32",
+        "version": "2.32.git",
     }
 
 
