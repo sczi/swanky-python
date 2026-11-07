@@ -62,20 +62,20 @@ j888888888888888888888888888888888888888'  8888888888888
              (cond ((< lineno 7)
                     (put-text-property
                      (line-beginning-position) (line-end-position)
-                     'face blue))
+                     'font-lock-face blue))
                    ((< lineno 20)
                     (save-excursion
                       (backward-word)
                       (forward-whitespace -1)
                       (put-text-property
                        (line-beginning-position) (point)
-                       'face blue)
+                       'font-lock-face blue)
                       (put-text-property
                        (point) (line-end-position)
-                       'face yellow)))
+                       'font-lock-face yellow)))
                    (t (put-text-property
                        (line-beginning-position) (line-end-position)
-                       'face yellow)))
+                       'font-lock-face yellow)))
              (insert "\n"))))
 
 (defun slime-py-snake ()
@@ -107,7 +107,7 @@ j888888888888888888888888888888888888888'  8888888888888
 (defun slime-py--goto-statement-start ()
   "Move to the start of the current logical Python statement."
   (python-nav-beginning-of-statement)
-  (when-let ((opening-block (python-info-dedenter-opening-block-position)))
+  (when-let* ((opening-block (python-info-dedenter-opening-block-position)))
     (goto-char opening-block)
     (python-nav-beginning-of-statement)))
 

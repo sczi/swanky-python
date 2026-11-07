@@ -214,13 +214,24 @@ Use slime-repl-pop-package to restore the previous package."
     (slime-switch-to-output-buffer)
     (push original-package slime-repl-package-stack)))
 
+(defface slime-py-opencode-banner
+  '((t :inherit markdown-ts-code-block-markup-hidden :extend nil))
+  "Background of the Swanky Python banner in OpenCode sessions."
+  :group 'slime-py)
+
+(add-to-list 'opencode-code-block-languages-without-background 'slime-py-banner)
+
 (defun slime-py--opencode-logo (oldfun)
   "Use `slime-py-repl-banner' when slime is connected.
 Calls OLDFUN when slime isn't connected."
   (if (slime-connected-p)
-      (opencode--output (with-temp-buffer
-                          (slime-py-repl-banner)
-                          (buffer-string)))
+      ;; Fence it so Markdown font-lock doesn't interpret the ASCII art.
+      (opencode--output (concat (opencode--fenced-block
+                                 (with-temp-buffer
+                                   (slime-py-repl-banner)
+                                   (buffer-string))
+                                 "slime-py-banner")
+                                "\n\n"))
     (funcall oldfun)))
 
 (advice-add 'opencode-insert-logo :around 'slime-py--opencode-logo)
@@ -241,8 +252,8 @@ Calls OLDFUN when slime isn't connected."
 (add-hook 'slime-connected-hook 'slime-py--install-opencode--plugin)
 
 (opencode-define-tool-formatter "swanky_python_execute_python"
-    (concat "🐍 swanky_python_execute_python:\n"
-            (opencode--fenced-block .code "python")))
+  (concat "🐍 swanky_python_execute_python:\n"
+          (opencode--fenced-block .code "python")))
 
 (provide 'slime-py-ai)
 ;;; slime-py-ai.el ends here
