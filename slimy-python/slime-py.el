@@ -382,7 +382,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
       (narrow-to-region (point)
                         (python-nav-end-of-statement)))
     (let ((syntax-ppss-table lisp-mode-syntax-table))
-      (when-let (open-paren (cadr (syntax-ppss)))
+      (when-let* ((open-paren (cadr (syntax-ppss))))
         (save-excursion
           (goto-char open-paren)
           (forward-sexp)
@@ -453,8 +453,8 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 (keymap-unset slime-repl-mode-map "SPC")
 (keymap-set slime-editing-map "(" 'slime-py-open-paren)
 
-(add-hook 'python-mode-hook 'slime-editing-mode)
-(add-hook 'python-mode-hook 'slime-lisp-mode-hook)
+(add-hook 'python-base-mode-hook 'slime-editing-mode)
+(add-hook 'python-base-mode-hook 'slime-lisp-mode-hook)
 
 (defslimefun slime-py-rpc-position-contents-filename ()
   "Return the current position, buffer contents, and filename.  In a
@@ -464,7 +464,7 @@ the start of the current prompt."
     (when (derived-mode-p '(python-mode slime-repl-mode))
       (save-restriction
         (widen)
-        (if-let (filename (buffer-file-name))
+        (if-let* ((filename (buffer-file-name)))
             (list (- (point) (point-min))
                   (buffer-substring-no-properties (point-min) (point-max))
                   (slime-to-lisp-filename filename))

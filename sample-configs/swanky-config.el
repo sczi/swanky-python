@@ -8,7 +8,7 @@
 (setq slime-py-help-map (make-sparse-keymap))
 
 (after! python
-  (set-repl-handler! 'python-mode #'slime-repl))
+  (set-repl-handler! 'python-ts-mode #'slime-repl))
 
 ;; this needs lexical binding true to work
 (defun eval-defun-at-point-and-mark (eval-defun mark &optional eval-at-mark)
@@ -53,7 +53,7 @@ then eval defun (or optionally another function) at mark"
   "<tab>" 'forward-button
   "<backtab>" 'backward-button)
 
- (:map python-mode-map
+ (:map python-base-mode-map
   "<tab>" #'company-complete
   "C-c C-v" nil
   :nvi "M-d" #'slime-eval-defun
@@ -95,15 +95,16 @@ then eval defun (or optionally another function) at mark"
   :localleader "p" #'slime-repl-push-package
   :localleader "P" #'slime-repl-pop-package))
 
-(set-lookup-handlers! '(python-mode slime-repl-mode)
+(set-lookup-handlers! '(python-base-mode slime-repl-mode)
   :documentation 'slime-help-symbol
   :definition 'slime-edit-definition)
 
 (setopt slime-default-lisp 'uv-python
         +file-templates-inhibit t
-        slime-company-completion 'fuzzy)
+        slime-company-completion 'fuzzy
+        slime-fuzzy-default-completion-ui t)
 
-(add-hook! 'python-mode-hook
+(add-hook! 'python-base-mode-hook
            ;; #'importmagic-mode
            (setq flycheck-checker 'python-flake8)
            (map! :map evil-motion-state-map
@@ -118,7 +119,8 @@ then eval defun (or optionally another function) at mark"
          :n "B" nil
          :n "1" nil :n "2" nil :n "3" nil
          :n "4" nil :n "5" nil :n "6" nil
-         :n "7" nil :n "8" nil :n "9")))
+         :n "7" nil :n "8" nil :n "9"))
+  (add-to-list 'slime-completion-at-point-functions 'slime-fuzzy-complete-symbol))
 (after! slime-help
   (set-face-foreground 'slime-help-info "blue"))
 
