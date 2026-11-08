@@ -236,21 +236,6 @@ Calls OLDFUN when slime isn't connected."
 
 (advice-add 'opencode-insert-logo :around 'slime-py--opencode-logo)
 
-(defun slime-py--install-opencode--plugin ()
-  "Install opencode plugin needed for Swanky Python MCP to work."
-  (when (slime-py--mcp-server-available-p)
-    (let ((plugin-path (expand-file-name "~/.config/opencode/plugins/inject-mcp-context.ts")))
-      (unless (file-exists-p plugin-path)
-        (if (y-or-n-p
-             "Swanky Python MCP requires an opencode plugin to function, install it? ")
-            (let ((plugin-src (expand-file-name "inject-mcp-context.ts" slime-py--dir)))
-              (make-directory (file-name-directory plugin-path) t)
-              (copy-file plugin-src plugin-path))
-          (message "Required opencode plugin not installed: inject-mcp-context.ts")
-          (slime-eval-async '(mcp-server:stop-mcp)))))))
-
-(add-hook 'slime-connected-hook 'slime-py--install-opencode--plugin)
-
 (opencode-define-tool-formatter "swanky_python_execute_python"
   (concat "🐍 swanky_python_execute_python:\n"
           (opencode--fenced-block .code "python")))

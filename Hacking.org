@@ -232,6 +232,13 @@ or better to just leave as flycheck?
 ** async support
 - show task groups?
 - toggle asyncio debug mode
+  #+begin_src python
+loop.set_debug(True)
+loop._ready
+loop._scheduled
+task._fut_waiter
+task._callbacks
+  #+end_src
 - _source_traceback is traceback of where the task was created when event loop is in debug mode
 - can also report stack trace for tasks that finished with exception
 - integrate [[https://github.com/deepankarm/pyleak][pyleak]]?

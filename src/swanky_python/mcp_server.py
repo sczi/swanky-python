@@ -1,6 +1,4 @@
 import asyncio
-import contextlib
-import io
 import logging
 import os
 import threading
@@ -67,22 +65,6 @@ class ExecutionResult(BaseModel):
     error: bool = Field(description="whether an exception was raised when executing code")
 
 
-class OpencodeContextMiddleware(Middleware):
-    async def on_call_tool(self, context: MiddlewareContext, call_next):
-        args = context.message.arguments
-
-        session_id = args.pop("_opencode_session_id", None)
-
-        if session_id is not None:
-            ctx = context.fastmcp_context
-            await ctx.set_state("opencode_session_id", session_id, serializable=False)
-
-        return await call_next(context)
-
-
-mcp.add_middleware(OpencodeContextMiddleware())
-
-
 @mcp.tool
 async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     """Execute Python code within the persistent python process of the
@@ -107,18 +89,14 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
         output: stdout and stderr outputted by code
         error: true if an exception was raised while executing code, if so the traceback is in output
     """
-    # the model can get confused seeing this argument and start trying to pass
-    # it as part of code
-    # hopefully opencode #28225 or similar is implemented, allowing us a way to
-    # pass the session id in a cleaner way without the model seeing it
-    if '_opencode_session_id=' in code:
+    try:
+        session_id = ctx.request_context.meta.model_extra["ai.opencode/sessionID"]
+    except (AttributeError, KeyError):
         return ExecutionResult(
             result=repr(None),
-            output="DO NOT try to pass in _opencode_session_id, "
-            "it is added to the tool arguments automatically",
+            output="This MCP only works with OpenCode v2",
             error=True
         )
-    session_id = await ctx.get_state("opencode_session_id") or ctx.session_id
 
     globals = _globals_for_session(session_id)
     previous_result = globals.get("_")
