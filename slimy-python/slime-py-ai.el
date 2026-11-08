@@ -173,7 +173,7 @@ compile and load the whole file."
 (defun slime-py--opencode-plan-agent ()
   "Return the plan agent for the current opencode session buffer."
   (or (seq-find (lambda (agent)
-                  (string= "plan" (alist-get 'name agent)))
+                  (string= "plan" (alist-get 'id agent)))
                 opencode-session-agents)
       (user-error "No opencode plan agent found")))
 
@@ -199,9 +199,8 @@ If called with PREFIX, will prompt for the model and variant to use."
                          (setq opencode-session-agent (slime-py--opencode-plan-agent))
                          (when prefix
                            (opencode-select-model)
-                           (opencode-select-variant))
-                         (insert prompt)
-                         (comint-send-input)))))))))
+                           (opencode-select-variant)))))))
+     :initial-prompt prompt)))
 
 (defun slime-py-set-repl-to-opencode-session ()
   "Set the repl to the globals used for the current OpenCode session.
