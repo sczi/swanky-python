@@ -418,8 +418,6 @@ sensitive python code from another project.
 
 If you find any other way that the swank backend can run code in or retrieve
 information from emacs, I consider it a security issue so please let me know.
-
-*warning*: [[https://github.com/slime/slime/issues/928][the swank backend can currently run code inside emacs]]
 ** Sandboxed development
 A way swanky python can improve your security is by making it easier to develop
 inside a container and have your python environment fully sandboxed. See the
