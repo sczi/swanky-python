@@ -1,5 +1,4 @@
 import asyncio
-import base64
 import importlib
 import inspect
 import io
@@ -413,8 +412,7 @@ def try_saving_image_for_org_babel(result):
     as an image, otherwise returns RESULT unchanged.
     """
     if image := get_result_image(result):
-        data = base64.b64encode(image['data']).decode()
-        return f"__slime_py_org_image__:{image['type']}:{data}"
+        return f"__slime_py_org_image__:{image.type}:{image.data}"
     return result
 
 

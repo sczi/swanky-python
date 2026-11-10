@@ -1,10 +1,9 @@
-import base64
 import itertools
 from typing import Any
 
 from sexpdata import Symbol
 
-from .swank_common import request, swank_send, wait_for_event
+from .swank_common import SwankImage, request, swank_send, wait_for_event
 
 tag_gen = itertools.count()
 
@@ -48,7 +47,7 @@ def background_message(message):
     swank_send([Symbol(':background-message'), message])
 
 
-def write_image(type: str, data: bytes, string: str):
+def write_image(image: SwankImage):
     """
     Display an image in emacs' slime REPL.
 
@@ -57,10 +56,7 @@ def write_image(type: str, data: bytes, string: str):
         data: Binary image data
         string: alternate text
     """
-    swank_send([Symbol(':write-image'),
-                [{'type': Symbol(type),
-                  'data': base64.b64encode(data).decode()}],
-                string])
+    swank_send([Symbol(':write-image'), *image.to_emacs()])
 
 
 def inspector_reinspect(parts):

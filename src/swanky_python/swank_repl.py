@@ -1,8 +1,8 @@
 import io
 
 from . import rpc, server, swank_common
-from .swank_common import (defslimefun, get_result_image, pp, python_eval,
-                           result_image_handlers, set_last_result)
+from .swank_common import (SwankImage, defslimefun, get_result_image, pp,
+                           python_eval, result_image_handlers, set_last_result)
 
 # max image size in pixels
 MAX_IMAGE_SIZE = 800
@@ -19,9 +19,7 @@ try:
         if fig.axes:
             buffer = io.BytesIO()
             fig.savefig(buffer, format="png", bbox_inches="tight", pad_inches=0.03)
-            return {'type': 'png',
-                    'data': buffer.getvalue(),
-                    'string': "plot"}
+            return SwankImage('png', buffer.getvalue(), "plot")
 
     def display_container(obj):
         for child in obj.get_children():
@@ -84,7 +82,7 @@ def create_repl(_target):
 def listener_eval(string):
     result = python_eval(string)
     if image := get_result_image(result):
-        rpc.write_image(**image)
+        rpc.write_image(image)
     elif result is not None:
         pp(result)
 

@@ -1,4 +1,5 @@
 import ast
+import base64
 import contextlib
 import importlib
 import inspect
@@ -18,7 +19,7 @@ from io import StringIO
 from pathlib import PosixPath
 from queue import Queue
 from types import FrameType
-from typing import Any
+from typing import Any, Literal
 
 import jedi
 import sexpdata
@@ -43,7 +44,7 @@ waiting_events = []
 
 repl_source: list[str] = []
 
-# a dict mapping classes to functions that will return an image for that class
+# a dict mapping classes to functions that will return a SwankImage for that class
 result_image_handlers = {}
 
 try:
@@ -51,6 +52,24 @@ try:
     ipython = get_ipython()
 except ImportError:
     ipython = None
+
+
+class SwankImage:
+    def __init__(self, type: Literal['png', 'jpeg', 'svg'], data: bytes,
+                 description: str = "Swank Image"):
+        self.type = type
+        self.data = base64.b64encode(data).decode()
+        self.description = description
+
+    def to_emacs(self):
+        """Return the image in the format Emacs expects.
+
+        The result is a list containing a dict with the image type and data,
+        followed by the description string.
+        """
+        return [[{'type': Symbol(self.type),
+                  'data': self.data}],
+                self.description]
 
 
 @dataclass
@@ -442,22 +461,6 @@ def _(obj, **kwds):
     return sexpdata.tosexp(str(obj))
 
 
-class Vector:
-    def __init__(self, *items):
-        self.items = items
-
-
-@sexpdata.tosexp.register(Vector)
-def _(obj, **kwds):
-    return "#(" + " ".join(sexpdata.tosexp(x, **kwds) for x in obj.items) + ")"
-
-
-@sexpdata.tosexp.register(bytes)
-def _(data, **kwds):
-    encoded = ''.join(f'\\{b:03o}' for b in data)
-    return f'"{encoded}"'
-
-
 def dict_to_alist(d):
     return [Cons(Symbol(':' + key), value) for key, value in d.items()]
 
@@ -564,8 +567,7 @@ def resolve_name(name):
 
 
 def get_result_image(result):
-    """Returns image if result could be rendered as image, otherwise None.
-    image is dict with keys type, data, and string, for passing to rpc.write_image"""
+    """Returns SwankImage if result could be rendered as image, otherwise None."""
     if result is not None:
         for type, handler in result_image_handlers.items():
             if isinstance(result, type):
