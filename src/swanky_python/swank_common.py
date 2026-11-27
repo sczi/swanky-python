@@ -2,6 +2,7 @@ import ast
 import base64
 import contextlib
 import importlib
+import importlib.util
 import inspect
 import io
 import logging
@@ -264,25 +265,65 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
         wait_for_event([Symbol(':write-done'), current_thread_id()])
 
 
-def filename_to_module_name(filename):
-    """Find name of python module for a filename."""
-    # empty string in sys.path means current directory
-    paths = [path if path else os.getcwd() for path in sys.path]
-    if matches := [path for path in paths if filename.startswith(path)]:
-        match = max(matches)
-    else:
-        from .rpc import y_or_n_p
-        match = os.path.dirname(filename)
-        if '/test' in match and y_or_n_p(f"add {match} to sys.path?"):
-            sys.path.append(match)
-        else:
-            raise Abort(f"module not found for file: {filename}")
+def _relative_module_name(filename, root):
+    """Dotted module name of FILENAME relative to directory ROOT, or None."""
+    rel = os.path.relpath(filename, root)
+    if rel.startswith('..') or not rel.endswith('.py'):
+        return None
+    parts = rel.removesuffix('.py').split(os.sep)
+    if parts[-1] == '__init__':
+        parts.pop()
+    if parts and all(part.isidentifier() for part in parts):
+        return '.'.join(parts)
+    return None
 
-    return filename.removeprefix(match)       \
-                   .removeprefix('/')         \
-                   .removesuffix('.py')       \
-                   .removesuffix('/__init__') \
-                   .replace('/', '.')
+
+def _spec_origin_matches(name, filename):
+    """Whether `import NAME` would load FILENAME."""
+    try:
+        spec = importlib.util.find_spec(name)
+    except Exception:
+        return False
+    return bool(spec and spec.origin
+                and os.path.realpath(spec.origin) == filename)
+
+
+def filename_to_module_name(filename):
+    """Find name of python module for a filename.
+
+    The same file can be importable under several names, e.g. `pkg.mod` and
+    `mod` when the cwd is inside pkg (the cwd is on sys.path as ''). Prefer an
+    already loaded module for the file, then the name whose top-level package
+    is already loaded, then the most specific name (keeping package context so
+    relative imports work)."""
+    filename = os.path.realpath(filename)
+
+    loaded = [name for name, module in list(sys.modules.items())
+              if getattr(module, '__file__', None)
+              and os.path.realpath(module.__file__) == filename]
+    if loaded:
+        return max(loaded, key=lambda name: name.count('.'))
+
+    # empty string in sys.path means current directory; the import
+    # system ignores non-str entries (bytes are allowed but skipped)
+    roots = {os.path.realpath(path or os.getcwd()) for path in sys.path
+             if isinstance(path, str)}
+    candidates = {name for root in roots
+                  if (name := _relative_module_name(filename, root))}
+    for name in sorted(candidates,
+                       key=lambda name: (name.split('.')[0] in sys.modules,
+                                         name.count('.')),
+                       reverse=True):
+        if _spec_origin_matches(name, filename):
+            return name
+
+    from .rpc import y_or_n_p
+    directory = os.path.dirname(filename)
+    if '/test' in directory and y_or_n_p(f"add {directory} to sys.path?"):
+        sys.path.append(directory)
+        importlib.invalidate_caches()
+        return _relative_module_name(filename, directory)
+    raise Abort(f"module not found for file: {filename}")
 
 
 def pydict():

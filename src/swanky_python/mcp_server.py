@@ -10,7 +10,6 @@ from typing import Any
 import uvicorn
 from authlib.deprecate import AuthlibDeprecationWarning
 from fastmcp import Context, FastMCP
-from fastmcp.server.middleware import Middleware, MiddlewareContext
 from pydantic import BaseModel, Field
 
 from . import ai

@@ -57,7 +57,7 @@ In =.git/hooks= I use one in =pre-push= to run all tests:
 uv run python3 -m pytest
 #+end_src
 And one in =post-checkout= and =post-commit= to update the project TAGS file for
-fast navigation with =projectile-find-tag=:
+fast navigation:
 #+begin_src sh
 rg --files | ctags -e -L-
 #+end_src

@@ -3,6 +3,10 @@
 A python swank backend for use with emacs' slime. Also contains some elisp for
 the slime frontend to work with python.
 
+# Style
+
+Write like Peter Norvig in pytudes: simple, concise, idiomatic, and readable.
+
 # Tool use
 
 When working on the python code, use `swanky_python_execute_python` to
