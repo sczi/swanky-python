@@ -98,7 +98,6 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
         )
 
     globals = _globals_for_session(session_id)
-    previous_result = globals.get("_")
 
     try:
         output, result = await asyncio.to_thread(
@@ -109,15 +108,14 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
             capture_output=True
         )
     except Exception:
-        globals["_"] = previous_result
         return ExecutionResult(
             result=repr(None),
             output=traceback.format_exc(),
             error=True,
         )
 
-    if result is None:
-        globals["_"] = previous_result
+    if result is not None:
+        globals["_"] = result
 
     return ExecutionResult(result=repr(result),
                            output=output,
