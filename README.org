@@ -251,7 +251,7 @@ opencode, add to opencode.json:
         "type": "remote",
         "url": "http://127.0.0.1:8000/mcp",
         "headers": {
-            "Authorization": "Bearer {{value of ~/.slime-secret}}"
+            "Authorization": "Bearer {file:~/.slime-secret}"
         },
         "codemode": false
     }
@@ -259,8 +259,6 @@ opencode, add to opencode.json:
 #+end_src
 The default port of 8000 can be changed by setting the environment variable =SWANKY_PYTHON_MCP_PORT=
 
-After restarting Swanky Python, you will also need to restart OpenCode.
-Otherwise OpenCode will be using a =MCP-Session-Id= that is no longer valid.
 You can open the repl being used by an OpenCode session with
 =slime-py-set-repl-to-opencode-session=, and restore the previous repl package
 with =slime-repl-pop-package=.
