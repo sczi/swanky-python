@@ -202,6 +202,7 @@ def compile_file_for_emacs(filename, load=False):
 
 @defslimefun
 def load_file(filename):
+    request.module = filename_to_module_name(filename)
     if request.module in sys.modules:
         with open(filename) as f:
             python_eval(f.read(), filename=filename)

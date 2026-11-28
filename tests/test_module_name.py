@@ -4,7 +4,7 @@ import sys
 import pytest
 
 import swanky_python.swank
-from swanky_python.swank_common import Abort, filename_to_module_name
+from swanky_python.swank_common import Abort, filename_to_module_name, request
 
 
 @pytest.fixture
@@ -70,3 +70,14 @@ def test_sys_path_matches_whole_directories(tmp_path, monkeypatch):
     monkeypatch.setattr('swanky_python.rpc.y_or_n_p', lambda _prompt: False)
     with pytest.raises(Abort):
         filename_to_module_name(str(target))
+
+
+def test_load_file_with_filename_as_module(pkg_tree, monkeypatch):
+    """slime-compile-and-load-file sends the filename as the module: import
+    the module once if new, otherwise re-evaluate it in its namespace."""
+    target = pkg_tree / 'topkg' / 'counter.py'
+    target.write_text('count = globals().get("count", 0) + 1\n')
+    for expected in (1, 2):
+        monkeypatch.setattr(request, 'module', str(target), raising=False)
+        swanky_python.swank.load_file(str(target))
+        assert sys.modules['topkg.counter'].count == expected
