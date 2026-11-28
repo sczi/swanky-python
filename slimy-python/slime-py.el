@@ -1,7 +1,7 @@
 ;;; slime-py.el --- SLIME support for python -*- lexical-binding: t; -*-
 
 ;; Package-Version: 0.0.1
-;; Package-Requires: ((emacs "30.1") (py-isort "0.8") (slime "2.32"))
+;; Package-Requires: ((emacs "31.1") (py-isort "0.8") (slime "2.32"))
 ;; URL: https://codeberg.org/sczi/swanky-python/
 
 ;;; Commentary:
@@ -19,6 +19,7 @@
 (require 'slime-presentations)
 (require 'slime-py-common)
 (require 'transient)
+(require 'treesit)
 
 (with-eval-after-load 'opencode
   (require 'slime-py-ai))
@@ -26,56 +27,86 @@
 (with-eval-after-load 'ob-python
   (require 'slime-py-org))
 
+(add-to-list 'major-mode-remap-defaults '(python-mode . python-ts-mode))
+
+(defun slime-py--sexp-node ()
+  "Return the expression node at point.
+On a name, that is the dotted path up to and including it, otherwise the
+node enclosing the token at point, such as a call or subscript."
+  (let ((node (treesit-node-at (point))))
+    (if (not (equal "identifier" (treesit-node-type node)))
+        (treesit-node-parent node)
+      (let (parent)
+        (while (and (setq parent (treesit-node-parent node))
+                    (equal "attribute" (treesit-node-type parent))
+                    (treesit-node-eq node (treesit-node-child-by-field-name
+                                           parent "attribute")))
+          (setq node parent))
+        node))))
+
 (defun slime-py-eval-sexp-at-point ()
-  "Eval the sexp the point is in."
+  "Eval the expression the point is in."
   (interactive)
-  (slime-interactive-eval (slime-sexp-at-point)))
-
-(defun slime-py-highlight-sexp-at-point ()
-  "Highlight the sexp at point."
-  (cl-destructuring-bind (start . end)
-      (slime-bounds-of-sexp-at-point)
-    (slime-flash-region start end)))
-
-(advice-add 'slime-py-eval-sexp-at-point :before 'slime-py-highlight-sexp-at-point)
+  (let ((node (slime-py--sexp-node)))
+    (slime-flash-region (treesit-node-start node) (treesit-node-end node))
+    (slime-interactive-eval (treesit-node-text node t))))
 
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
 (defun slime-py--ensure-python-mode ()
   "Switch to python mode if we're not already in it or the slime repl."
-  (unless (derived-mode-p '(python-mode slime-repl-mode))
-    (python-mode)))
+  (unless (derived-mode-p 'python-base-mode)
+    (python-ts-mode)))
 
 ;; switch back from lisp-mode to python-mode for slime buffers
 (advice-add 'slime-lisp-mode-hook :after 'slime-py--ensure-python-mode)
 
-(defun slime-py--eval-nav (nav-beginning nav-end)
-  "Evaluate the region between the points from calling NAV-BEGINNING and NAV-END."
-  (save-excursion
-    (let ((beginning (funcall nav-beginning))
-          (end (funcall nav-end)))
-      (slime-eval-region beginning end))))
+(defun slime-py--eval-node (node what)
+  "Evaluate NODE, or signal that point is not in WHAT."
+  (unless node
+    (user-error "Not in %s" what))
+  (let ((region (slime-py--node-region node)))
+    (slime-eval-region (car region) (cdr region))))
+
+(defun slime-py--block-p (node)
+  "Return non-nil if NODE is a compound statement (not a clause)."
+  (and (not (string-suffix-p "_clause" (treesit-node-type node)))
+       (seq-some (lambda (child) (equal "block" (treesit-node-type child)))
+                 (treesit-node-children node))))
 
 (defun slime-py-eval-block-at-point ()
   "Evaluate the python block the point is in."
   (interactive)
-  (slime-py--eval-nav 'python-nav-beginning-of-block 'python-nav-end-of-block))
+  (let ((node (slime-py--node-up #'slime-py--block-p)))
+    (slime-py--eval-node (and node (slime-py--with-decorators node)) "a block")))
 
 (defun slime-py-eval-statement-at-point ()
   "Evaluate the python statement the point is in."
   (interactive)
-  (slime-py--eval-nav 'python-nav-beginning-of-statement 'python-nav-end-of-statement))
+  (slime-py--eval-node (slime-py--statement) "a statement"))
 
 (defun slime-py--eval-defun ()
-  "Eval the current function, including decorators at the start."
-  (save-excursion
-    (end-of-defun)
-    (let ((end (point)))
-      (beginning-of-defun)
-      (slime-py--beginning-of-decorators)
-      (slime-eval-region (point) end))))
+  "Eval the current function or class, including decorators.
+Outside of any definition, eval the top-level statement at point."
+  (let ((node (slime-py--node-up
+               (lambda (node)
+                 (string-match-p (rx bos (or "function" "class" "decorated") "_definition" eos)
+                                 (treesit-node-type node))))))
+    (slime-py--eval-node (if node
+                             (slime-py--with-decorators node)
+                           (slime-py--top-level-statement))
+                         "a statement")))
 
 (advice-add 'slime-eval-defun :override 'slime-py--eval-defun)
+
+(defun slime-py--outermost-class ()
+  "Return the outermost class_definition node containing point."
+  (let ((node (treesit-node-at (point)))
+        class)
+    (while (setq node (treesit-parent-until
+                       node (lambda (n) (equal "class_definition" (treesit-node-type n)))))
+      (setq class node))
+    class))
 
 (defun slime-py-eval-region-in-frame (start end)
   "Eval the region from START to END in the selected debugger stack frame."
@@ -93,16 +124,9 @@
 (defun slime-py-eval-class ()
   "Eval the current class, including decorators at the start."
   (interactive)
-  (save-excursion
-    (slime-py--goto-top-level-statement)
-
-    (if (looking-at "class ")
-        (progn
-          (slime-py--beginning-of-decorators)
-          (let ((start (point)))
-            (end-of-defun)
-            (slime-eval-region start (point))))
-      (message "Not in class statement"))))
+  (let ((class (slime-py--outermost-class)))
+    (slime-py--eval-node (and class (slime-py--with-decorators class))
+                         "a class statement")))
 
 (defvar-local slime-py-repl-original-package nil)
 
@@ -269,7 +293,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
         slime-help-packages-buffer-name "*slime-help: Python modules*"
         slime-help-print-case 'identity
         slime-help-verbose t
-        slime-autodoc--relevant-hooks '(python-mode-hook slime-repl-mode-hook)
+        slime-autodoc--relevant-hooks '(python-ts-mode-hook slime-repl-mode-hook)
         slime-repl-banner-function 'slime-py-repl-banner)
 
 (defun slime-py-find-buffer-package ()
@@ -309,8 +333,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
                     font-lock-fontify-region-function #'ignore
                     font-lock-unfontify-region-function #'ignore
                     comint-indirect-setup-function (lambda ()
-                                                     (let ((python-mode-hook nil))
-                                                       (python-mode))))
+                                                     (delay-mode-hooks (python-ts-mode))))
         (comint-fontify-input-mode 1)
         ;; need to initialize indirect buffer before output
         ;; otherwise font lock of the indirect buffer can remove colors from
@@ -364,12 +387,12 @@ Calls ORIG with ARGS and `process-connection-type' nil."
                             (p (and (not (equal p (slime-lisp-package))) p)))
                        (slime-read-package-name "Package: " p)))))
 (advice-add 'slime-repl-set-package :before 'slime-py--repl-set-package)
-(set-keymap-parent slime-repl-mode-map python-mode-map)
+(set-keymap-parent slime-repl-mode-map python-base-mode-map)
 (keymap-set slime-repl-mode-map "DEL" (slime-py--run-fun-restricted-to-repl-input
                                        #'python-indent-dedent-line-backspace))
 (keymap-set slime-repl-mode-map "<backtab>" (slime-py--run-fun-restricted-to-repl-input
                                              #'python-indent-dedent-line))
-(derived-mode-set-parent 'slime-repl-mode 'python-mode)
+(derived-mode-set-parent 'slime-repl-mode 'python-base-mode)
 
 (defun slime-py--arglist ()
   "Return text inside parenthesis or nil not inside."
@@ -404,11 +427,11 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
   (unless (memq 'slime-company-maybe-enable slime-mode-hook)
     (slime-company-init))
-  (add-to-list 'slime-company-major-modes 'python-mode)
+  (add-to-list 'slime-company-major-modes 'python-base-mode)
   (add-to-list 'company-backends 'company-slime)
   ;; for doom emacs
   (when (boundp '+company-backend-alist)
-    (add-to-list '+company-backend-alist '(python-mode company-slime)))
+    (add-to-list '+company-backend-alist '(python-base-mode company-slime)))
   (advice-add 'slime-company--fontify-lisp :override 'slime-py--fontify)
   (advice-add 'slime-company--doc-buffer
               :override
@@ -461,7 +484,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 repl, filename is nil,  buffer is the current input, and position is relative to
 the start of the current prompt."
   (with-current-buffer (window-buffer (selected-window))
-    (when (derived-mode-p '(python-mode slime-repl-mode))
+    (when (derived-mode-p 'python-base-mode)
       (save-restriction
         (widen)
         (if-let* ((filename (buffer-file-name)))
@@ -648,13 +671,21 @@ Open in WHERE or current buffer."
 
 (advice-add 'slime-company--fetch-candidates-simple :override 'slime-py-company--fetch-candidates-simple)
 
+(defun slime-py--outermost-defun-name ()
+  "Return the name of the top-level function or class containing point."
+  (let ((node (slime-py--top-level-statement)))
+    (when (equal "decorated_definition" (slime-py--node-type node))
+      (setq node (treesit-node-child-by-field-name node "definition")))
+    (unless (member (slime-py--node-type node) '("function_definition" "class_definition"))
+      (user-error "Not in a function or class"))
+    (treesit-node-text (treesit-node-child-by-field-name node "name") t)))
+
 (defun slime-py-call-defun ()
   "Insert a call to the function defined around point into the REPL."
   (interactive)
   (let* ((module (slime-eval `(swank::guess-package ,(slime-current-package))))
          (repl-module (slime-lisp-package))
-         (function-with-dot (python-info-current-defun))
-         (function (substring function-with-dot 0 (cl-position ?. function-with-dot))))
+         (function (slime-py--outermost-defun-name)))
     (slime-switch-to-output-buffer)
     (when (not (equal module repl-module))
       (slime-eval `(swank-repl:listener-eval ,(concat "import " module)))

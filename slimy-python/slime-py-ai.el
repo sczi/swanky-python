@@ -60,65 +60,22 @@
           (goto-char origin)
           (slime-py--opencode-search-code-line (- step))))))
 
-(defun slime-py--opencode-goto-decorated-statement ()
-  "Move from a decorator line to the statement it decorates."
-  (while (looking-at-p "@")
-    (python-nav-end-of-statement)
-    (forward-line 1)
-    (back-to-indentation)))
-
-(defun slime-py--opencode-continuation-clause-p (indentation)
-  "Return non-nil if point is at a continuation clause for INDENTATION."
-  (and (= (current-indentation) indentation)
-       (looking-at-p (rx (or "elif" "else" "except" "finally") symbol-end))))
-
-(defun slime-py--opencode-end-of-top-level-statement ()
-  "Move to the end of the current top-level Python statement."
-  (if (not (python-info-statement-starts-block-p))
-      (python-nav-end-of-statement)
-    (let ((indentation (current-indentation))
-          continue)
-      (python-nav-end-of-block)
-      (setq continue t)
-      (while continue
-        (let ((end (point)))
-          (forward-line 1)
-          (while (and (not (eobp))
-                      (not (slime-py--opencode-code-line-p)))
-            (forward-line 1))
-          (back-to-indentation)
-          (if (and (not (eobp))
-                   (slime-py--opencode-continuation-clause-p indentation))
-              (python-nav-end-of-block)
-            (goto-char end)
-            (setq continue nil)))))))
-
-(defun slime-py--opencode-top-level-statement-start (line)
-  "Return the start of the top-level statement at or before LINE."
+(defun slime-py--opencode-top-level-region (line step)
+  "Return the region of the top-level statement at a code line near LINE.
+Search for a code line in direction STEP first."
   (save-excursion
-    (when (slime-py--opencode-goto-nearby-code-line line -1)
-      (slime-py--goto-top-level-statement)
-      (when (fboundp 'slime-py--beginning-of-decorators)
-        (slime-py--beginning-of-decorators))
-      (point))))
-
-(defun slime-py--opencode-top-level-statement-end (line)
-  "Return the end of the top-level statement at or after LINE."
-  (save-excursion
-    (when (slime-py--opencode-goto-nearby-code-line line 1)
-      (slime-py--goto-top-level-statement)
-      (slime-py--opencode-goto-decorated-statement)
-      (slime-py--opencode-end-of-top-level-statement)
-      (point))))
+    (when (slime-py--opencode-goto-nearby-code-line line step)
+      (back-to-indentation)
+      (slime-py--node-region (slime-py--top-level-statement)))))
 
 (defun slime-py--opencode-range-region (range)
   "Return the expanded eval region for edited line RANGE."
   (let* ((start-line (car range))
          (end-line (or (cdr range) start-line))
-         (start (slime-py--opencode-top-level-statement-start start-line))
-         (end (slime-py--opencode-top-level-statement-end end-line)))
+         (start (slime-py--opencode-top-level-region start-line -1))
+         (end (slime-py--opencode-top-level-region end-line 1)))
     (when (and start end)
-      (cons start end))))
+      (cons (car start) (cdr end)))))
 
 (defun slime-py--opencode-merge-regions (regions)
   "Return REGIONS sorted and merged by buffer position."
@@ -135,8 +92,8 @@
     (let ((buffer (find-file-noselect file)))
       (with-current-buffer buffer
         (revert-buffer t t)
-        (unless (derived-mode-p 'python-base-mode)
-          (python-mode))
+        (unless (derived-mode-p 'python-ts-mode)
+          (python-ts-mode))
         (funcall function)))))
 
 (defmacro slime-py--run-with-autoconfirm (&rest body)

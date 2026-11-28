@@ -410,9 +410,9 @@ python process can send elisp for emacs to evaluate if
 =slime-enable-evaluate-in-emacs= is enabled, although it's off by default. Also in
 order to let jedi infer types and provide better completions, we allow python to
 request the contents of the active emacs buffer. Emacs will only send it if it's
-in =python-mode= or =slime-repl-mode=, but be aware that if you're connected to
-swank running in an untrusted container or environment you shouldn't open
-sensitive python code from another project.
+in a =python-base-mode= or =slime-repl-mode=, but be aware that if you're
+connected to swank running in an untrusted container or environment you
+shouldn't open sensitive python code from another project.
 
 If you find any other way that the swank backend can run code in or retrieve
 information from emacs, I consider it a security issue so please let me know.

@@ -13,16 +13,9 @@
 
 (require 'python)
 (require 'slime)
+(require 'treesit)
 
 (defconst slime-py--dir (file-name-directory load-file-name))
-
-(defun slime-py--beginning-of-decorators ()
-  "Navigate to the start of a group of decorators."
-  (unless (bobp)
-    (forward-line -1)
-    (while (eq ?@ (char-after))
-      (forward-line -1))
-    (forward-line)))
 
 (defun slime-py-logo ()
   "Draw ascii python logo."
@@ -104,29 +97,46 @@ j888888888888888888888888888888888888888'  8888888888888
     (insert "\n")
     (add-text-properties start (point) '(field output))))
 
-(defun slime-py--goto-statement-start ()
-  "Move to the start of the current logical Python statement."
-  (python-nav-beginning-of-statement)
-  (when-let* ((opening-block (python-info-dedenter-opening-block-position)))
-    (goto-char opening-block)
-    (python-nav-beginning-of-statement)))
+(defun slime-py--node-type (node)
+  "Return the type of NODE, or nil if NODE is nil."
+  (and node (treesit-node-type node)))
 
-(defun slime-py--goto-top-level-statement ()
-  "Move point to the top-level statement containing point."
-  (slime-py--goto-statement-start)
-  (let ((previous nil))
-    (while (progn
-             (setq previous (point))
-             (ignore-errors
-               (python-nav-backward-up-list))
-             (/= previous (point)))
-      (slime-py--goto-statement-start))))
+(defun slime-py--node-up (pred)
+  "Return the innermost node at point, or ancestor of it, satisfying PRED."
+  (treesit-parent-until (treesit-node-at (point)) pred t))
+
+(defun slime-py--with-decorators (node)
+  "Return NODE's enclosing decorated_definition, or NODE if it has none."
+  (let ((parent (treesit-node-parent node)))
+    (if (equal "decorated_definition" (slime-py--node-type parent))
+        parent
+      node)))
+
+(defun slime-py--parent-type-p (types)
+  "Return a predicate true for nodes whose parent's type is in TYPES."
+  (lambda (node)
+    (member (slime-py--node-type (treesit-node-parent node)) types)))
+
+(defun slime-py--statement ()
+  "Return the innermost statement node at point."
+  (slime-py--node-up (slime-py--parent-type-p '("module" "block"))))
+
+(defun slime-py--top-level-statement ()
+  "Return the top-level statement node at point."
+  (slime-py--node-up (slime-py--parent-type-p '("module"))))
+
+(defun slime-py--node-region (node)
+  "Return (START . END) of NODE, with START at the beginning of its line."
+  (cons (save-excursion
+          (goto-char (treesit-node-start node))
+          (pos-bol))
+        (treesit-node-end node)))
 
 (defun slime-py--fontify (string)
   "Fontify STRING as `font-lock-mode' does in Python mode."
   (with-temp-buffer
     (insert string)
-    (delay-mode-hooks (python-mode))
+    (delay-mode-hooks (python-ts-mode))
     (font-lock-ensure)
     (goto-char (point-min))
     (when (re-search-forward "===> \\(\\(.\\|\n\\)*\\) <===" nil t)

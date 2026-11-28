@@ -95,7 +95,7 @@ then eval defun (or optionally another function) at mark"
   :localleader "p" #'slime-repl-push-package
   :localleader "P" #'slime-repl-pop-package))
 
-(set-lookup-handlers! '(python-base-mode slime-repl-mode)
+(set-lookup-handlers! '(python-ts-mode slime-repl-mode)
   :documentation 'slime-help-symbol
   :definition 'slime-edit-definition)
 
@@ -104,9 +104,10 @@ then eval defun (or optionally another function) at mark"
         slime-company-completion 'fuzzy
         slime-fuzzy-default-completion-ui t)
 
-(add-hook! 'python-base-mode-hook
+(add-hook! 'python-ts-mode-hook
            ;; #'importmagic-mode
-           (setq flycheck-checker 'python-flake8)
+           (setq-local treesit-sexp-thing nil ; to fix % in evil
+                       flycheck-checker 'python-flake8)
            (map! :map evil-motion-state-map
                  "(" #'python-nav-backward-statement
                  ")" #'python-nav-forward-statement))
