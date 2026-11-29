@@ -85,28 +85,32 @@ node enclosing the token at point, such as a call or subscript."
   (interactive)
   (slime-py--eval-node (slime-py--statement) "a statement"))
 
+(defun slime-py--outermost (pred)
+  "Return the outermost node containing point that satisfies PRED."
+  (let ((node (treesit-node-at (point)))
+        found)
+    (while (setq node (treesit-parent-until node pred t))
+      (setq found node
+            node (treesit-node-parent node)))
+    found))
+
+(defun slime-py--outermost-class ()
+  "Return the outermost class_definition node containing point."
+  (slime-py--outermost (lambda (n) (equal "class_definition" (treesit-node-type n)))))
+
 (defun slime-py--eval-defun ()
-  "Eval the current function or class, including decorators.
+  "Eval the outermost function or class at point, including decorators.
 Outside of any definition, eval the top-level statement at point."
-  (let ((node (slime-py--node-up
-               (lambda (node)
-                 (string-match-p (rx bos (or "function" "class" "decorated") "_definition" eos)
-                                 (treesit-node-type node))))))
+  (let ((node (slime-py--outermost
+               (lambda (n)
+                 (member (treesit-node-type n)
+                         '("function_definition" "class_definition"))))))
     (slime-py--eval-node (if node
                              (slime-py--with-decorators node)
                            (slime-py--top-level-statement))
                          "a statement")))
 
 (advice-add 'slime-eval-defun :override 'slime-py--eval-defun)
-
-(defun slime-py--outermost-class ()
-  "Return the outermost class_definition node containing point."
-  (let ((node (treesit-node-at (point)))
-        class)
-    (while (setq node (treesit-parent-until
-                       node (lambda (n) (equal "class_definition" (treesit-node-type n)))))
-      (setq class node))
-    class))
 
 (defun slime-py-eval-region-in-frame (start end)
   "Eval the region from START to END in the selected debugger stack frame."
