@@ -29,6 +29,16 @@
 
 (add-to-list 'major-mode-remap-defaults '(python-mode . python-ts-mode))
 
+(defun slime-py--dotted-name (node)
+  "Return the dotted path up to and including the identifier NODE."
+  (let (parent)
+    (while (and (setq parent (treesit-node-parent node))
+                (equal "attribute" (treesit-node-type parent))
+                (treesit-node-eq node (treesit-node-child-by-field-name
+                                       parent "attribute")))
+      (setq node parent))
+    node))
+
 (defun slime-py--sexp-node ()
   "Return the expression node at point.
 On a name, that is the dotted path up to and including it, otherwise the
@@ -40,13 +50,86 @@ Tokens of a call's argument list, like its parens, select the whole call."
           (if (equal "argument_list" (treesit-node-type parent))
               (treesit-node-parent parent)
             parent))
-      (let (parent)
-        (while (and (setq parent (treesit-node-parent node))
-                    (equal "attribute" (treesit-node-type parent))
-                    (treesit-node-eq node (treesit-node-child-by-field-name
-                                           parent "attribute")))
-          (setq node parent))
-        node))))
+      (slime-py--dotted-name node))))
+
+(defun slime-py--evil-on-closer-p ()
+  "Return the closing token under the cursor in evil normal or visual state."
+  (and (bound-and-true-p evil-local-mode)
+       (memq (bound-and-true-p evil-state) '(normal visual))
+       (let ((node (treesit-node-at (point))))
+         (and (= (treesit-node-start node) (point))
+              (member (treesit-node-type node) '(")" "]" "}" "string_end"))
+              node))))
+
+(defun slime-py--tokens-at-point ()
+  "Return the leaf nodes touching point: the one at point, then the one before.
+In evil normal or visual state with the cursor on a closing bracket or
+quote, return just that token, so it selects the expression it closes."
+  (let ((closer (slime-py--evil-on-closer-p)))
+    (if closer
+        (list closer)
+      (seq-filter (lambda (node)
+                    (and node (<= (treesit-node-start node) (point) (treesit-node-end node))))
+                  (list (treesit-node-at (point))
+                        (treesit-node-at (max (point-min) (1- (point)))))))))
+
+(defun slime-py--identifier-at-point ()
+  "Return the identifier node at or just before point, or nil."
+  (seq-find (lambda (node) (equal "identifier" (treesit-node-type node)))
+            (slime-py--tokens-at-point)))
+
+(defun slime-py--symbol-node ()
+  "Return the dotted name node at or just before point, or nil.
+If the path contains anything but names, like a call or subscript,
+return just the identifier."
+  (let ((id (slime-py--identifier-at-point)))
+    (when id
+      (let ((name (slime-py--dotted-name id)))
+        (if (string-match-p (rx bos (+ (or word (syntax symbol) ".")) eos)
+                            (treesit-node-text name t))
+            name
+          id)))))
+
+(defun slime-py--expression-node ()
+  "Return the smallest expression node at or just before point, or nil.
+On a name, that is the dotted path up to and including it.  Punctuation
+and string parts select the enclosing node.  Statements are never returned."
+  (let* ((id (slime-py--identifier-at-point))
+         (node (if id
+                   (slime-py--dotted-name id)
+                 (car (slime-py--tokens-at-point)))))
+    (while (and node (or (not (treesit-node-check node 'named))
+                         (member (treesit-node-type node)
+                                 '("string_start" "string_content" "string_end"
+                                   "escape_sequence" "interpolation" "argument_list"))))
+      (setq node (treesit-node-parent node)))
+    (and node
+         (not (member (slime-py--node-type (treesit-node-parent node)) '("module" "block")))
+         (not (string-match-p
+               (rx bos (or "module" "block" "comment" "assignment" "augmented_assignment"
+                           "keyword_argument" "pair" (seq (+ anychar) (or "_statement" "_clause"
+                                                                          "_definition")))
+                   eos)
+               (treesit-node-type node)))
+         node)))
+
+(defun slime-py--node-bounds (node)
+  "Return (START . END) of NODE, or nil if NODE is nil."
+  (and node (cons (treesit-node-start node) (treesit-node-end node))))
+
+(defun slime-py--bounds-of-symbol-at-point (oldfun)
+  "Return bounds of the dotted name at point, using OLDFUN outside python buffers."
+  (if (treesit-parser-list nil 'python)
+      (slime-py--node-bounds (slime-py--symbol-node))
+    (funcall oldfun)))
+(advice-add 'slime-bounds-of-symbol-at-point :around #'slime-py--bounds-of-symbol-at-point)
+
+(defun slime-py--bounds-of-sexp-at-point (oldfun)
+  "Return bounds of the expression at point, using OLDFUN outside python buffers."
+  (if (treesit-parser-list nil 'python)
+      (slime-py--node-bounds (slime-py--expression-node))
+    (funcall oldfun)))
+(advice-add 'slime-bounds-of-sexp-at-point :around #'slime-py--bounds-of-sexp-at-point)
 
 (defun slime-py-eval-sexp-at-point ()
   "Eval the expression the point is in."
@@ -596,7 +679,7 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
         (string-trim (buffer-substring-no-properties
                       (region-beginning)
                       (region-end)))
-      (slime-sexp-at-point)))
+      (slime-symbol-at-point)))
    prefix))
 
 (defun slime-py-whos ()
