@@ -32,10 +32,14 @@
 (defun slime-py--sexp-node ()
   "Return the expression node at point.
 On a name, that is the dotted path up to and including it, otherwise the
-node enclosing the token at point, such as a call or subscript."
+node enclosing the token at point, such as a call or subscript.
+Tokens of a call's argument list, like its parens, select the whole call."
   (let ((node (treesit-node-at (point))))
     (if (not (equal "identifier" (treesit-node-type node)))
-        (treesit-node-parent node)
+        (let ((parent (treesit-node-parent node)))
+          (if (equal "argument_list" (treesit-node-type parent))
+              (treesit-node-parent parent)
+            parent))
       (let (parent)
         (while (and (setq parent (treesit-node-parent node))
                     (equal "attribute" (treesit-node-type parent))
