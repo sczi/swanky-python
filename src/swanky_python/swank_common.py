@@ -266,7 +266,7 @@ def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
 
 
 def _relative_module_name(filename, root):
-    """Dotted module name of FILENAME relative to directory ROOT, or None."""
+    """Dotted module name of `filename` relative to directory `root`, or None."""
     rel = os.path.relpath(filename, root)
     if rel.startswith('..') or not rel.endswith('.py'):
         return None
@@ -279,7 +279,7 @@ def _relative_module_name(filename, root):
 
 
 def _spec_origin_matches(name, filename):
-    """Whether `import NAME` would load FILENAME."""
+    """Whether `import name` would load `filename`."""
     try:
         spec = importlib.util.find_spec(name)
     except Exception:
@@ -419,8 +419,8 @@ def set_last_result(result):
 
 def python_eval(string, globals=None, locals=None, *, filename=None,
                 first_line=1, save_result=True, capture_output=False):
-    """Eval STRING. If FILENAME is given, STRING is the part of that file
-    starting at line FIRST_LINE, so code locations refer to the file."""
+    """Eval `string`. If `filename` is given, `string` is the part of that file
+    starting at line `first_line`, so code locations refer to the file."""
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
                     string)

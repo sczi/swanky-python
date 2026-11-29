@@ -183,7 +183,7 @@ def matches_wait_for_event(msg):
 
 
 def executor_key_for_msg(msg):
-    """Return keyed-executor key for incoming :emacs-rex MSG.
+    """Return keyed-executor key for incoming :emacs-rex `msg`.
 
     Requests that target a paused debugger thread run in the unkeyed pool so
     restart/inspect requests cannot deadlock behind the paused computation.

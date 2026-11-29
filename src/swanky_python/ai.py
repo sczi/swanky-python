@@ -33,7 +33,7 @@ def frame_source(frame):
 
 
 def format_file_lines(filename, lines, first, total):
-    """Format LINES of FILENAME starting at line FIRST like opencode's read tool:
+    """Format `lines` of `filename` starting at line `first` like opencode's read tool:
     a header, numbered lines, and a note on where to continue if the file goes on."""
     last = first + len(lines) - 1
     numbered = "\n".join(f"{first + i}: {line}" for i, line in enumerate(lines))
@@ -43,7 +43,7 @@ def format_file_lines(filename, lines, first, total):
 
 
 def _source_span(obj):
-    """Return (filename, file_lines, first, last) for the definition of OBJ."""
+    """Return (filename, file_lines, first, last) for the definition of `obj`."""
     filename = inspect.getfile(obj)
     if repl_source := get_repl_source(filename):
         lines = repl_source.splitlines(keepends=True)
@@ -56,7 +56,7 @@ def _source_span(obj):
 
 
 def object_source(obj, name):
-    """Return the source defining OBJ formatted like opencode's read tool, or
+    """Return the source defining `obj` formatted like opencode's read tool, or
     its repr when it has no source file."""
     obj = inspect.unwrap(obj)
     try:

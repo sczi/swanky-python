@@ -70,7 +70,7 @@ def _menu_choices_for_presentation_id(id):
 
 @defslimefun
 def lookup_presented_object(id):
-    """Return object associated with presentation ID."""
+    """Return object associated with presentation `id`."""
     try:
         if isinstance(id, int):
             return swank_common.presentations[id], True
@@ -197,7 +197,7 @@ def interactive_eval_region(string, lines, width):
 
 
 def cache_source(filename, text):
-    """Make linecache serve TEXT for FILENAME until the file changes on disk."""
+    """Make linecache serve `text` for `filename` until the file changes on disk."""
     try:
         stat = os.stat(filename)
         size, mtime = stat.st_size, stat.st_mtime
@@ -208,9 +208,10 @@ def cache_source(filename, text):
 
 @defslimefun
 def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
-    """Eval STRING, the region of FILENAME starting at LINE, in debugger FRAME
-    if given. Code locations refer to FILENAME, whose source is BUFFER_TEXT
-    when it has unsaved changes. Without FILENAME, STRING is repl source."""
+    """Eval `string`, the region of `filename` starting at `line`, in debugger
+    `frame` if given. Code locations refer to `filename`, whose source is
+    `buffer_text` when it has unsaved changes. Without `filename`, `string` is
+    repl source."""
     if filename and buffer_text:
         cache_source(filename, buffer_text)
     globals = locals = None
@@ -440,10 +441,10 @@ def xref(type, name):
 
 
 def try_saving_image_for_org_babel(result):
-    """If possible, return result as image data for org-babel.
+    """If possible, return `result` as image data for org-babel.
 
-    Returns __slime_py_org_image__:type:base64-data when RESULT can be rendered
-    as an image, otherwise returns RESULT unchanged.
+    Returns __slime_py_org_image__:type:base64-data when `result` can be rendered
+    as an image, otherwise returns `result` unchanged.
     """
     if image := get_result_image(result):
         return f"__slime_py_org_image__:{image.type}:{image.data}"

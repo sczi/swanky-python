@@ -51,7 +51,7 @@ def cleanup_session(session_id: str):
 
 @defslimefun
 def seed_autodebug_context(session_id, thread_id):
-    """Seed SESSION_ID globals with debugger context for THREAD_ID."""
+    """Seed `session_id` globals with debugger context for `thread_id`."""
     frames = backtraces[thread_id].frames
 
     globals = _globals_for_session(session_id)
@@ -67,7 +67,7 @@ def _session_id(ctx: Context) -> str | None:
 
 
 def resolve(name: str, globals: dict[str, Any] | None = None):
-    """Resolve NAME as a dotted path (or builtin), else as an expression in GLOBALS."""
+    """Resolve `name` as a dotted path (or builtin), else as an expression in `globals`."""
     for full_name in (name, "builtins." + name):
         obj, _ = resolve_object_path(full_name)
         if obj is not None:
@@ -142,7 +142,7 @@ def execute_python(code: str, ctx: Context) -> ExecutionResult:
 def get_source(name: str, ctx: Context) -> str:
     """Return the source code defining a Python function, class, method or module.
 
-    NAME is a dotted path such as "package.module.Class.method" or a builtin
+    `name` is a dotted path such as "package.module.Class.method" or a builtin
     such as "len". If it doesn't resolve as a dotted path, it is evaluated as
     an expression in the execute_python session's globals, so "_" or
     "frame_locals[0]['self'].method" also work.
