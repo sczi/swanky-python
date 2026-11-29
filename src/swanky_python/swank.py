@@ -234,8 +234,14 @@ def clear_repl_results():
 
 
 @defslimefun
-def init_inspector(string, _definition=None):
-    return inspect_object(python_eval(string))
+def init_inspector(string, definition=None):
+    if definition:
+        obj, _name = resolve_name(definition)
+        if obj is None:
+            raise NameError(f"'{definition}' not found")
+    else:
+        obj = python_eval(string)
+    return inspect_object(obj)
 
 
 @defslimefun

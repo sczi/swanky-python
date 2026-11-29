@@ -1,4 +1,5 @@
 from swanky_python.inspector import inspect_object, reset_inspector
+from swanky_python.swank import init_inspector
 from swanky_python.swank_common import request
 
 
@@ -20,3 +21,9 @@ def test_inspect_object_handles_ambiguous_eq():
     result = inspect_object(AmbiguousEq())
     assert isinstance(result, dict)
     assert "title" in result
+
+
+def test_init_inspector_with_definition():
+    reset_inspector()
+    result = init_inspector(None, "swanky_python.inspector.inspect_object")
+    assert "inspect_object" in result["title"]
