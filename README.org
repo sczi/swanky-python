@@ -110,15 +110,14 @@ refresh it after every evaluation. =slime-inspector-describe= will open the
 #+HTML: <video src="/sczi/swanky-python/media/branch/main/videos/inspector.mp4" controls></video>
 ** Evaluation
 When editing python code you can evaluate the whole file
-(=slime-compile-and-load-file=), the current class (=slime-py-eval-class=), current
-function (=slime-eval-defun=), current block (=slime-py-eval-block-at-point=),
-current selection (=slime-eval-region=), current statement
-(=slime-py-eval-statement-at-point=), or current identifier
-(=slime-py-eval-sexp-at-point=). This will evaluate within the context of the
-module associated with the active file. Anything printed to stdout or stderr
-goes to the slime repl buffer. The module that the REPL evaluates within can be
-changed with =slime-repl-set-package=. You can change the directory it evaluates
-within with =slime-set-default-directory=, or use
+(=slime-compile-and-load-file=), the current top-level function, class or
+statement (=slime-eval-defun=), current selection (=slime-eval-region=), current
+statement (=slime-py-eval-statement-at-point=), or current identifier or
+expression (=slime-py-eval-sexp-at-point=). This will evaluate within the context
+of the module associated with the active file. Anything printed to stdout or
+stderr goes to the slime repl buffer. The module that the REPL evaluates within
+can be changed with =slime-repl-set-package=. You can change the directory it
+evaluates within with =slime-set-default-directory=, or use
 =slime-sync-package-and-default-directory= to both set the directory to the
 directory of the active python source buffer, and set the module of the REPL to
 the module of the active buffer.

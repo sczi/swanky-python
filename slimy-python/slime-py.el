@@ -155,18 +155,6 @@ and string parts select the enclosing node.  Statements are never returned."
   (let ((region (slime-py--node-region node)))
     (slime-eval-region (car region) (cdr region))))
 
-(defun slime-py--block-p (node)
-  "Return non-nil if NODE is a compound statement (not a clause)."
-  (and (not (string-suffix-p "_clause" (treesit-node-type node)))
-       (seq-some (lambda (child) (equal "block" (treesit-node-type child)))
-                 (treesit-node-children node))))
-
-(defun slime-py-eval-block-at-point ()
-  "Evaluate the python block the point is in."
-  (interactive)
-  (let ((node (slime-py--node-up #'slime-py--block-p)))
-    (slime-py--eval-node (and node (slime-py--with-decorators node)) "a block")))
-
 (defun slime-py-eval-statement-at-point ()
   "Evaluate the python statement the point is in."
   (interactive)
@@ -181,17 +169,16 @@ and string parts select the enclosing node.  Statements are never returned."
             node (treesit-node-parent node)))
     found))
 
-(defun slime-py--outermost-class ()
-  "Return the outermost class_definition node containing point."
-  (slime-py--outermost (lambda (n) (equal "class_definition" (treesit-node-type n)))))
+(defun slime-py--outermost-defun ()
+  "Return the outermost function_definition or class_definition containing point."
+  (slime-py--outermost
+   (lambda (n)
+     (member (treesit-node-type n) '("function_definition" "class_definition")))))
 
 (defun slime-py--eval-defun ()
   "Eval the outermost function or class at point, including decorators.
 Outside of any definition, eval the top-level statement at point."
-  (let ((node (slime-py--outermost
-               (lambda (n)
-                 (member (treesit-node-type n)
-                         '("function_definition" "class_definition"))))))
+  (let ((node (slime-py--outermost-defun)))
     (slime-py--eval-node (if node
                              (slime-py--with-decorators node)
                            (slime-py--top-level-statement))
@@ -211,13 +198,6 @@ Outside of any definition, eval the top-level statement at point."
       (if current-prefix-arg
           'slime-write-string
         'slime-display-eval-result))))
-
-(defun slime-py-eval-class ()
-  "Eval the current class, including decorators at the start."
-  (interactive)
-  (let ((class (slime-py--outermost-class)))
-    (slime-py--eval-node (and class (slime-py--with-decorators class))
-                         "a class statement")))
 
 (defvar-local slime-py-repl-original-package nil)
 
@@ -763,11 +743,9 @@ Open in WHERE or current buffer."
 (advice-add 'slime-company--fetch-candidates-simple :override 'slime-py-company--fetch-candidates-simple)
 
 (defun slime-py--outermost-defun-name ()
-  "Return the name of the top-level function or class containing point."
-  (let ((node (slime-py--top-level-statement)))
-    (when (equal "decorated_definition" (slime-py--node-type node))
-      (setq node (treesit-node-child-by-field-name node "definition")))
-    (unless (member (slime-py--node-type node) '("function_definition" "class_definition"))
+  "Return the name of the outermost function or class containing point."
+  (let ((node (slime-py--outermost-defun)))
+    (unless node
       (user-error "Not in a function or class"))
     (treesit-node-text (treesit-node-child-by-field-name node "name") t)))
 
