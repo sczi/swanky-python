@@ -132,6 +132,27 @@ j888888888888888888888888888888888888888'  8888888888888
           (pos-bol))
         (treesit-node-end node)))
 
+(defun slime-py--eval-region (start end &optional frame)
+  "Evaluate the region from START to END, in debugger FRAME if non-nil.
+In a file buffer the code is compiled with the file's name and line
+numbers, so its source location refers to the file.  If the buffer has
+unsaved changes, its text is sent too, to serve as the file's source
+until it is saved."
+  (let ((form `(swank:eval-region
+                ,(buffer-substring-no-properties start end)
+                ,(buffer-file-name)
+                ,(line-number-at-pos start t)
+                ,frame
+                ,(and (buffer-file-name)
+                      (buffer-modified-p)
+                      (save-restriction
+                        (widen)
+                        (buffer-substring-no-properties (point-min) (point-max)))))))
+    (if frame
+        (slime-eval-async form
+          (if current-prefix-arg 'slime-write-string 'slime-display-eval-result))
+      (slime-eval-with-transcript form))))
+
 (defun slime-py--fontify (string)
   "Fontify STRING as `font-lock-mode' does in Python mode."
   (with-temp-buffer

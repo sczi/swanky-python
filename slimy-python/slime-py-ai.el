@@ -109,7 +109,7 @@ compile and load the whole file."
              (if ranges
                  (dolist (node (slime-py--opencode-edited-statements ranges))
                    (pcase-let ((`(,beg . ,end) (slime-py--node-region node)))
-                     (slime-eval-region beg end)))
+                     (slime-py--eval-region beg end)))
                (slime-compile-and-load-file)))))
       (error
        (message "Error re-evaluating %s after opencode edit: %s"

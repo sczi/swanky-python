@@ -2,6 +2,7 @@ import asyncio
 import importlib
 import inspect
 import io
+import linecache
 import os
 import sys
 import textwrap
@@ -193,6 +194,32 @@ def interactive_eval(string, _lines=None, _width=None, globals=None, locals=None
 @defslimefun
 def interactive_eval_region(string, lines, width):
     return interactive_eval(textwrap.dedent(string), lines, width)
+
+
+def cache_source(filename, text):
+    """Make linecache serve TEXT for FILENAME until the file changes on disk."""
+    try:
+        stat = os.stat(filename)
+        size, mtime = stat.st_size, stat.st_mtime
+    except OSError:  # a new file that was never saved
+        size, mtime = len(text), None
+    linecache.cache[filename] = (size, mtime, text.splitlines(keepends=True), filename)
+
+
+@defslimefun
+def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
+    """Eval STRING, the region of FILENAME starting at LINE, in debugger FRAME
+    if given. Code locations refer to FILENAME, whose source is BUFFER_TEXT
+    when it has unsaved changes. Without FILENAME, STRING is repl source."""
+    if filename and buffer_text:
+        cache_source(filename, buffer_text)
+    globals = locals = None
+    if frame is not None:
+        f = backtraces[request.thread].frames[frame]
+        globals, locals = f.f_globals, f.f_locals
+    return "=> " + repr(python_eval(textwrap.dedent(string), globals, locals,
+                                    filename=filename,
+                                    first_line=line if filename else 1))
 
 
 @defslimefun

@@ -1,4 +1,9 @@
-from swanky_python.swank import eval_and_grab_output
+import inspect
+import linecache
+
+import pytest
+
+from swanky_python.swank import eval_and_grab_output, eval_region
 from swanky_python.swank_common import python_eval, request
 
 request.module = "__main__"
@@ -26,3 +31,46 @@ def test_eval_with_locals():
 
 def test_eval_and_grab_output():
     assert ["hello\n", "42"] == eval_and_grab_output("print('hello')\n21 * 2")
+
+
+def test_eval_with_first_line():
+    globals = {"__name__": "__test_first_line__"}
+    python_eval("def g():\n    1 / 0", globals, filename="g.py", first_line=10)
+    code = globals["g"].__code__
+    assert (code.co_filename, code.co_firstlineno) == ("g.py", 10)
+    with pytest.raises(ZeroDivisionError) as e:
+        globals["g"]()
+    assert e.tb.tb_next.tb_lineno == 11
+
+
+def test_syntax_error_with_first_line():
+    with pytest.raises(SyntaxError) as e:
+        python_eval("x = (", filename="h.py", first_line=5)
+    assert (e.value.filename, e.value.lineno) == ("h.py", 5)
+
+
+def test_eval_region_in_file(tmp_path):
+    file = tmp_path / "mod.py"
+    file.write_text("if True:\n    def region_fn():\n        return 1\n")
+    eval_region("    def region_fn():\n        return 1\n", str(file), 2)
+    code = python_eval("region_fn").__code__
+    assert (code.co_filename, code.co_firstlineno) == (str(file), 2)
+
+
+def test_eval_region_without_file():
+    eval_region("def repl_fn():\n    return 1\n", None, 7)
+    code = python_eval("repl_fn").__code__
+    assert code.co_filename.startswith("<repl source #")
+    assert code.co_firstlineno == 1
+
+
+def test_eval_region_with_unsaved_buffer(tmp_path):
+    file = tmp_path / "mod.py"
+    file.write_text("def unsaved_fn():\n    return 1\n")
+    buffer = "# new\ndef unsaved_fn():\n    return 2\n"
+    eval_region("def unsaved_fn():\n    return 2\n", str(file), 2, None, buffer)
+    fn = python_eval("unsaved_fn")
+    assert inspect.getsourcelines(fn) == (["def unsaved_fn():\n", "    return 2\n"], 2)
+    file.write_text(buffer + "\n")  # saving changes the file's size, so it's reread
+    linecache.checkcache(str(file))
+    assert linecache.getlines(str(file)) == (buffer + "\n").splitlines(keepends=True)

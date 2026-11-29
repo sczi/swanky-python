@@ -1,8 +1,6 @@
-import ast
 import inspect
 import json
 import linecache
-import sys
 
 from . import debugger
 from .swank_common import (backtraces, defslimefun, get_repl_source, repr,
@@ -44,44 +42,10 @@ def format_file_lines(filename, lines, first, total):
     return f"Read file {filename}, lines {first}-{last}\n{numbered}{more}"
 
 
-def _definition_span(filename, qualname):
-    """Return (first, last) lines of the def or class named QUALNAME in FILENAME."""
-    defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-
-    def search(node, prefix):
-        for child in ast.iter_child_nodes(node):
-            if not isinstance(child, defs):
-                found = search(child, prefix)
-            elif (name := prefix + child.name) == qualname:
-                return (min([child.lineno] + [d.lineno for d in child.decorator_list]),
-                        child.end_lineno)
-            else:
-                local = "." if isinstance(child, ast.ClassDef) else ".<locals>."
-                found = search(child, name + local)
-            if found:
-                return found
-
-    linecache.checkcache(filename)
-    return search(ast.parse("".join(linecache.getlines(filename))), "")
-
-
-def _module_file(obj):
-    """Return the source file of OBJ's module, or None."""
-    try:
-        return inspect.getsourcefile(sys.modules[obj.__module__])
-    except (AttributeError, KeyError, TypeError):
-        return None
-
-
 def _source_span(obj):
     """Return (filename, file_lines, first, last) for the definition of OBJ."""
     filename = inspect.getfile(obj)
     if repl_source := get_repl_source(filename):
-        # Code reevaluated by the autoreload edit hook is compiled from a repl
-        # snippet, so look for its definition in its module's file instead.
-        if ((module_file := _module_file(obj))
-                and (span := _definition_span(module_file, obj.__qualname__))):
-            return module_file, linecache.getlines(module_file), *span
         lines = repl_source.splitlines(keepends=True)
         first = obj.__code__.co_firstlineno
         return filename, lines, first, first + len(inspect.getblock(lines[first - 1:])) - 1

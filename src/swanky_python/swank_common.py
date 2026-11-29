@@ -417,8 +417,10 @@ def set_last_result(result):
         last_result = result
 
 
-def python_eval(string, globals=None, locals=None, *,
-                filename=None, save_result=True, capture_output=False):
+def python_eval(string, globals=None, locals=None, *, filename=None,
+                first_line=1, save_result=True, capture_output=False):
+    """Eval STRING. If FILENAME is given, STRING is the part of that file
+    starting at line FIRST_LINE, so code locations refer to the file."""
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
                     string)
@@ -438,7 +440,9 @@ def python_eval(string, globals=None, locals=None, *,
         filename = f"<repl source #{len(repl_source)}>"
         repl_source.append(string)
 
-    parsed = ast.parse(string, filename)
+    # Padding with blank lines, rather than ast.increment_lineno, also gives
+    # syntax errors the right line number.
+    parsed = ast.parse("\n" * (first_line - 1) + string, filename)
     has_result = False
     if body := parsed.body:
         result_var = ast.Name(id='__swanky_result', ctx=ast.Store())

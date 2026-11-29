@@ -1,7 +1,7 @@
 import functools
 import inspect
 
-from swanky_python import ai, swank_common
+from swanky_python import ai
 from swanky_python.ai import format_file_lines, object_source
 from swanky_python.swank_common import python_eval
 
@@ -35,17 +35,16 @@ def test_object_source_of_repl_function():
                            "[Output truncated. Continue reading with offset: 4]")
 
 
-def test_object_source_of_reevaluated_module_function():
-    """Functions reevaluated from a repl snippet are found in their module's file."""
-    snippet = "def safe_signature(obj):\n    pass"
-    filename = f"<repl source #{len(swank_common.repl_source)}>"
-    swank_common.repl_source.append(snippet)
-    globals = {"__name__": swank_common.__name__}
-    exec(compile(snippet, filename, "exec"), globals)
-    reloaded = globals["safe_signature"]
-    first = inspect.getsourcelines(swank_common.safe_signature)[1]
-    assert object_source(reloaded, "safe_signature").startswith(
-        f"Read file {swank_common.__file__}, lines {first}-")
+def test_object_source_of_function_evaluated_from_file(tmp_path):
+    """Functions evaluated from part of a file show that file's source."""
+    file = tmp_path / "mod.py"
+    file.write_text("x = 1\n\ndef f(a):\n    return a\n\ny = 2\n")
+    globals = {"__name__": "__test_file__"}
+    python_eval("def f(a):\n    return a\n", globals,
+                filename=str(file), first_line=3, save_result=False)
+    assert object_source(globals["f"], "f") == (
+        f"Read file {file}, lines 3-4\n3: def f(a):\n4:     return a\n"
+        "[Output truncated. Continue reading with offset: 5]")
 
 
 def test_object_source_unwraps():

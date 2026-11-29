@@ -131,12 +131,14 @@ and string parts select the enclosing node.  Statements are never returned."
     (funcall oldfun)))
 (advice-add 'slime-bounds-of-sexp-at-point :around #'slime-py--bounds-of-sexp-at-point)
 
+(advice-add 'slime-eval-region :override #'slime-py--eval-region)
+
 (defun slime-py-eval-sexp-at-point ()
   "Eval the expression the point is in."
   (interactive)
   (let ((node (slime-py--sexp-node)))
     (slime-flash-region (treesit-node-start node) (treesit-node-end node))
-    (slime-interactive-eval (treesit-node-text node t))))
+    (slime-py--eval-region (treesit-node-start node) (treesit-node-end node))))
 
 (defun slime-py--full-expression (node)
   "Extend NODE to the whole attribute/call/subscript chain it begins."
@@ -223,13 +225,7 @@ Outside of any definition, eval the top-level statement at point."
   (interactive "r")
   (unless (numberp slime-current-thread)
     (user-error "Run this command after selecting a frame from a backtrace,using `sldb-show-source' (bound to ?v by default)"))
-  (let ((package (slime-current-package))
-        (expr (buffer-substring-no-properties start end))
-        (frame sldb-source-eval-frame-number))
-    (slime-eval-async `(swank:eval-string-in-frame ,expr ,frame ,(upcase package))
-      (if current-prefix-arg
-          'slime-write-string
-        'slime-display-eval-result))))
+  (slime-py--eval-region start end sldb-source-eval-frame-number))
 
 (defvar-local slime-py-repl-original-package nil)
 
