@@ -138,6 +138,36 @@ and string parts select the enclosing node.  Statements are never returned."
     (slime-flash-region (treesit-node-start node) (treesit-node-end node))
     (slime-interactive-eval (treesit-node-text node t))))
 
+(defun slime-py--full-expression (node)
+  "Extend NODE to the whole attribute/call/subscript chain it begins."
+  (let (parent)
+    (while (and (setq parent (treesit-node-parent node))
+                (member (treesit-node-type parent) '("attribute" "call" "subscript"))
+                (= (treesit-node-start parent) (treesit-node-start node)))
+      (setq node parent))
+    node))
+
+(defun slime-py-wrap-and-insert (beg end)
+  "Wrap the region or full expression at point in parens, inserting before them.
+Ready to type a function name, turning foo(3) into bar(foo(3))."
+  (interactive
+   (if (use-region-p)
+       (list (region-beginning) (region-end))
+     (let ((node (slime-py--full-expression
+                  (or (slime-py--expression-node) (user-error "No expression at point")))))
+       (list (treesit-node-start node) (treesit-node-end node)))))
+  (let ((start (copy-marker beg)))
+    (deactivate-mark)
+    (save-excursion
+      (goto-char end)
+      (insert ")")
+      (goto-char start)
+      (insert "("))
+    (goto-char start)
+    (set-marker start nil)
+    (when (fboundp 'evil-insert-state)
+      (evil-insert-state))))
+
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
 (defun slime-py--ensure-python-mode ()

@@ -61,6 +61,7 @@ then eval defun (or optionally another function) at mark"
   "M-e" #'slime-py-eval-statement-at-point
   "M-r" #'slime-eval-region
   "M-R" #'slime-py-eval-region-in-frame
+  "M-b" #'slime-py-wrap-and-insert
   "M-q" (eval-defun-at-point-and-mark #'slime-eval-defun ?q #'slime-py-eval-statement-at-point)
   "M-Q" (eval-defun-at-point-and-mark #'slime-eval-defun ?Q #'slime-py-eval-statement-at-point)
   :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result

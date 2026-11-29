@@ -223,7 +223,8 @@ integrate ruff?
 or flake8/mypy etc as slime notes?
 or better to just leave as flycheck?
 ** Structural Editing
-[[https://github.com/mickeynp/combobulate][GitHub - mickeynp/combobulate: Structured Editing and Navigation in Emacs wit...]]
+- [[https://github.com/mickeynp/combobulate][GitHub - mickeynp/combobulate: Structured Editing and Navigation in Emacs wit...]]
+- [[https://github.com/alexispurslane/treesit-sexp][GitHub - alexispurslane/treesit-sexp: Tree-sitter based s-expression navigati...]]
 ** advice-add
 - already libraries that do this? aspect oriented programming? aspectlib, has some ideas but is more limited than emacs or clos
 - could combine with uvld to advice based on types
