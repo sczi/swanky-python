@@ -10,10 +10,12 @@ from typing import Any
 import uvicorn
 from authlib.deprecate import AuthlibDeprecationWarning
 from fastmcp import Context, FastMCP
+from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from . import ai
-from .swank_common import backtraces, defslimefun, python_eval, repr
+from .swank_common import (backtraces, defslimefun, python_eval, repr,
+                           resolve_object_path)
 
 # needed to filter deprecation warning inside fastmcp jwt.py
 with warnings.catch_warnings():
@@ -57,6 +59,27 @@ def seed_autodebug_context(session_id, thread_id):
     globals['frame_source'] = lambda id: ai.frame_source(frames[id])
 
 
+def _session_id(ctx: Context) -> str | None:
+    try:
+        return ctx.request_context.meta.model_extra["ai.opencode/sessionID"]
+    except (AttributeError, KeyError, TypeError):
+        return None
+
+
+def resolve(name: str, globals: dict[str, Any] | None = None):
+    """Resolve NAME as a dotted path (or builtin), else as an expression in GLOBALS."""
+    for full_name in (name, "builtins." + name):
+        obj, _ = resolve_object_path(full_name)
+        if obj is not None:
+            return obj
+    if globals is None:
+        raise ToolError(f"Could not resolve {name!r} as a dotted name")
+    try:
+        return eval(name, globals)
+    except Exception as e:
+        raise ToolError(f"Could not resolve {name!r}: {type(e).__name__}: {e}")
+
+
 class ExecutionResult(BaseModel):
     result: str = Field(description="repr of the result of the last top-level "
                         "expression or assignment in code, or None if the final top-level form is a statement")
@@ -65,7 +88,7 @@ class ExecutionResult(BaseModel):
 
 
 @mcp.tool
-async def execute_python(code: str, ctx: Context) -> ExecutionResult:
+def execute_python(code: str, ctx: Context) -> ExecutionResult:
     """Execute Python code within the persistent python process of the
     application you are helping to develop.
 
@@ -88,9 +111,7 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
         output: stdout and stderr outputted by code
         error: true if an exception was raised while executing code, if so the traceback is in output
     """
-    try:
-        session_id = ctx.request_context.meta.model_extra["ai.opencode/sessionID"]
-    except (AttributeError, KeyError):
+    if not (session_id := _session_id(ctx)):
         return ExecutionResult(
             result=repr(None),
             output="This MCP only works with OpenCode v2",
@@ -100,13 +121,8 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     globals = _globals_for_session(session_id)
 
     try:
-        output, result = await asyncio.to_thread(
-            python_eval,
-            code,
-            globals,
-            save_result=False,
-            capture_output=True
-        )
+        output, result = python_eval(code, globals,
+                                     save_result=False, capture_output=True)
     except Exception:
         return ExecutionResult(
             result=repr(None),
@@ -120,6 +136,24 @@ async def execute_python(code: str, ctx: Context) -> ExecutionResult:
     return ExecutionResult(result=repr(result),
                            output=output,
                            error=False)
+
+
+@mcp.tool
+def get_source(name: str, ctx: Context) -> str:
+    """Return the source code defining a Python function, class, method or module.
+
+    NAME is a dotted path such as "package.module.Class.method" or a builtin
+    such as "len". If it doesn't resolve as a dotted path, it is evaluated as
+    an expression in the execute_python session's globals, so "_" or
+    "frame_locals[0]['self'].method" also work.
+
+    The source is formatted like the read tool: its file path, then each line
+    prefixed by its line number. Objects with no source file, e.g. builtins
+    implemented in C, return their repr and signature instead.
+    """
+    session_id = _session_id(ctx)
+    globals = _globals_for_session(session_id) if session_id else None
+    return ai.object_source(resolve(name, globals), name)
 
 
 def _run_mcp():

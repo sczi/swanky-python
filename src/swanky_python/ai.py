@@ -1,9 +1,12 @@
+import ast
 import inspect
 import json
+import linecache
+import sys
 
 from . import debugger
 from .swank_common import (backtraces, defslimefun, get_repl_source, repr,
-                           request)
+                           request, safe_signature)
 
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
@@ -29,6 +32,76 @@ def frame_source(frame):
 {"".join(lines).rstrip()}
 ```
 """
+
+
+def format_file_lines(filename, lines, first, total):
+    """Format LINES of FILENAME starting at line FIRST like opencode's read tool:
+    a header, numbered lines, and a note on where to continue if the file goes on."""
+    last = first + len(lines) - 1
+    numbered = "\n".join(f"{first + i}: {line}" for i, line in enumerate(lines))
+    more = (f"\n[Output truncated. Continue reading with offset: {last + 1}]"
+            if last < total else "")
+    return f"Read file {filename}, lines {first}-{last}\n{numbered}{more}"
+
+
+def _definition_span(filename, qualname):
+    """Return (first, last) lines of the def or class named QUALNAME in FILENAME."""
+    defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+    def search(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if not isinstance(child, defs):
+                found = search(child, prefix)
+            elif (name := prefix + child.name) == qualname:
+                return (min([child.lineno] + [d.lineno for d in child.decorator_list]),
+                        child.end_lineno)
+            else:
+                local = "." if isinstance(child, ast.ClassDef) else ".<locals>."
+                found = search(child, name + local)
+            if found:
+                return found
+
+    linecache.checkcache(filename)
+    return search(ast.parse("".join(linecache.getlines(filename))), "")
+
+
+def _module_file(obj):
+    """Return the source file of OBJ's module, or None."""
+    try:
+        return inspect.getsourcefile(sys.modules[obj.__module__])
+    except (AttributeError, KeyError, TypeError):
+        return None
+
+
+def _source_span(obj):
+    """Return (filename, file_lines, first, last) for the definition of OBJ."""
+    filename = inspect.getfile(obj)
+    if repl_source := get_repl_source(filename):
+        # Code reevaluated by the autoreload edit hook is compiled from a repl
+        # snippet, so look for its definition in its module's file instead.
+        if ((module_file := _module_file(obj))
+                and (span := _definition_span(module_file, obj.__qualname__))):
+            return module_file, linecache.getlines(module_file), *span
+        lines = repl_source.splitlines(keepends=True)
+        first = obj.__code__.co_firstlineno
+        return filename, lines, first, first + len(inspect.getblock(lines[first - 1:])) - 1
+    filename = inspect.getsourcefile(obj) or filename
+    block, first = inspect.getsourcelines(obj)
+    first = max(first, 1)
+    return filename, linecache.getlines(filename), first, first + len(block) - 1
+
+
+def object_source(obj, name):
+    """Return the source defining OBJ formatted like opencode's read tool, or
+    its repr when it has no source file."""
+    obj = inspect.unwrap(obj)
+    try:
+        filename, lines, first, last = _source_span(obj)
+    except (TypeError, OSError, AttributeError):
+        sig = safe_signature(obj) if callable(obj) else None
+        return f"{name} (no source file)\n{repr(obj)}" + (f"\nSignature: {sig}" if sig else "")
+    return format_file_lines(filename, [line.rstrip("\r\n") for line in lines[first - 1:last]],
+                             first, len(lines))
 
 
 def _format_locals(frame):

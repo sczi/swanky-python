@@ -148,8 +148,10 @@ and string parts select the enclosing node.  Statements are never returned."
     node))
 
 (defun slime-py-wrap-and-insert (beg end)
-  "Wrap the region or full expression at point in parens, inserting before them.
-Ready to type a function name, turning foo(3) into bar(foo(3))."
+  "Wrap the text between BEG and END in parens, leaving point before them.
+Interactively, BEG and END span the region if active, or else the full
+expression at point.  Ready to type a function name, turning foo(3) into
+bar(foo(3))."
   (interactive
    (if (use-region-p)
        (list (region-beginning) (region-end))
