@@ -706,6 +706,46 @@ Open in WHERE or current buffer."
 
 (advice-add 'slime-call-defun :override 'slime-py-call-defun)
 
+(defun slime-py--assignment-target ()
+  "Return the name assigned by the top-level statement at point, or nil."
+  (let* ((statement (slime-py--top-level-statement))
+         (assignment (and (equal "expression_statement" (slime-py--node-type statement))
+                          (treesit-node-child statement 0 t)))
+         (target (and (equal "assignment" (slime-py--node-type assignment))
+                      (treesit-node-child-by-field-name assignment "left"))))
+    (and (equal "identifier" (slime-py--node-type target))
+         (treesit-node-text target t))))
+
+(defun slime-py-definition-at-point (&optional only-functional)
+  "Return the qualified name of the definition at point, like Class.method.
+Functions nested in functions aren't reachable, so the name ends at the
+outermost function.  Outside any definition, use a top-level assignment's
+target.  With ONLY-FUNCTIONAL, the definition must be a function."
+  (let ((node (treesit-node-at (point)))
+        defs)
+    (while (setq node (treesit-parent-until
+                       node (lambda (n)
+                              (member (treesit-node-type n)
+                                      '("function_definition" "class_definition"
+                                        "decorated_definition")))))
+      (let ((def (if (equal "decorated_definition" (treesit-node-type node))
+                     (treesit-node-child-by-field-name node "definition")
+                   node)))
+        (unless (and defs (treesit-node-eq def (car defs)))
+          (push def defs))))
+    (let* ((n (seq-position defs "function_definition"
+                            (lambda (def type) (equal type (treesit-node-type def)))))
+           (path (if n (seq-take defs (1+ n)) defs)))
+      (cond ((and path (or n (not only-functional)))
+             (mapconcat (lambda (def)
+                          (treesit-node-text (treesit-node-child-by-field-name def "name") t))
+                        path "."))
+            (only-functional (user-error "Not in a function"))
+            ((slime-py--assignment-target))
+            (t (user-error "Not in a definition"))))))
+
+(advice-add 'slime-definition-at-point :override #'slime-py-definition-at-point)
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
