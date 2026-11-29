@@ -34,57 +34,48 @@
 
 (add-hook 'opencode-session-deleted-functions 'slime-py--mcp-cleanup-session)
 
-(defun slime-py--opencode-code-line-p ()
-  "Return non-nil when point is on a non-comment Python source line."
-  (not (or (python-info-current-line-empty-p)
-           (python-info-current-line-comment-p))))
+(defconst slime-py--definition-types
+  '("function_definition" "class_definition" "decorated_definition"))
 
-(defun slime-py--opencode-search-code-line (step)
-  "Move by STEP lines until a Python source line is found."
-  (catch 'found
-    (while t
-      (when (slime-py--opencode-code-line-p)
-        (throw 'found (point)))
-      (when (if (> step 0) (eobp) (bobp))
-        (throw 'found nil))
-      (forward-line step))))
+(defun slime-py--first-line (node)
+  "Return the line NODE starts on."
+  (line-number-at-pos (treesit-node-start node)))
 
-(defun slime-py--opencode-goto-nearby-code-line (line step)
-  "Move to a code line near LINE, searching STEP first."
-  (goto-char (point-min))
-  (forward-line (1- line))
+(defun slime-py--last-line (node)
+  "Return the line NODE ends on."
+  (line-number-at-pos (treesit-node-end node)))
 
-  (let ((origin (point)))
-    (or (slime-py--opencode-search-code-line step)
-        (progn
-          (goto-char origin)
-          (slime-py--opencode-search-code-line (- step))))))
+(defun slime-py--opencode-touched-statements (statements range)
+  "Return the STATEMENTS touched by edited line RANGE.
+A deletion, or an edit leaving only blank lines and comments, may have
+removed the end of the statement before it or the decorator of the one
+after it.  Those are only touched if they're definitions, since
+redefining is harmless but re-running an assignment could reset state."
+  (pcase-let* ((`(,start . ,end) range)
+               (overlapping (seq-filter
+                             (lambda (node)
+                               (and (<= (slime-py--first-line node) (or end start))
+                                    (<= start (slime-py--last-line node))))
+                             statements)))
+    (if (and end overlapping)
+        overlapping
+      (seq-filter (lambda (node)
+                    (or (< (slime-py--first-line node) start
+                           (1+ (slime-py--last-line node)))
+                        (member (treesit-node-type node) slime-py--definition-types)))
+                  (append (last (seq-filter (lambda (node)
+                                              (< (slime-py--first-line node) start))
+                                            statements))
+                          overlapping)))))
 
-(defun slime-py--opencode-top-level-region (line step)
-  "Return the region of the top-level statement at a code line near LINE.
-Search for a code line in direction STEP first."
-  (save-excursion
-    (when (slime-py--opencode-goto-nearby-code-line line step)
-      (back-to-indentation)
-      (slime-py--node-region (slime-py--top-level-statement)))))
-
-(defun slime-py--opencode-range-region (range)
-  "Return the expanded eval region for edited line RANGE."
-  (let* ((start-line (car range))
-         (end-line (or (cdr range) start-line))
-         (start (slime-py--opencode-top-level-region start-line -1))
-         (end (slime-py--opencode-top-level-region end-line 1)))
-    (when (and start end)
-      (cons (car start) (cdr end)))))
-
-(defun slime-py--opencode-merge-regions (regions)
-  "Return REGIONS sorted and merged by buffer position."
-  (let (merged)
-    (dolist (region (sort regions (lambda (a b) (< (car a) (car b))))
-                    (nreverse merged))
-      (if (and merged (<= (car region) (cdar merged)))
-          (setcdr (car merged) (max (cdr region) (cdar merged)))
-        (push (cons (car region) (cdr region)) merged)))))
+(defun slime-py--opencode-edited-statements (ranges)
+  "Return the top-level statements touched by line RANGES, in buffer order."
+  (let* ((statements (seq-remove (lambda (node) (equal "comment" (treesit-node-type node)))
+                                 (treesit-node-children (treesit-buffer-root-node) t)))
+         (touched (mapcan (apply-partially #'slime-py--opencode-touched-statements
+                                           statements)
+                          ranges)))
+    (seq-filter (lambda (node) (memq node touched)) statements)))
 
 (defun slime-py--opencode-with-python-file-buffer (file function)
   "Call FUNCTION in FILE's buffer after reloading it from disk."
@@ -116,10 +107,9 @@ compile and load the whole file."
          (lambda ()
            (slime-py--run-with-autoconfirm
              (if ranges
-                 (dolist (region (slime-py--opencode-merge-regions
-                                  (delq nil (mapcar #'slime-py--opencode-range-region
-                                                    ranges))))
-                   (slime-eval-region (car region) (cdr region)))
+                 (dolist (node (slime-py--opencode-edited-statements ranges))
+                   (pcase-let ((`(,beg . ,end) (slime-py--node-region node)))
+                     (slime-eval-region beg end)))
                (slime-compile-and-load-file)))))
       (error
        (message "Error re-evaluating %s after opencode edit: %s"
