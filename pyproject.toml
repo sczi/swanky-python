@@ -18,8 +18,8 @@ dependencies = [
 classifiers = ["License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"]
 
 [project.urls]
-Homepage = "https://codeberg.org/sczi/swanky-python"
-Issues = "https://codeberg.org/sczi/swanky-python/issues"
+Homepage = "https://github.com/sczi/swanky-python"
+Issues = "https://github.com/sczi/swanky-python/issues"
 
 [project.optional-dependencies]
 ai = [

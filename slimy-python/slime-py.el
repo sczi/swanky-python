@@ -2,7 +2,7 @@
 
 ;; Package-Version: 0.0.1
 ;; Package-Requires: ((emacs "31.1") (py-isort "0.8") (slime "2.32"))
-;; URL: https://codeberg.org/sczi/swanky-python/
+;; URL: https://github.com/sczi/swanky-python/
 
 ;;; Commentary:
 
