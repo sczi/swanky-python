@@ -244,8 +244,9 @@ the evalution request.
 :END:
 If the python package is installed with the =[all]= or =[ai]= optional dependencies,
 then swanky python will start an MCP server that currently contains one tool,
-=execute-python=, that LLMs can use to run code within your python process. For
-opencode, add to opencode.json:
+=execute-python=, that LLMs can use to run code within your python process. The AI
+features are all built for [[https://github.com/sczi/opencode.el][opencode.el]] which contains hooks to autoreload code
+after LLM edits. To set it up add to opencode.json:
 #+begin_src json
 "mcp": {
     "swanky_python": {
