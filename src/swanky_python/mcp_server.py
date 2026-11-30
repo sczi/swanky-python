@@ -11,6 +11,7 @@ import uvicorn
 from authlib.deprecate import AuthlibDeprecationWarning
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.tools.tool import ToolResult
 from pydantic import BaseModel, Field
 
 from . import ai
@@ -84,11 +85,22 @@ class ExecutionResult(BaseModel):
     result: str = Field(description="repr of the result of the last top-level "
                         "expression or assignment in code, or None if the final top-level form is a statement")
     output: str = Field(description="stdout and stderr outputted by code")
-    error: bool = Field(description="whether an exception was raised when executing code")
+    error: str = Field(description="traceback if an exception was raised, else empty")
 
 
-@mcp.tool
-def execute_python(code: str, ctx: Context) -> ExecutionResult:
+def _execution_result(result="None", output="", error="") -> ToolResult:
+    if error:
+        text = f"Error:\n{error}"
+    else:
+        text = result
+        if output:
+            text += f"\n\nOutput:\n{output}"
+    return ToolResult(content=text,
+                      structured_content=ExecutionResult(result=result, output=output, error=error))
+
+
+@mcp.tool(output_schema=ExecutionResult.model_json_schema())
+def execute_python(code: str, ctx: Context) -> ToolResult:
     """Execute Python code within the persistent python process of the
     application you are helping to develop.
 
@@ -109,14 +121,10 @@ def execute_python(code: str, ctx: Context) -> ExecutionResult:
         result: repr of the result of the last top-level expression or assignment in code,
                 or None if the final top-level form is a statement
         output: stdout and stderr outputted by code
-        error: true if an exception was raised while executing code, if so the traceback is in output
+        error: traceback if an exception was raised while executing code, else empty
     """
     if not (session_id := _session_id(ctx)):
-        return ExecutionResult(
-            result=repr(None),
-            output="This MCP only works with OpenCode v2",
-            error=True
-        )
+        return _execution_result(error="This MCP only works with OpenCode v2")
 
     globals = _globals_for_session(session_id)
 
@@ -124,18 +132,12 @@ def execute_python(code: str, ctx: Context) -> ExecutionResult:
         output, result = python_eval(code, globals,
                                      save_result=False, capture_output=True)
     except Exception:
-        return ExecutionResult(
-            result=repr(None),
-            output=traceback.format_exc(),
-            error=True,
-        )
+        return _execution_result(error=traceback.format_exc())
 
     if result is not None:
         globals["_"] = result
 
-    return ExecutionResult(result=repr(result),
-                           output=output,
-                           error=False)
+    return _execution_result(repr(result), output)
 
 
 @mcp.tool
