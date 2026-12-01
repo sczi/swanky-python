@@ -15,6 +15,7 @@
 (require 'sldb-source-eval)
 (require 'slime)
 (require 'slime-autodoc)
+(require 'slime-fuzzy)
 (require 'slime-help)
 (require 'slime-presentations)
 (require 'slime-py-common)
@@ -577,6 +578,29 @@ Calls ORIG with ARGS and `process-connection-type' nil."
 
 (add-hook 'python-base-mode-hook 'slime-editing-mode)
 (add-hook 'python-base-mode-hook 'slime-lisp-mode-hook)
+
+(defun slime-py--in-string-p ()
+  "Return non-nil if point is inside a python string."
+  (nth 3 (funcall (slime-py--run-fun-restricted-to-repl-input #'syntax-ppss))))
+
+(defun slime-py-filename-completion ()
+  "Complete a filename when point is inside a python string."
+  (when (slime-py--in-string-p)
+    (let ((comint-completion-addsuffix '("/" . "")))
+      (comint-filename-completion))))
+
+(defun slime-py-complete-symbol ()
+  "Complete the python symbol at point, unless point is inside a string."
+  (unless (slime-py--in-string-p)
+    (let ((beg (slime-symbol-start-pos))
+          (end (slime-symbol-end-pos)))
+      (cl-list* beg end
+                (slime-format-completions
+                 (car (slime-fuzzy-completions
+                       (buffer-substring-no-properties beg end))))))))
+
+(setopt slime-completion-at-point-functions
+        '(slime-py-filename-completion slime-py-complete-symbol))
 
 (defslimefun slime-py-rpc-position-contents-filename ()
   "Return the current position, buffer contents, and filename.  In a

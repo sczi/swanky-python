@@ -119,8 +119,7 @@ then eval defun (or optionally another function) at mark"
          :n "B" nil
          :n "1" nil :n "2" nil :n "3" nil
          :n "4" nil :n "5" nil :n "6" nil
-         :n "7" nil :n "8" nil :n "9"))
-  (add-to-list 'slime-completion-at-point-functions 'slime-fuzzy-complete-symbol))
+         :n "7" nil :n "8" nil :n "9")))
 (after! slime-help
   (set-face-foreground 'slime-help-info "blue"))
 
