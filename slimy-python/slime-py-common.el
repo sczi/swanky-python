@@ -132,12 +132,25 @@ j888888888888888888888888888888888888888'  8888888888888
           (pos-bol))
         (treesit-node-end node)))
 
+(defun slime-py--insert-result-comment (start end value)
+  "Insert VALUE as a comment on the line after END.
+It is indented like the line at START, the beginning of the evaluated code."
+  (let ((indent (save-excursion (goto-char start) (current-indentation))))
+    (push-mark)
+    (goto-char end)
+    (end-of-line)
+    (dolist (line (string-lines value))
+      (insert "\n" (make-string indent ?\s) "# " line))))
+
 (defun slime-py--eval-region (start end &optional frame)
   "Evaluate the region from START to END, in debugger FRAME if non-nil.
 In a file buffer the code is compiled with the file's name and line
 numbers, so its source location refers to the file.  If the buffer has
 unsaved changes, its text is sent too, to serve as the file's source
-until it is saved."
+until it is saved.
+
+With a negative prefix argument, save the result in the kill ring.  With
+any other prefix argument, insert it as a comment after the region."
   (let ((form `(swank:eval-region
                 ,(buffer-substring-no-properties start end)
                 ,(buffer-file-name)
@@ -148,10 +161,23 @@ until it is saved."
                       (save-restriction
                         (widen)
                         (buffer-substring-no-properties (point-min) (point-max)))))))
-    (if frame
-        (slime-eval-async form
-          (if current-prefix-arg 'slime-write-string 'slime-display-eval-result))
-      (slime-eval-with-transcript form))))
+    (pcase current-prefix-arg
+      ('nil (if frame
+                (slime-eval-async form #'slime-display-eval-result)
+              (slime-eval-with-transcript form)))
+      ('- (slime-eval-async form
+            (lambda (value)
+              (kill-new (string-remove-prefix "=> " value))
+              (message "Evaluation finished; pushed result to kill ring."))))
+      (_ (let ((buffer (current-buffer))
+               (start (copy-marker start))
+               (end (copy-marker end)))
+           (slime-eval-async form
+             (lambda (value)
+               (with-current-buffer buffer
+                 (slime-py--insert-result-comment start end value))
+               (set-marker start nil)
+               (set-marker end nil))))))))
 
 (defun slime-py--fontify (string)
   "Fontify STRING as `font-lock-mode' does in Python mode."
