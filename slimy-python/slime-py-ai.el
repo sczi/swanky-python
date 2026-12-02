@@ -17,6 +17,7 @@
 (require 'opencode)
 (require 'python)
 (require 'seq)
+(require 'visual-wrap)
 
 (defvar slime-py--mcp-server-available 'uninitialized)
 
@@ -187,6 +188,92 @@ If called with PREFIX, will prompt for the model and variant to use."
    (slime-eval `(ai:inspector-question-prompt ,question))
    (lambda (id) `(mcp-server:seed-inspector-context ,id))
    prefix))
+
+;;; AI Explanation inspector view
+
+(defcustom slime-py-ai-explanation-model nil
+  "Model for the AI Explanation inspector view.
+An alist of `providerID' and `id', and optionally `variant', or nil to
+use the plan agent's model.
+
+For example:
+(setopt slime-py-ai-explanation-model
+        \\='((providerID . \"claude-agent\")
+          (id . \"sonnet\")
+          (variant . \"low\")))"
+  :type '(choice (const :tag "Plan agent's model" nil)
+          (alist :key-type symbol :value-type string))
+  :group 'slime-py)
+
+(defvar-local slime-py--ai-explanation-run nil
+  "The run explaining the object in this inspector buffer.")
+
+(defun slime-py--render-markdown (text)
+  "Return Markdown TEXT fontified, with its markup hidden.
+Wrapped lines are indented to match the start of their paragraph or list item."
+  (with-temp-buffer
+    (insert text)
+    (delay-mode-hooks (markdown-ts-view-mode))
+    (font-lock-ensure)
+    (visual-wrap-prefix-function (point-min) (point-max))
+    (buffer-string)))
+
+(defun slime-py--insert-ai-explanation (prompt state-id text)
+  "Insert Markdown TEXT, or if it's empty the answer to PROMPT once it's done.
+The answer is then saved for the inspector state with STATE-ID."
+  (visual-line-mode)
+  (add-hook 'kill-buffer-hook #'slime-py--cancel-ai-explanation nil t)
+  (cond
+   ((not (string-empty-p text)) (insert (slime-py--render-markdown text)))
+   ((not (slime-py--mcp-server-available-p))
+    (insert "Swanky Python MCP support is not available"))
+   (t
+    (let* ((buffer (current-buffer))
+           (start (point-marker))
+           (show (lambda (text)
+                   (with-current-buffer buffer
+                     (let ((inhibit-read-only t))
+                       (save-excursion
+                         (delete-region start (point-max))
+                         (goto-char start)
+                         (insert text)))))))
+      (insert "Generating…")
+      (setq slime-py--ai-explanation-run
+            (opencode-run-prompt
+             prompt
+             :agent "plan"
+             :model slime-py-ai-explanation-model
+             :title "inspector explanation"
+             ;; Synchronous, so the object is available before PROMPT is sent
+             :callback (lambda (id)
+                         (with-current-buffer buffer
+                           (slime-eval `(mcp-server:seed-inspector-context ,id))))
+             :on-done (lambda (answer)
+                        (funcall show (if (string-empty-p answer)
+                                          "No explanation was given"
+                                        (slime-py--render-markdown answer)))
+                        (with-current-buffer buffer
+                          (slime-eval-async
+                              `(inspector:set-explanation ,state-id ,answer))))
+             :on-error (lambda (error-msg)
+                         (funcall show (concat "Error: " error-msg)))))))))
+
+(defun slime-py--cancel-ai-explanation ()
+  "Cancel the explanation in progress in this inspector buffer, if any."
+  (when slime-py--ai-explanation-run
+    (opencode-cancel-run slime-py--ai-explanation-run)
+    (setq slime-py--ai-explanation-run nil)))
+
+(defun slime-py--reset-ai-explanation (&rest _)
+  "Cancel the explanation in progress, as the inspector's contents get replaced."
+  (when-let* ((buffer (get-buffer (slime-buffer-name :inspector))))
+    (with-current-buffer buffer
+      (slime-py--cancel-ai-explanation)
+      (unless (bound-and-true-p global-visual-line-mode)
+        (visual-line-mode -1))
+      (slime-set-truncate-lines))))
+
+(advice-add 'slime-open-inspector :before 'slime-py--reset-ai-explanation)
 
 (defun slime-py-set-repl-to-opencode-session ()
   "Set the repl to the globals used for the current OpenCode session.

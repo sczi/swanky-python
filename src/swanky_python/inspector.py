@@ -7,8 +7,8 @@ from typing import Any, Callable, Optional
 from sexpdata import Symbol
 
 from . import rpc
-from .swank_common import (SwankImage, defslimefun, isdunder, pydict, repr,
-                           source_location, type_name)
+from .swank_common import (AIExplanation, SwankImage, defslimefun, isdunder,
+                           pydict, repr, source_location, type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -126,6 +126,7 @@ class InspectorState:
     content: list[Any] = field(default_factory=list)
     options: set[str] = field(default_factory=set)
     actions: list[Callable] = field(default_factory=list)
+    explanation: str = ""  # by an LLM, kept until explicitly reinspected
 
     @property
     def autorefresh(self):
@@ -160,6 +161,8 @@ class InspectorState:
             self.content.append(part)
         elif isinstance(part, SwankImage):
             self.content.append([Symbol(':image'), *part.to_emacs()])
+        elif isinstance(part, AIExplanation):
+            self.content.append([Symbol(':ai-explanation'), part.prompt, part.state_id, part.text])
         elif isinstance(part, tuple):
             self.label_value_line(*part)
         else:
@@ -257,6 +260,13 @@ def inspector_views():
 def set_inspector_view(name):
     inspector_state.view = name
     return inspector_state.to_elisp()
+
+
+@defslimefun
+def set_explanation(state_id, text):
+    """Save the explanation of the inspected object, unless another is inspected by now."""
+    if id(inspector_state) == state_id:
+        inspector_state.explanation = text
 
 
 @defslimefun

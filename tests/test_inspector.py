@@ -1,15 +1,18 @@
 import pytest
 from sexpdata import Symbol
 
+import swanky_python.ai  # noqa: F401  registers the AI Explanation view
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector
 from swanky_python.inspector import (View, add_view, inspect_object,
                                      inspector_view_options,
                                      inspector_view_source, inspector_views,
-                                     reset_inspector, set_filter_options,
-                                     set_inspector_view, view, views)
+                                     reset_inspector, set_explanation,
+                                     set_filter_options, set_inspector_view,
+                                     view, views)
 from swanky_python.server import swank_eval
-from swanky_python.swank import init_inspector
+from swanky_python.swank import (init_inspector, inspector_pop,
+                                 inspector_reinspect)
 from swanky_python.swank_common import emacs_location, request
 
 request.module = "__main__"
@@ -67,9 +70,10 @@ def never_view(thing):
 
 
 def test_view_order():
-    assert view_names(Thing()) == ["Early", "Method", "Late", "Raw", "Str", "Repr"]
-    assert view_names(5) == ["Number", "Raw", "Str", "Repr"]
-    assert view_names([1, 2]) == ["Elements", "Raw", "Str", "Repr"]
+    assert view_names(Thing()) == ["Early", "Method", "Late", "Raw", "Str", "Repr",
+                                   "AI Explanation"]
+    assert view_names(5) == ["Number", "Raw", "Str", "Repr", "AI Explanation"]
+    assert view_names([1, 2]) == ["Elements", "Raw", "Str", "Repr", "AI Explanation"]
 
 
 def test_method_view_keeps_method():
@@ -143,3 +147,30 @@ def test_failing_view_shows_error_and_debugger_action():
     assert [Symbol(":action"), "[Open Debugger]", 0] in content
     with pytest.raises(ValueError, match="bad str"):
         swank_eval([Symbol("swank:inspector-call-nth-action"), 0])
+
+
+def explanation(inspected):
+    """The (prompt, state_id, text) of the AI explanation in the inspector contents."""
+    symbol, *args = inspected["content"][0][-1]
+    assert symbol == Symbol(":ai-explanation")
+    return args
+
+
+def test_ai_explanation_view():
+    reset_inspector()
+    inspect_object({"answer": 42})
+    prompt, state_id, text = explanation(set_inspector_view("AI Explanation"))
+    assert "Type: builtins.dict" in prompt
+    assert "answer = 42" in prompt
+    assert text == ""
+    set_explanation(state_id, "A dict.")
+    assert explanation(set_inspector_view("AI Explanation")) == ["", state_id, "A dict."]
+    # another object isn't explained yet, and a late answer for the first is ignored
+    other_id = explanation(inspect_object(5))[1]
+    set_explanation(state_id, "Late")
+    assert inspector.inspector_state.explanation == ""
+    assert other_id != state_id
+    # going back keeps the explanation, reinspecting asks for a new one
+    assert explanation(inspector_pop())[2] == "A dict."
+    prompt, _, text = explanation(inspector_reinspect())
+    assert prompt and text == ""

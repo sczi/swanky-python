@@ -298,6 +298,12 @@ has a python one.
 
   When in the inspector, this will prompt for a question about the inspected
   object, and start a new opencode session to answer it.
+- "AI Explanation" inspector view
+
+  Available for every object, select it with =slime-py-inspector-views=. An LLM
+  explains what the object is, what state it's in, and any problems it notices,
+  based on the live object and the code you recently evaluated. Configure the
+  model used with =slime-py-ai-explanation-model=.
 
 ** Remote Development
 :PROPERTIES:

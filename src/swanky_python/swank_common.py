@@ -12,7 +12,7 @@ import re
 import reprlib
 import sys
 import threading
-from collections import namedtuple
+from collections import deque, namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import reduce, wraps
@@ -45,6 +45,9 @@ waiting_events = []
 
 repl_source: list[str] = []
 
+# code the user recently evaluated, from the repl or files
+recent_evals: deque[str] = deque(maxlen=10)
+
 # a dict mapping classes to functions that will return a SwankImage for that class
 result_image_handlers = {}
 
@@ -71,6 +74,15 @@ class SwankImage:
         return [[{'type': Symbol(self.type),
                   'data': self.data}],
                 self.description]
+
+
+@dataclass
+class AIExplanation:
+    """Inspector part showing markdown `text`, or if empty the answer of an LLM to
+    `prompt`, which Emacs then saves with `inspector.set_explanation`."""
+    prompt: str
+    state_id: int
+    text: str = ""
 
 
 @dataclass
@@ -435,6 +447,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
 
     autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
+    if save_result:  # not for evals by an LLM
+        recent_evals.append(string)
 
     if not filename:
         filename = f"<repl source #{len(repl_source)}>"

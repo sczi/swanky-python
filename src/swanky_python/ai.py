@@ -2,9 +2,12 @@ import inspect
 import json
 import linecache
 
+from sexpdata import Symbol
+
 from . import debugger, inspector
-from .swank_common import (backtraces, defslimefun, get_repl_source, repr,
-                           request, safe_signature)
+from .swank_common import (AIExplanation, backtraces, defslimefun,
+                           get_repl_source, recent_evals, repr, request,
+                           safe_signature)
 
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
@@ -172,3 +175,70 @@ The question is about this {cls.__module__}.{cls.__qualname__} instance:
 The instance is stored in __inspected_object__. Use the
 swanky_python_execute_python tool to investigate it in the live Python process.
 """
+
+
+def _truncate(string, limit):
+    return string if len(string) <= limit else string[:limit] + "\n[truncated]"
+
+
+def _default_view_text(obj):
+    """The text of the first applicable view of `obj`, e.g. Items for a dict
+    or Raw for a plain object."""
+    state = inspector.InspectorState(obj)
+    state.prepare_content()
+    return "".join(part if isinstance(part, str) else part[1]
+                   for part in state.content
+                   if isinstance(part, str) or part[0] == Symbol(":value"))
+
+
+def explanation_prompt(obj):
+    """Return prompt and context for an LLM to explain `obj`."""
+    cls = type(obj)
+    name = f"{cls.__module__}.{cls.__qualname__}"
+    definition = obj if inspect.isclass(obj) or inspect.isroutine(obj) else cls
+    evals = "\n\n".join(_truncate(code.strip(), 1000) for code in recent_evals)
+    return f"""Explain this live Python object to the developer inspecting it.
+
+Say what it is and what its current state means in practice, rather than listing
+its attributes. Point out anything surprising or likely to cause problems, such as
+an uncommitted transaction or NaNs in an array, with specifics like how many and
+where, and what to do about it. If it's clear how the object relates to what the
+developer is working on, explain that too. Don't invent problems if there are none.
+
+The object is stored in __inspected_object__. Use the swanky_python_execute_python
+tool to check its actual state before making claims about it, and read the project's
+source if it helps. The program is live, so only observe: don't mutate anything,
+or consume iterators.
+
+Answer with only the explanation, in one or two short paragraphs. Markdown is
+rendered, so use it where it helps, such as backticks around code. Don't edit files,
+propose a plan, or ask questions.
+
+Example for a database connection:
+This is an open, healthy connection to a SQLite database. There's a transaction in
+progress that hasn't been committed yet: if your code exits without calling
+`commit()`, its changes will be lost.
+
+Type: {name}
+
+repr:
+{repr(obj)}
+
+Contents shown in the inspector:
+{_truncate(_default_view_text(obj), 4000)}
+
+Source:
+{_truncate(object_source(definition, getattr(definition, "__qualname__", name)), 4000)}
+
+Code the developer recently evaluated, oldest first:
+{evals}
+"""
+
+
+@inspector.view(object, "AI Explanation", depth=100)
+def ai_explanation_view(obj):
+    state = inspector.inspector_state
+    if state.explanation:
+        yield AIExplanation("", id(state), state.explanation)
+    else:
+        yield AIExplanation(explanation_prompt(obj), id(state))

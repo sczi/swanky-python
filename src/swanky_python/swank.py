@@ -141,6 +141,7 @@ def inspector_range(start, end):
 
 @defslimefun
 def inspector_reinspect():
+    inspector.inspector_state.explanation = ""
     return inspector.inspector_state.to_elisp()
 
 

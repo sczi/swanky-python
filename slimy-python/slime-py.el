@@ -277,6 +277,18 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 ;;; Inspector views
 
+(autoload 'slime-py--insert-ai-explanation "slime-py-ai")
+
+(defun slime-py--inspector-ispec (ispec)
+  "Insert ISPEC if it's one specific to Swanky Python, else return nil."
+  (slime-dcase ispec
+    ((:ai-explanation prompt state-id text)
+     (slime-py--insert-ai-explanation prompt state-id text)
+     t)
+    (t nil)))
+
+(add-hook 'slime-inspector-ispec-functions 'slime-py--inspector-ispec)
+
 (defun slime-py--view-key (name used)
   "Return a key for view NAME that is not in USED.
 Prefer the letters of NAME, then digits."

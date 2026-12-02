@@ -4,13 +4,19 @@ import linecache
 import pytest
 
 from swanky_python.swank import eval_and_grab_output, eval_region
-from swanky_python.swank_common import python_eval, request
+from swanky_python.swank_common import python_eval, recent_evals, request
 
 request.module = "__main__"
 
 
 def test_assignment_result():
     assert 4 == python_eval("n = 2 + 2")
+
+
+def test_recent_evals():
+    python_eval("1 + 1")
+    python_eval("2 + 2", save_result=False)  # as for evals by an LLM
+    assert recent_evals[-1] == "1 + 1"
 
 
 f_locals = None
