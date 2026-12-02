@@ -448,7 +448,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
 
     autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
-    if save_result and record and string.strip() != "_":  # save_result is off for evals by an LLM
+    # save_result is off for evals and edits by an LLM
+    if save_result and record and string.strip() != "_":
         recent_evals.append(string)
 
     if not filename:

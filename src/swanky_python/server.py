@@ -121,6 +121,7 @@ def handle_msg(msg):
 
     form, request.module, request.thread, request.id = msg[1:]
 
+    # we currently assume this is only set for AI edits
     if request.module.startswith("autoconfirm:"):
         request.module = request.module.removeprefix("autoconfirm:")
         request.autoconfirm = True

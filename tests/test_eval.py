@@ -7,7 +7,8 @@ import pytest
 
 from swanky_python.swank import (eval_and_grab_output, eval_region,
                                  load_file)
-from swanky_python.swank_common import python_eval, recent_evals, request
+from swanky_python.swank_common import (get_last_result, python_eval,
+                                        recent_evals, request)
 
 request.module = "__main__"
 
@@ -34,6 +35,14 @@ def test_recent_evals_skips_loaded_files(tmp_path, monkeypatch):
     load_file(str(file))
     assert module.loaded
     assert recent_evals[-1] == "1 + 1"
+
+
+def test_ai_edits_are_not_saved(monkeypatch):
+    python_eval("1 + 1")
+    monkeypatch.setattr(request, "autoconfirm", True, raising=False)
+    assert eval_region("ai_edited = 5") == "=> 5"
+    assert recent_evals[-1] == "1 + 1"
+    assert get_last_result() == 2
 
 
 f_locals = None

@@ -190,6 +190,11 @@ def cache_source(filename, text):
     linecache.cache[filename] = (size, mtime, text.splitlines(keepends=True), filename)
 
 
+def _is_ai_edit():
+    """Is this request from Emacs reloading code edited by an LLM?"""
+    return getattr(request, "autoconfirm", False)
+
+
 @defslimefun
 def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
     """Eval `string`, the region of `filename` starting at `line`, in debugger
@@ -204,7 +209,8 @@ def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
         globals, locals = f.f_globals, f.f_locals
     return "=> " + repr(python_eval(textwrap.dedent(string), globals, locals,
                                     filename=filename,
-                                    first_line=line if filename else 1))
+                                    first_line=line if filename else 1,
+                                    save_result=not _is_ai_edit()))
 
 
 @defslimefun
@@ -217,7 +223,8 @@ def load_file(filename):
     request.module = filename_to_module_name(filename)
     if request.module in sys.modules:
         with open(filename) as f:
-            python_eval(f.read(), filename=filename, record=False)
+            python_eval(f.read(), filename=filename, record=False,
+                        save_result=not _is_ai_edit())
     else:
         import_module(request.module)
 
