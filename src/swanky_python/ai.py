@@ -165,16 +165,16 @@ Source of {name}:
 def inspector_question_prompt(question):
     """Return prompt and context for an AI session answering a question
     about the inspected object."""
-    obj = inspector.inspector_state.object
-    cls = type(obj)
+    state = inspector.inspector_state
+    explanation = (f"\nExplanation of the object an AI gave the developer earlier:\n{state.explanation}\n"
+                   if state.explanation else "")
     return f"""{question}
 
-The question is about this {cls.__module__}.{cls.__qualname__} instance:
-{repr(obj)}
-
-The instance is stored in __inspected_object__. Use the
+The question is about the live Python object stored in __inspected_object__. Use the
 swanky_python_execute_python tool to investigate it in the live Python process.
-"""
+
+{_object_context(state.object)}
+{explanation}"""
 
 
 def _truncate(string, limit):
@@ -191,12 +191,29 @@ def _default_view_text(obj):
                    if isinstance(part, str) or part[0] == Symbol(":value"))
 
 
-def explanation_prompt(obj):
-    """Return prompt and context for an LLM to explain `obj`."""
+def _object_context(obj):
+    """Describe `obj` and what the developer has been doing, for use in a prompt."""
     cls = type(obj)
     name = f"{cls.__module__}.{cls.__qualname__}"
     definition = obj if inspect.isclass(obj) or inspect.isroutine(obj) else cls
     evals = "\n\n".join(_truncate(code.strip(), 1000) for code in recent_evals)
+    return f"""Type: {name}
+
+repr:
+{repr(obj)}
+
+Contents shown in the inspector:
+{_truncate(_default_view_text(obj), 4000)}
+
+Source:
+{_truncate(object_source(definition, getattr(definition, "__qualname__", name)), 4000)}
+
+Code the developer recently evaluated, oldest first:
+{evals}"""
+
+
+def explanation_prompt(obj):
+    """Return prompt and context for an LLM to explain `obj`."""
     return f"""Explain this live Python object to the developer inspecting it.
 
 Say what it is and what its current state means in practice, rather than listing
@@ -219,19 +236,7 @@ This is an open, healthy connection to a SQLite database. There's a transaction 
 progress that hasn't been committed yet: if your code exits without calling
 `commit()`, its changes will be lost.
 
-Type: {name}
-
-repr:
-{repr(obj)}
-
-Contents shown in the inspector:
-{_truncate(_default_view_text(obj), 4000)}
-
-Source:
-{_truncate(object_source(definition, getattr(definition, "__qualname__", name)), 4000)}
-
-Code the developer recently evaluated, oldest first:
-{evals}
+{_object_context(obj)}
 """
 
 

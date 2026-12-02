@@ -1,9 +1,9 @@
 import pytest
 from sexpdata import Symbol
 
-import swanky_python.ai  # noqa: F401  registers the AI Explanation view
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector
+from swanky_python.ai import inspector_question_prompt
 from swanky_python.inspector import (View, add_view, inspect_object,
                                      inspector_view_options,
                                      inspector_view_source, inspector_views,
@@ -13,7 +13,7 @@ from swanky_python.inspector import (View, add_view, inspect_object,
 from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_pop,
                                  inspector_reinspect)
-from swanky_python.swank_common import emacs_location, request
+from swanky_python.swank_common import emacs_location, recent_evals, request
 
 request.module = "__main__"
 
@@ -174,3 +174,16 @@ def test_ai_explanation_view():
     assert explanation(inspector_pop())[2] == "A dict."
     prompt, _, text = explanation(inspector_reinspect())
     assert prompt and text == ""
+
+
+def test_inspector_question_prompt():
+    reset_inspector()
+    inspect_object({"answer": 42})
+    recent_evals.append("compute_answer()")
+    prompt = inspector_question_prompt("Why 42?")
+    assert prompt.startswith("Why 42?\n")
+    assert "answer = 42" in prompt
+    assert "compute_answer()" in prompt
+    assert "Explanation of the object" not in prompt
+    set_explanation(id(inspector.inspector_state), "The answer to everything.")
+    assert "The answer to everything." in inspector_question_prompt("Why 42?")
