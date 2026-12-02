@@ -125,6 +125,7 @@ class InspectorState:
     parts: list[Any] = field(default_factory=list)
     content: list[Any] = field(default_factory=list)
     options: set[str] = field(default_factory=set)
+    actions: list[Callable] = field(default_factory=list)
 
     @property
     def autorefresh(self):
@@ -164,14 +165,27 @@ class InspectorState:
         else:
             self.label_value_line('', part)
 
-    def prepare_content(self):
+    def add_action(self, label, thunk):
+        """Add a button labeled label that calls thunk when pressed."""
+        self.content.append([Symbol(":action"), label, len(self.actions)])
+        self.actions.append(thunk)
+
+    def prepare_content(self, debug=False):
+        """Render the current view; if it raises, show the error instead,
+        unless debug, then let the exception through to the debugger."""
         object = self.object
-        self.parts = [object]
-        self.content = []
+        self.parts, self.content, self.actions = [object], [], []
         if isinstance(object, Sized):
             self.content.append(f"len: {len(object)}\n")
-        for part in self.current_view().parts(object, self.options):
-            self.add_part(part)
+        view = self.current_view()
+        try:
+            for part in view.parts(object, self.options):
+                self.add_part(part)
+        except Exception as e:
+            if debug:
+                raise
+            self.content.append(f"\nError in {view.name} view: {e!r}\n")
+            self.add_action("[Open Debugger]", lambda: self.to_elisp(debug=True))
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
@@ -186,8 +200,8 @@ class InspectorState:
             end,
         ]
 
-    def to_elisp(self):
-        self.prepare_content()
+    def to_elisp(self, debug=False):
+        self.prepare_content(debug)
         return {
             "title": self.title(),
             "id": 0,
@@ -225,6 +239,11 @@ def inspect_object(object):
 def set_filter_options(options):
     inspector_state.options = set(options)
     return inspector_state.to_elisp()
+
+
+@defslimefun("swank")
+def inspector_call_nth_action(n):
+    return inspector_state.actions[n]()
 
 
 @defslimefun
