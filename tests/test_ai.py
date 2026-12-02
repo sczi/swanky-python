@@ -1,7 +1,8 @@
 import functools
 import inspect
 
-from swanky_python import ai
+import swanky_python.views  # noqa: F401  registers the built-in views
+from swanky_python import SwankImage, ai, view
 from swanky_python.ai import format_file_lines, object_source
 from swanky_python.swank_common import python_eval
 
@@ -52,3 +53,31 @@ def test_object_source_unwraps():
     def wrapper(x):
         return len(x)
     assert object_source(wrapper, "wrapper").startswith("wrapper (no source file)")
+
+
+class Pictures:
+    def __init__(self, *images):
+        self.images = images
+
+    @view("Pictures", depth=-100)
+    def pictures_view(self):
+        yield "Pictures:\n"
+        yield from self.images
+        yield "count", len(self.images)
+
+
+def test_default_view_with_images():
+    png, svg, jpeg = (SwankImage("png", b"1", "plot"), SwankImage("svg", b"2", "drawing"),
+                      SwankImage("jpeg", b"3", "photo"))
+    text, images = ai._default_view(Pictures(png, svg, jpeg))
+    assert text.startswith("Pictures:\n[attachment-1: plot]"
+                           "[svg image: drawing, not attached][attachment-2: photo]")
+    assert "count = 3" in text
+    assert images == [png.data, jpeg.data]
+
+
+def test_default_view_limits_images():
+    png = SwankImage("png", b"1", "plot")
+    text, images = ai._default_view(Pictures(*[png] * (ai.MAX_IMAGES + 1)))
+    assert len(images) == ai.MAX_IMAGES
+    assert text.count("[png image: plot, not attached]") == 1

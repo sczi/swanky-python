@@ -150,7 +150,7 @@ def test_failing_view_shows_error_and_debugger_action():
 
 
 def explanation(inspected):
-    """The (prompt, state_id, text) of the AI explanation in the inspector contents."""
+    """The (prompt, state_id, text, images) of the AI explanation in the inspector contents."""
     symbol, *args = inspected["content"][0][-1]
     assert symbol == Symbol(":ai-explanation")
     return args
@@ -159,12 +159,13 @@ def explanation(inspected):
 def test_ai_explanation_view():
     reset_inspector()
     inspect_object({"answer": 42})
-    prompt, state_id, text = explanation(set_inspector_view("AI Explanation"))
+    prompt, state_id, text, images = explanation(set_inspector_view("AI Explanation"))
     assert "Type: builtins.dict" in prompt
     assert "answer = 42" in prompt
     assert text == ""
+    assert images == []
     set_explanation(state_id, "A dict.")
-    assert explanation(set_inspector_view("AI Explanation")) == ["", state_id, "A dict."]
+    assert explanation(set_inspector_view("AI Explanation")) == ["", state_id, "A dict.", []]
     # another object isn't explained yet, and a late answer for the first is ignored
     other_id = explanation(inspect_object(5))[1]
     set_explanation(state_id, "Late")
@@ -172,7 +173,7 @@ def test_ai_explanation_view():
     assert other_id != state_id
     # going back keeps the explanation, reinspecting asks for a new one
     assert explanation(inspector_pop())[2] == "A dict."
-    prompt, _, text = explanation(inspector_reinspect())
+    prompt, _, text, _ = explanation(inspector_reinspect())
     assert prompt and text == ""
 
 
@@ -180,10 +181,11 @@ def test_inspector_question_prompt():
     reset_inspector()
     inspect_object({"answer": 42})
     recent_evals.append("compute_answer()")
-    prompt = inspector_question_prompt("Why 42?")
+    prompt, images = inspector_question_prompt("Why 42?")
+    assert images == []
     assert prompt.startswith("Why 42?\n")
     assert "answer = 42" in prompt
     assert "compute_answer()" in prompt
     assert "Explanation of the object" not in prompt
     set_explanation(id(inspector.inspector_state), "The answer to everything.")
-    assert "The answer to everything." in inspector_question_prompt("Why 42?")
+    assert "The answer to everything." in inspector_question_prompt("Why 42?")[0]

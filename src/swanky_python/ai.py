@@ -12,6 +12,10 @@ from .swank_common import (AIExplanation, backtraces, defslimefun,
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
 
+# image types opencode can send to a model, and how many to attach to a prompt
+ATTACHABLE_IMAGE_TYPES = {"png", "jpeg", "gif", "webp", "bmp"}
+MAX_IMAGES = 5
+
 
 def _insert_marker(lines, lineno, col, marker):
     line = lines[lineno]
@@ -163,57 +167,74 @@ Source of {name}:
 
 @defslimefun
 def inspector_question_prompt(question):
-    """Return prompt and context for an AI session answering a question
+    """Return [prompt, images] for an AI session answering a question
     about the inspected object."""
     state = inspector.inspector_state
+    context, images = _object_context(state.object)
     explanation = (f"\nExplanation of the object an AI gave the developer earlier:\n{state.explanation}\n"
                    if state.explanation else "")
-    return f"""{question}
+    return [f"""{question}
 
 The question is about the live Python object stored in __inspected_object__. Use the
 swanky_python_execute_python tool to investigate it in the live Python process.
 
-{_object_context(state.object)}
-{explanation}"""
+{context}
+{explanation}""", images]
 
 
 def _truncate(string, limit):
     return string if len(string) <= limit else string[:limit] + "\n[truncated]"
 
 
-def _default_view_text(obj):
-    """The text of the first applicable view of `obj`, e.g. Items for a dict
-    or Raw for a plain object."""
+def _default_view(obj):
+    """Return (text, images) of the first applicable view of `obj`, e.g. Items for
+    a dict or Raw for a plain object. images are base64 encoded, and the text
+    refers to them by the names opencode gives attachments."""
     state = inspector.InspectorState(obj)
     state.prepare_content()
-    return "".join(part if isinstance(part, str) else part[1]
-                   for part in state.content
-                   if isinstance(part, str) or part[0] == Symbol(":value"))
+    text, images = "", []
+    for part in state.content:
+        if isinstance(part, str):
+            text += part
+        elif part[0] == Symbol(":value"):
+            text += part[1]
+        elif part[0] == Symbol(":image"):
+            _, [image], description = part
+            type = image["type"].value()
+            if type in ATTACHABLE_IMAGE_TYPES and len(images) < MAX_IMAGES:
+                images.append(image["data"])
+                text += f"[attachment-{len(images)}: {description}]"
+            else:
+                text += f"[{type} image: {description}, not attached]"
+    return text, images
 
 
 def _object_context(obj):
-    """Describe `obj` and what the developer has been doing, for use in a prompt."""
+    """Return (text, images) describing `obj` and what the developer has been doing,
+    for use in a prompt."""
     cls = type(obj)
     name = f"{cls.__module__}.{cls.__qualname__}"
     definition = obj if inspect.isclass(obj) or inspect.isroutine(obj) else cls
     evals = "\n\n".join(_truncate(code.strip(), 1000) for code in recent_evals)
+    contents, images = _default_view(obj)
     return f"""Type: {name}
 
 repr:
 {repr(obj)}
 
 Contents shown in the inspector:
-{_truncate(_default_view_text(obj), 4000)}
+{_truncate(contents, 4000)}
 
 Source:
 {_truncate(object_source(definition, getattr(definition, "__qualname__", name)), 4000)}
 
 Code the developer recently evaluated, oldest first:
-{evals}"""
+{evals}""", images
 
 
 def explanation_prompt(obj):
-    """Return prompt and context for an LLM to explain `obj`."""
+    """Return (prompt, images) for an LLM to explain `obj`."""
+    context, images = _object_context(obj)
     return f"""Explain this live Python object to the developer inspecting it.
 
 Say what it is and what its current state means in practice, rather than listing
@@ -236,8 +257,8 @@ This is an open, healthy connection to a SQLite database. There's a transaction 
 progress that hasn't been committed yet: if your code exits without calling
 `commit()`, its changes will be lost.
 
-{_object_context(obj)}
-"""
+{context}
+""", images
 
 
 @inspector.view(object, "AI Explanation", depth=100)
@@ -246,4 +267,5 @@ def ai_explanation_view(obj):
     if state.explanation:
         yield AIExplanation("", id(state), state.explanation)
     else:
-        yield AIExplanation(explanation_prompt(obj), id(state))
+        prompt, images = explanation_prompt(obj)
+        yield AIExplanation(prompt, id(state), images=images)

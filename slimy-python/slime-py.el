@@ -282,8 +282,8 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 (defun slime-py--inspector-ispec (ispec)
   "Insert ISPEC if it's one specific to Swanky Python, else return nil."
   (slime-dcase ispec
-    ((:ai-explanation prompt state-id text)
-     (slime-py--insert-ai-explanation prompt state-id text)
+    ((:ai-explanation prompt state-id text images)
+     (slime-py--insert-ai-explanation prompt state-id text images)
      t)
     (t nil)))
 

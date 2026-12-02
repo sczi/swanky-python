@@ -14,7 +14,7 @@ import sys
 import threading
 from collections import deque, namedtuple
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import reduce, wraps
 from io import StringIO
 from pathlib import PosixPath
@@ -79,10 +79,12 @@ class SwankImage:
 @dataclass
 class AIExplanation:
     """Inspector part showing markdown `text`, or if empty the answer of an LLM to
-    `prompt`, which Emacs then saves with `inspector.set_explanation`."""
+    `prompt` with base64 encoded `images` attached, which Emacs then saves with
+    `inspector.set_explanation`."""
     prompt: str
     state_id: int
     text: str = ""
+    images: list[str] = field(default_factory=list)
 
 
 @dataclass

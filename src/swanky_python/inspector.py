@@ -162,7 +162,8 @@ class InspectorState:
         elif isinstance(part, SwankImage):
             self.content.append([Symbol(':image'), *part.to_emacs()])
         elif isinstance(part, AIExplanation):
-            self.content.append([Symbol(':ai-explanation'), part.prompt, part.state_id, part.text])
+            self.content.append([Symbol(':ai-explanation'), part.prompt, part.state_id,
+                                 part.text, part.images])
         elif isinstance(part, tuple):
             self.label_value_line(*part)
         else:

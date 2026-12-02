@@ -125,11 +125,17 @@ compile and load the whole file."
                 opencode-session-agents)
       (user-error "No opencode plan agent found")))
 
-(defun slime-py--opencode-plan-session (title prompt seed-form prefix)
+(defun slime-py--image-files (images)
+  "Decode IMAGES, a list of base64 strings, into opencode prompt attachments.
+Each attachment is a cons (data . BYTES)."
+  (mapcar (lambda (image) (cons 'data (base64-decode-string image))) images))
+
+(defun slime-py--opencode-plan-session (title prompt seed-form prefix &optional files)
   "Create a plan-mode opencode session titled TITLE with initial PROMPT.
 SEED-FORM is called with the session id and returns a form to evaluate
 in swank to seed the session's python globals.  If PREFIX, prompt for
-the model and variant to use."
+the model and variant to use.  FILES are attached to PROMPT, as for
+`opencode-new-session'."
   (unless (slime-py--mcp-server-available-p)
     (user-error "Swanky Python MCP support is not available"))
   (let ((opencode-open-same-window nil))
@@ -143,7 +149,8 @@ the model and variant to use."
                    (opencode-select-model)
                    (when (alist-get 'variants (opencode--current-model))
                      (opencode-select-variant))))
-     :initial-prompt prompt)))
+     :initial-prompt prompt
+     :files files)))
 
 (defun slime-py-autodebug (prefix)
   "Create a plan-mode opencode session to diagnose the current SLDB exception.
@@ -184,11 +191,14 @@ If called with PREFIX, will prompt for the model and variant to use."
      (unless (derived-mode-p 'slime-inspector-mode)
        (user-error "Run this command from a slime inspector buffer"))
      (list (read-string "Question: ") current-prefix-arg)))
-  (slime-py--opencode-plan-session
-   (format "inspector question: %s" question)
-   (slime-eval `(ai:inspector-question-prompt ,question))
-   (lambda (id) `(mcp-server:seed-inspector-context ,id))
-   prefix))
+  (pcase-let ((`(,prompt ,images)
+               (slime-eval `(ai:inspector-question-prompt ,question))))
+    (slime-py--opencode-plan-session
+     (format "inspector question: %s" question)
+     prompt
+     (lambda (id) `(mcp-server:seed-inspector-context ,id))
+     prefix
+     (slime-py--image-files images))))
 
 ;;; AI Explanation inspector view
 
@@ -219,8 +229,9 @@ Wrapped lines are indented to match the start of their paragraph or list item."
     (visual-wrap-prefix-function (point-min) (point-max))
     (buffer-string)))
 
-(defun slime-py--insert-ai-explanation (prompt state-id text)
+(defun slime-py--insert-ai-explanation (prompt state-id text images)
   "Insert Markdown TEXT, or if it's empty the answer to PROMPT once it's done.
+IMAGES are base64 encoded, and attached to PROMPT.
 The answer is then saved for the inspector state with STATE-ID."
   (visual-line-mode)
   (add-hook 'kill-buffer-hook #'slime-py--cancel-ai-explanation nil t)
@@ -242,6 +253,7 @@ The answer is then saved for the inspector state with STATE-ID."
       (setq slime-py--ai-explanation-run
             (opencode-run-prompt
              prompt
+             :files (slime-py--image-files images)
              :agent "plan"
              :model slime-py-ai-explanation-model
              :title "inspector explanation"
