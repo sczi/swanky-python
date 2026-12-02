@@ -7,8 +7,9 @@ import pytest
 
 from swanky_python.swank import (eval_and_grab_output, eval_region,
                                  eval_regions, load_file)
-from swanky_python.swank_common import (get_last_result, python_eval,
-                                        recent_evals, request)
+from swanky_python.swank_common import (emacs_location, get_last_result,
+                                        python_eval, recent_evals, request,
+                                        source_location)
 
 request.module = "__main__"
 
@@ -110,6 +111,25 @@ def test_eval_region_without_file():
     code = python_eval("repl_fn").__code__
     assert code.co_filename.startswith("<repl source #")
     assert code.co_firstlineno == 1
+
+
+# evals by an LLM are in a module that isn't in sys.modules
+@pytest.mark.parametrize("module", ["__main__", "__not_in_sys_modules__"])
+def test_source_location_of_evaled_function(module):
+    globals = {"__name__": module}
+    source = "x = 1\ndef evaled_fn():\n    return x\n"
+    python_eval(source, globals)
+    fn = globals["evaled_fn"]
+    location = source_location(fn)
+    assert location == emacs_location(fn.__code__.co_filename, 2)
+    assert location[1:3] == [{"source-form": source}, {"position": source.index("def") + 1}]
+
+
+def test_source_location_without_source():
+    extension = ModuleType("extension")
+    extension.__file__ = "/nonexistent/extension.so"
+    assert source_location(extension) is None
+    assert source_location(len) is None
 
 
 def test_eval_region_with_unsaved_buffer(tmp_path):
