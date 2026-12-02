@@ -1,10 +1,12 @@
 import asyncio
 import logging
 import os
+import sys
 import threading
 import traceback
 import warnings
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import uvicorn
@@ -38,16 +40,21 @@ auth = StaticTokenVerifier(
 
 mcp = FastMCP(name="swanky_python", auth=auth)
 
-_session_globals: dict[str, dict[str, Any]] = {}
+
+def _session_module_name(session_id: str) -> str:
+    return f"__mcp_{session_id}__"
 
 
 def _globals_for_session(session_id: str) -> dict[str, Any]:
-    return _session_globals.setdefault(session_id, {"__name__": f"__mcp_{session_id}__"})
+    """The globals of the session's module, which is in sys.modules as dataclasses,
+    pickle and typing look up the module of a class there."""
+    name = _session_module_name(session_id)
+    return vars(sys.modules.setdefault(name, ModuleType(name)))
 
 
 @defslimefun
 def cleanup_session(session_id: str):
-    _session_globals.pop(session_id, None)
+    sys.modules.pop(_session_module_name(session_id), None)
 
 
 @defslimefun

@@ -476,8 +476,8 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
                 targets.append(result_var)
         if has_result:
             global_decl = ast.Global(names=["__swanky_result"])
-            ast.copy_location(global_decl, body[0])
-            body.insert(0, global_decl)
+            ast.copy_location(global_decl, body[-1])
+            body.insert(-1, global_decl)  # not first, where __future__ imports have to be
 
     source = compile(parsed, filename, 'exec')
     if capture_output:

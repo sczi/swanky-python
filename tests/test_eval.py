@@ -18,6 +18,10 @@ def test_assignment_result():
     assert 4 == python_eval("n = 2 + 2")
 
 
+def test_result_after_future_import():
+    assert 4 == python_eval("from __future__ import annotations\n2 + 2")
+
+
 def test_recent_evals():
     python_eval("1 + 1")
     python_eval("2 + 2", save_result=False)  # as for evals by an LLM
@@ -113,7 +117,7 @@ def test_eval_region_without_file():
     assert code.co_firstlineno == 1
 
 
-# evals by an LLM are in a module that isn't in sys.modules
+# inspect.getsourcefile only finds the repl source of functions in an imported module
 @pytest.mark.parametrize("module", ["__main__", "__not_in_sys_modules__"])
 def test_source_location_of_evaled_function(module):
     globals = {"__name__": module}
