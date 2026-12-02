@@ -46,6 +46,7 @@ class View:
 
 views: list[View] = []  # sorted by depth
 views_by_key: dict[tuple, View] = {}  # the same views, to find the one to replace
+views_changed = False  # since the inspector was last rendered
 
 
 def add_view(new: View):
@@ -53,6 +54,7 @@ def add_view(new: View):
     keeping its enabled options.
     Like `add-hook` in Emacs: views are ordered by depth, and when depths are
     equal the new view goes after the old ones if depth > 0, and before otherwise."""
+    global views_changed
     key = new.key()
     if old := views_by_key.get(key):
         new.enabled_options = old.enabled_options
@@ -60,6 +62,7 @@ def add_view(new: View):
     views_by_key[key] = new
     insert = bisect_right if new.depth > 0 else bisect_left
     views.insert(insert(views, new.depth, key=lambda v: v.depth), new)
+    views_changed = True
 
 
 class _MethodView:
@@ -203,6 +206,8 @@ class InspectorState:
     def update_views(self):
         """Find the views applicable to the object, and the current one: the preferred
         view if it is among them, else the first."""
+        global views_changed
+        views_changed = False
         self.views = object_views(self.object)
         self.current = first_true(self.views, default=self.views[0],
                                   pred=lambda v: v.name == self.view)
@@ -376,3 +381,10 @@ def inspectee_type():
 
 def reinspect():
     rpc.inspector_reinspect(inspector_state.to_elisp())
+
+
+def refresh(globals_changed=False):
+    """Refresh the inspector in Emacs if what it shows may have changed. Called after
+    running code, as when a view is added its class may not be fully defined yet."""
+    if inspector_state and (views_changed or (globals_changed and inspector_state.autorefresh)):
+        reinspect()

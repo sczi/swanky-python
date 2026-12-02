@@ -725,10 +725,18 @@ the buffer."
           (message "added: %s" statement))))))
 
 (defslimefun slime-py--inspector-reinspect (parts)
-  "Reinspect PARTS from python."
-  (let ((point (slime-inspector-position)))
-    (save-window-excursion
-      (slime-open-inspector parts point))))
+  "Show PARTS from python in the inspector, if it's still open.
+Keeps the position in the inspector, and the selected window and buffer."
+  (when-let* ((buffer (get-buffer (slime-buffer-name :inspector))))
+    (with-current-buffer buffer
+      (let* ((window (get-buffer-window buffer t))
+             (point (save-excursion
+                      (when window (goto-char (window-point window)))
+                      (slime-inspector-position))))
+        (save-window-excursion
+          (slime-open-inspector parts point))
+        (when window
+          (set-window-point window (point)))))))
 
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for the type of PRESENTATION."

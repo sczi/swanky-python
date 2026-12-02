@@ -6,7 +6,7 @@ import pytest
 from sexpdata import Symbol
 
 import swanky_python.views  # noqa: F401  registers the built-in views
-from swanky_python import inspector
+from swanky_python import inspector, rpc
 from swanky_python.ai import inspector_question_prompt
 from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_object,
                                      inspector_view_options,
@@ -17,7 +17,8 @@ from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_ob
 from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_pop,
                                  inspector_reinspect)
-from swanky_python.swank_common import (SwankImage, emacs_location, recent_evals,
+from swanky_python.swank_common import (SwankImage, emacs_location,
+                                        import_module, python_eval, recent_evals,
                                         request, result_image_handlers)
 
 request.module = "__main__"
@@ -212,6 +213,60 @@ def test_redefined_view_keeps_enabled_options():
         redefined = next(v for v in inspector.views if v.name == "Redefined")
         inspector.views.remove(redefined)
         del inspector.views_by_key[redefined.key()]
+
+
+@pytest.fixture
+def refreshes(monkeypatch, no_views):
+    """The contents of each refresh sent to Emacs, while inspecting a Thing."""
+    sent = []
+    monkeypatch.setattr(rpc, "swank_send", sent.append)
+    add_views(Thing, ("First", 0))
+    reset_inspector()
+    inspect_object(Thing())
+    yield sent
+    reset_inspector()
+
+
+DEFINE_VIEWS = """
+from swanky_python.inspector import view
+
+@view(Thing, "New", depth=10)
+def new_view(thing):
+    yield "new"
+
+class Other:
+    @view("Other")
+    def other_view(self):
+        yield "other"
+"""
+
+
+@pytest.mark.parametrize("save_result", [True, False])
+def test_defining_views_refreshes_once(refreshes, save_result):
+    python_eval(DEFINE_VIEWS, {"Thing": Thing, "__name__": __name__}, save_result=save_result)
+    [[kind, function, parts]] = refreshes
+    assert kind == Symbol(":ed-rpc-no-wait")
+    assert function == Symbol("slime-py--inspector-reinspect")
+    assert [name for name, _, _ in title_views(parts)] == ["First", "New"]
+    assert current_title_views(parts) == ["First"]
+    python_eval("1 + 1", save_result=save_result)
+    assert len(refreshes) == 1
+
+
+def test_importing_views_refreshes(refreshes, tmp_path, monkeypatch):
+    (tmp_path / "module_with_views.py").write_text("class Thing: pass\n" + DEFINE_VIEWS)
+    monkeypatch.syspath_prepend(tmp_path)
+    try:
+        import_module("module_with_views")
+    finally:
+        sys.modules.pop("module_with_views", None)
+    assert len(refreshes) == 1
+
+
+def test_no_refresh_without_inspector(refreshes):
+    reset_inspector()
+    python_eval(DEFINE_VIEWS, {"Thing": Thing, "__name__": __name__})
+    assert refreshes == []
 
 
 @pytest.fixture

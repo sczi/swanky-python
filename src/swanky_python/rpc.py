@@ -60,5 +60,6 @@ def write_image(image: SwankImage):
 
 
 def inspector_reinspect(parts):
-    """Refresh the inspector in emacs with parts."""
-    emacs_rpc('slime-py--inspector-reinspect', parts)
+    """Refresh the inspector in emacs with parts. Doesn't wait for a reply, so it
+    works in threads that aren't handling a request from emacs."""
+    swank_send([Symbol(':ed-rpc-no-wait'), Symbol('slime-py--inspector-reinspect'), parts])

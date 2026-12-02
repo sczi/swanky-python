@@ -415,6 +415,9 @@ def import_module(module):
     with redirect_io():
         importlib.import_module(module)
 
+    from . import inspector
+    inspector.refresh()
+
 
 def get_last_result():
     if ipython:
@@ -497,8 +500,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
     autoreload.autoreload(globals)
 
     from . import inspector
-    if save_result and getattr(inspector.inspector_state, 'autorefresh', False):
-        inspector.reinspect()
+    inspector.refresh(globals_changed=save_result)
     if capture_output:
         return output.getvalue(), result
     else:
