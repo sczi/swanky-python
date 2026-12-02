@@ -56,7 +56,7 @@ RAW_OPTIONS = {"p": "private (starts with _)",
 
 @view(object, "Raw", depth=90, options=RAW_OPTIONS)
 def raw_view(obj, options):
-    "The attributes of obj."
+    """The attributes of obj."""
     if 'a' in options:
         options = options | set("pdmbw")
 

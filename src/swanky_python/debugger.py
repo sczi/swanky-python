@@ -180,7 +180,7 @@ def inspect_in_frame(string, index):
 
 
 def debug_thread(thread):
-    "Open backtrace buffer for thread."
+    """Open backtrace buffer for thread."""
     try:
         frame = sys._current_frames()[thread.ident]
     except KeyError:
@@ -195,7 +195,7 @@ def traceback_frames(tb):
 
 @defslimefun
 def load_pydumpling(filename):
-    "Open pydumpling file in slime debugger"
+    """Open pydumpling file in slime debugger"""
     import pydumpling
     from pydumpling.debug_dumpling import mock_inspect
     dumpling = pydumpling.load_dumpling(filename)

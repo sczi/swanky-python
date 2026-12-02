@@ -37,7 +37,7 @@ class View:
             return False
 
     def parts(self, obj, options):
-        "Iterate over the parts of this view of obj."
+        """Iterate over the parts of this view of obj."""
         if 'options' in signature(self.func).parameters:
             return self.func(obj, options=options) or ()
         return self.func(obj) or ()
@@ -59,7 +59,7 @@ def add_view(new: View):
 
 
 class _MethodView:
-    "A view defined by decorating a method; registered for the class it is defined in."
+    """A view defined by decorating a method; registered for the class it is defined in."""
 
     def __init__(self, name, func, kwargs):
         self.name, self.func, self.kwargs = name, func, kwargs
@@ -95,7 +95,7 @@ def view(type_or_name, name=None, *, depth=0, options=None, when=None):
 
 
 def object_views(obj):
-    "The views applicable to obj, in order, without duplicate names."
+    """The views applicable to obj, in order, without duplicate names."""
     result = {}
     for v in views:
         if v.name not in result and v.applies(obj):
@@ -106,7 +106,7 @@ def object_views(obj):
 # Inspector state
 
 class GlobalVariables:
-    "Stand-in object to inspect the global variables."
+    """Stand-in object to inspect the global variables."""
 
     @view("Variables", depth=-95)
     def variables_view(self):
@@ -131,7 +131,7 @@ class InspectorState:
         return isinstance(self.object, GlobalVariables)
 
     def current_view(self):
-        "The preferred view if it applies to the object, else the first applicable one."
+        """The preferred view if it applies to the object, else the first applicable one."""
         object_views_ = object_views(self.object)
         for v in object_views_:
             if v.name == self.view:
@@ -229,7 +229,7 @@ def set_filter_options(options):
 
 @defslimefun
 def inspector_views():
-    "List of (name, current?) for the views of the inspected object."
+    """List of (name, current?) for the views of the inspected object."""
     current = inspector_state.current_view()
     return [[v.name, v is current] for v in object_views(inspector_state.object)]
 
@@ -242,7 +242,7 @@ def set_inspector_view(name):
 
 @defslimefun
 def inspector_view_options():
-    "List of (key, description, enabled?) for the options of the current view."
+    """List of (key, description, enabled?) for the options of the current view."""
     return [[key, description, key in inspector_state.options]
             for key, description in inspector_state.current_view().options.items()]
 

@@ -74,7 +74,7 @@ def _class_symbol(c):
 
 
 def get_type_hints(cls):
-    "Get type hints from cls or module if available, try typeshed if not."
+    """Get type hints from cls or module if available, try typeshed if not."""
 
     try:
         if annotations := typing.get_type_hints(cls):
@@ -146,7 +146,7 @@ def read_emacs_packages_info():
 
 
 def defined_in(name, obj):
-    "Return the base class which obj inherits from, where name was originally defined."
+    """Return the base class which obj inherits from, where name was originally defined."""
     for parent in obj.__mro__[1:]:
         if name in parent.__dict__:
             return dict_to_alist({'name': parent.__name__,

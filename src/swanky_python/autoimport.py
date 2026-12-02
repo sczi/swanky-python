@@ -8,7 +8,7 @@ from .swank_common import defslimefun, request
 
 @defslimefun
 def get_candidates(name, all=False):
-    "Return a list of modules containing name."
+    """Return a list of modules containing name."""
     found = []
     for mod_name, mod in sorted(sys.modules.items()):
         if all:
@@ -50,7 +50,7 @@ def get_candidates(name, all=False):
 
 @defslimefun
 def get_relative(name):
-    "Return relative import statement if found."
+    """Return relative import statement if found."""
     module = request.module
     dots = ''
     for _ in range(3):

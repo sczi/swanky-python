@@ -105,7 +105,7 @@ def safe_signature(obj):
 
 
 def is_connected():
-    "Return True if there is an active swank connection."
+    """Return True if there is an active swank connection."""
     return connection and not connection._closed
 
 
@@ -135,7 +135,7 @@ def jedilock(func):
 
 
 def defslimefun(package_or_fullname_or_func):
-    "Decorator to register function in swank's lisp environment."
+    """Decorator to register function in swank's lisp environment."""
     package = None
     fullname = None
 
@@ -157,7 +157,7 @@ def defslimefun(package_or_fullname_or_func):
 
 
 def defslimemacro(package_or_fullname_or_func):
-    "Decorator to register macro in swank's lisp environment."
+    """Decorator to register macro in swank's lisp environment."""
     package = None
     fullname = None
 
@@ -386,7 +386,7 @@ def get_repl_source(filename):
 
 @contextmanager
 def redirect_io():
-    "Redirect stdout and stderr to swank_write_string."
+    """Redirect stdout and stderr to swank_write_string."""
     with io.StringIO() as out:
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -555,7 +555,7 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
 
 
 def get_jedi():
-    "Returns a jedi Script or Interpreter for the active file or repl input."
+    """Returns a jedi Script or Interpreter for the active file or repl input."""
     assert jedi_lock.locked(), "get_jedi() without @jedilock held"
     from .rpc import emacs_position_content_filename
 
