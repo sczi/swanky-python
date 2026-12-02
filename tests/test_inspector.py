@@ -22,6 +22,13 @@ from swanky_python.swank_common import emacs_location, recent_evals, request
 request.module = "__main__"
 
 
+@pytest.fixture(autouse=True)
+def clear_enabled_options():
+    yield
+    for v in inspector.views:
+        v.enabled_options = set()
+
+
 class _AmbiguousBool:
     def __bool__(self):
         raise ValueError("ambiguous truth value")
@@ -133,6 +140,87 @@ def test_view_options():
     assert ["p", "private (starts with _)", False] in options
     set_filter_options(["p"])
     assert ["p", "private (starts with _)", True] in inspector_view_options()
+
+
+def enabled_options():
+    return {key for key, _, enabled in inspector_view_options() if enabled}
+
+
+def test_options_are_remembered_per_view(variables_module):
+    inspect_object(INSPECT_GLOBALS)
+    set_filter_options(["m"])
+    set_inspector_view("Raw")
+    assert "m" in [key for key, _, _ in inspector_view_options()]
+    assert enabled_options() == set()
+    set_filter_options(["p"])
+    set_inspector_view("Variables")
+    assert enabled_options() == {"m"}
+    assert shown_variables() == ["x", "module"]
+    reset_inspector()
+    inspect_object(object())
+    assert enabled_options() == {"p"}
+
+
+def test_redefined_view_keeps_enabled_options():
+    def define():
+        @view(Thing, "Redefined", options={"x": "an option"})
+        def redefined_view(thing, options):
+            yield f"enabled: {sorted(options)}"
+
+    define()
+    try:
+        reset_inspector()
+        inspect_object(Thing())
+        set_inspector_view("Redefined")
+        set_filter_options(["x"])
+        define()
+        assert "enabled: ['x']" in inspector_reinspect()["content"][0]
+    finally:
+        redefined = next(v for v in inspector.views if v.name == "Redefined")
+        inspector.views.remove(redefined)
+        del inspector.views_by_key[redefined.key()]
+
+
+@pytest.fixture
+def variables_module(monkeypatch):
+    """The current module, with a variable of each kind."""
+    module = ModuleType("variables_module")
+    vars(module).clear()
+    vars(module).update(x=1, _=2, __dunder__=3, __dunder_function__=len, function=len,
+                        cls=int, callable=partial(len), module=sys)
+    monkeypatch.setitem(sys.modules, "variables_module", module)
+    monkeypatch.setattr(request, "module", "variables_module")
+    reset_inspector()
+    return module
+
+
+def shown_variables():
+    return [part.removesuffix(" = ") for part in inspector.inspector_state.content
+            if isinstance(part, str) and part.endswith(" = ")]
+
+
+@pytest.mark.parametrize("options, shown", [
+    ("", ["x"]),
+    ("d", ["x", "__dunder__"]),
+    ("f", ["x", "function"]),
+    ("c", ["x", "cls"]),
+    ("C", ["x", "callable"]),
+    ("m", ["x", "module"]),
+    ("dfcCm", ["x", "__dunder__", "__dunder_function__", "function", "cls", "callable",
+               "module"])])
+def test_global_variables_options(variables_module, options, shown):
+    inspect_object(INSPECT_GLOBALS)
+    assert [key for key, _, enabled in inspector_view_options() if not enabled] == list("dfcCm")
+    set_filter_options(list(options))
+    assert shown_variables() == shown
+
+
+def test_global_variables_stay_on_module(variables_module, monkeypatch):
+    inspect_object(INSPECT_GLOBALS)
+    monkeypatch.setattr(request, "module", "__main__")
+    variables_module.y = 2
+    set_filter_options([])
+    assert shown_variables() == ["x", "y"]
 
 
 def test_view_source():

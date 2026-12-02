@@ -30,6 +30,7 @@ class View:
     options: dict[str, str] = field(default_factory=dict)
     when: Optional[Callable] = None
     forward: Optional[str] = None  # name of the view to show of the object func returns
+    enabled_options: set[str] = field(default_factory=set)
 
     def applies(self, obj):
         try:
@@ -52,10 +53,10 @@ class View:
                 return v.resolve(target)
         raise LookupError(f"{type_name(target)} has no {self.forward} view")
 
-    def parts(self, obj, options):
+    def parts(self, obj):
         """Iterate over the parts of this view of obj."""
         if 'options' in signature(self.func).parameters:
-            return self.func(obj, options=options) or ()
+            return self.func(obj, options=self.enabled_options) or ()
         return self.func(obj) or ()
 
     def key(self):
@@ -67,12 +68,14 @@ views_by_key: dict[tuple, View] = {}  # the same views, to find the one to repla
 
 
 def add_view(new: View):
-    """Add a view, replacing any previous view with the same type and name.
+    """Add a view, replacing any previous view with the same type and name, but
+    keeping its enabled options.
     Like `add-hook` in Emacs: views are ordered by depth, and when depths are
     equal the new view goes after the old ones if depth > 0, and before otherwise."""
     key = new.key()
-    if key in views_by_key:
-        views.remove(views_by_key[key])
+    if old := views_by_key.get(key):
+        new.enabled_options = old.enabled_options
+        views.remove(old)
     views_by_key[key] = new
     insert = bisect_right if new.depth > 0 else bisect_left
     views.insert(insert(views, new.depth, key=lambda v: v.depth), new)
@@ -165,7 +168,6 @@ class InspectorState:
     next: Optional["InspectorState"] = None
     parts: list[Any] = field(default_factory=list)
     content: list[Any] = field(default_factory=list)
-    options: set[str] = field(default_factory=set)
     actions: list[Callable] = field(default_factory=list)
     explanation: str = ""  # by an LLM, kept until explicitly reinspected
 
@@ -224,7 +226,7 @@ class InspectorState:
             target_view, object = view.resolve(self.object)
             if isinstance(object, Sized):
                 self.content.append(f"len: {len(object)}\n")
-            for part in target_view.parts(object, self.options):
+            for part in target_view.parts(object):
                 self.add_part(part)
         except Exception as e:
             if debug:
@@ -266,7 +268,7 @@ def inspect_object(object):
         object = GlobalVariables()
     prev = inspector_state
     if prev:
-        inspector_state = InspectorState(object, prev.view, previous=prev, options=prev.options)
+        inspector_state = InspectorState(object, prev.view, previous=prev)
     else:
         inspector_state = InspectorState(object)
 
@@ -280,9 +282,18 @@ def inspect_object(object):
     return inspector_state.to_elisp()
 
 
+def options_view():
+    """The view whose options apply, after following forwards, or None if that fails."""
+    try:
+        return inspector_state.current_view().resolve(inspector_state.object)[0]
+    except Exception:
+        return None  # the inspector already shows the error
+
+
 @defslimefun
 def set_filter_options(options):
-    inspector_state.options = set(options)
+    if view := options_view():
+        view.enabled_options = set(options)
     return inspector_state.to_elisp()
 
 
@@ -314,12 +325,9 @@ def set_explanation(state_id, text):
 @defslimefun
 def inspector_view_options():
     """List of (key, description, enabled?) for the options of the current view."""
-    try:
-        view, _ = inspector_state.current_view().resolve(inspector_state.object)
-    except Exception:
-        return []  # the inspector already shows the error
-    return [[key, description, key in inspector_state.options]
-            for key, description in view.options.items()]
+    view = options_view()
+    return [[key, description, key in view.enabled_options]
+            for key, description in view.options.items()] if view else []
 
 
 @defslimefun
