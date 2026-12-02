@@ -6,7 +6,7 @@ from types import ModuleType
 import pytest
 
 from swanky_python.swank import (eval_and_grab_output, eval_region,
-                                 load_file)
+                                 eval_regions, load_file)
 from swanky_python.swank_common import (get_last_result, python_eval,
                                         recent_evals, request)
 
@@ -87,6 +87,22 @@ def test_eval_region_in_file(tmp_path):
     eval_region("    def region_fn():\n        return 1\n", str(file), 2)
     code = python_eval("region_fn").__code__
     assert (code.co_filename, code.co_firstlineno) == (str(file), 2)
+
+
+def test_eval_regions(tmp_path):
+    file = str(tmp_path / "mod.py")
+    regions = [["REGION_X = 1", 1], ["def regions_fn(x=REGION_X):\n    return x", 4]]
+    eval_regions(regions, file)
+    assert python_eval("regions_fn()") == 1
+    code = python_eval("regions_fn").__code__
+    assert (code.co_filename, code.co_firstlineno) == (file, 4)
+
+
+def test_eval_regions_stops_at_error(tmp_path):
+    with pytest.raises(ZeroDivisionError):
+        eval_regions([["1 / 0", 1], ["after_error = 1", 2]], str(tmp_path / "mod.py"))
+    with pytest.raises(NameError):
+        python_eval("after_error")
 
 
 def test_eval_region_without_file():

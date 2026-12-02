@@ -96,6 +96,19 @@ redefining is harmless but re-running an assignment could reset state."
             (concat "autoconfirm:" (slime-py-find-buffer-package)))))
      ,@body))
 
+(defun slime-py--opencode-eval-statements (statements)
+  "Evaluate STATEMENTS of the current file in order, in a single request.
+Separate requests would run concurrently, in different threads."
+  (when statements
+    (slime-eval-with-transcript
+     `(swank:eval-regions
+       ',(mapcar (lambda (node)
+                   (pcase-let ((`(,beg . ,end) (slime-py--node-region node)))
+                     (list (buffer-substring-no-properties beg end)
+                           (line-number-at-pos beg t))))
+                 statements)
+       ,(buffer-file-name)))))
+
 (defun slime-py--opencode-reeval-python-file (file ranges)
   "Re-evaluate Python FILE regions edited by opencode.
 RANGES is from `opencode-file-edited-functions'.  If RANGES is nil,
@@ -108,9 +121,8 @@ compile and load the whole file."
          (lambda ()
            (slime-py--run-with-autoconfirm
              (if ranges
-                 (dolist (node (slime-py--opencode-edited-statements ranges))
-                   (pcase-let ((`(,beg . ,end) (slime-py--node-region node)))
-                     (slime-py--eval-region beg end)))
+                 (slime-py--opencode-eval-statements
+                  (slime-py--opencode-edited-statements ranges))
                (slime-compile-and-load-file)))))
       (error
        (message "Error re-evaluating %s after opencode edit: %s"

@@ -214,6 +214,15 @@ def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
 
 
 @defslimefun
+def eval_regions(regions, filename):
+    """Eval each (string, line) region of `filename` in order, as later ones can
+    depend on earlier ones. Stops at the first error, like loading a file."""
+    for string, line in regions:
+        result = eval_region(string, filename, line)
+    return result
+
+
+@defslimefun
 def compile_file_for_emacs(filename, load=False):
     return [Symbol(':compilation-result'), None, True, 0, load, filename]
 
