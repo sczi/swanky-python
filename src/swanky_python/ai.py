@@ -156,3 +156,19 @@ Views that already apply to this object: {existing}
 Source of {name}:
 {object_source(cls, name)}
 """
+
+
+@defslimefun
+def inspector_question_prompt(question):
+    """Return prompt and context for an AI session answering a question
+    about the inspected object."""
+    obj = inspector.inspector_state.object
+    cls = type(obj)
+    return f"""{question}
+
+The question is about this {cls.__module__}.{cls.__qualname__} instance:
+{repr(obj)}
+
+The instance is stored in __inspected_object__. Use the
+swanky_python_execute_python tool to investigate it in the live Python process.
+"""

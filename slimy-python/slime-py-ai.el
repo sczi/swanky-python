@@ -173,6 +173,21 @@ If called with PREFIX, will prompt for the model and variant to use."
    (lambda (id) `(mcp-server:seed-inspector-context ,id))
    prefix))
 
+(defun slime-py-ai-inspector-question (question &optional prefix)
+  "Create a plan-mode opencode session to answer QUESTION.
+QUESTION is about the object currently being inspected.
+If called with PREFIX, will prompt for the model and variant to use."
+  (interactive
+   (progn
+     (unless (derived-mode-p 'slime-inspector-mode)
+       (user-error "Run this command from a slime inspector buffer"))
+     (list (read-string "Question: ") current-prefix-arg)))
+  (slime-py--opencode-plan-session
+   (format "inspector question: %s" question)
+   (slime-eval `(ai:inspector-question-prompt ,question))
+   (lambda (id) `(mcp-server:seed-inspector-context ,id))
+   prefix))
+
 (defun slime-py-set-repl-to-opencode-session ()
   "Set the repl to the globals used for the current OpenCode session.
 Use slime-repl-pop-package to restore the previous package."

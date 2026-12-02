@@ -277,13 +277,18 @@ has a python one.
 *** AI Commands
 - =slime-py-autodebug=
   When in an exception buffer, this will launch an opencode session that will
-  debug the error and propose a fix. With a prefix argument it will prompt for
-  what model and variant to use.
+  debug the error and propose a fix. The opencode session has access to the full
+  callstack and local variables at the time of the exception through its
+  execute_python tool. With a prefix argument it will prompt for what model and
+  variant to use.
 - =slime-py-ai-inspector-view=
   When in the inspector, this will prompt for a description of a new inspector
   view you'd like, and start a new opencode session to implement the view. The
   opencode session is given relevant context and has access to the inspected
   object with its execute_python tool.
+- =slime-py-ai-inspector-question=
+  When in the inspector, this will prompt for a question about the inspected
+  object, and start a new opencode session to answer it.
 
 ** Remote Development
 :PROPERTIES:

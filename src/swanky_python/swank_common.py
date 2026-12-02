@@ -84,9 +84,9 @@ class Backtrace:
 # mapping of thread id to backtrace info
 backtraces: dict[int, Backtrace] = {}
 
-repr = reprlib.Repr(maxtuple=100, maxlist=100, maxarray=100,
-                    maxdict=100, maxfrozenset=100, maxdeque=100,
-                    maxstring=500, maxlong=100, maxother=1000,
+repr = reprlib.Repr(maxlevel=3, maxtuple=10, maxlist=10, maxarray=10,
+                    maxdict=10, maxset=10, maxfrozenset=10, maxdeque=10,
+                    maxstring=200, maxlong=100, maxother=500,
                     indent=2).repr
 
 
