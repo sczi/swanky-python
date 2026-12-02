@@ -10,6 +10,12 @@ information available at runtime than is available to traditional tools based on
 static analysis of source code. For example, objects can have different
 graphical and interactive [[inspector][inspector views]], inspired by [[https://gtoolkit.com/][Glamorous Toolkit]].
 
+We also aim to [[#integrated-ai][integrate AI into the development environment]]. Partly through
+providing tools to LLMs, like a persistent repl inside your application, that
+hot reloads after LLM edits. But the main goal of our AI integrations is to
+accelerate human understanding, for example by answering questions about your
+live objects, and generating views for them.
+
 * Installation
 In the long term, this will be packaged for [[https://melpa.org/][MELPA]] and PyPI for easy
 installation, but at present this project is nowhere near stable enough.
@@ -276,17 +282,20 @@ it doesn't need a js interpreter to compose different functions, when it already
 has a python one.
 *** AI Commands
 - =slime-py-autodebug=
+
   When in an exception buffer, this will launch an opencode session that will
   debug the error and propose a fix. The opencode session has access to the full
   callstack and local variables at the time of the exception through its
   execute_python tool. With a prefix argument it will prompt for what model and
   variant to use.
 - =slime-py-ai-inspector-view=
+
   When in the inspector, this will prompt for a description of a new inspector
   view you'd like, and start a new opencode session to implement the view. The
   opencode session is given relevant context and has access to the inspected
   object with its execute_python tool.
 - =slime-py-ai-inspector-question=
+
   When in the inspector, this will prompt for a question about the inspected
   object, and start a new opencode session to answer it.
 
