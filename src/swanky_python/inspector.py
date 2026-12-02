@@ -47,13 +47,17 @@ class View:
 
 
 views: list[View] = []  # sorted by depth
+views_by_key: dict[tuple, View] = {}  # the same views, to find the one to replace
 
 
 def add_view(new: View):
     """Add a view, replacing any previous view with the same type and name.
     Like `add-hook` in Emacs: views are ordered by depth, and when depths are
     equal the new view goes after the old ones if depth > 0, and before otherwise."""
-    views[:] = [v for v in views if v.key() != new.key()]
+    key = new.key()
+    if key in views_by_key:
+        views.remove(views_by_key[key])
+    views_by_key[key] = new
     insert = bisect_right if new.depth > 0 else bisect_left
     views.insert(insert(views, new.depth, key=lambda v: v.depth), new)
 

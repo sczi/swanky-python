@@ -9,7 +9,7 @@ from swanky_python.inspector import (View, add_view, inspect_object,
                                      inspector_view_source, inspector_views,
                                      reset_inspector, set_explanation,
                                      set_filter_options, set_inspector_view,
-                                     view, views)
+                                     view)
 from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_pop,
                                  inspector_reinspect)
@@ -81,17 +81,31 @@ def test_method_view_keeps_method():
     assert list(Thing().method_view()) == ["from method\n"]
 
 
-def test_add_view_depth_ties():
-    class T:
-        pass
-    saved = list(views)
-    try:
-        for name, depth in [("a", 0), ("b", 0), ("c", 10), ("d", 10)]:
-            add_view(View(T, name, lambda obj: (), depth=depth))
-        names = [v.name for v in views if v.type is T]
-        assert names == ["b", "a", "c", "d"]
-    finally:
-        views[:] = saved
+@pytest.fixture
+def no_views(monkeypatch):
+    """Start with no views registered, restoring them after the test."""
+    monkeypatch.setattr(inspector, "views", [])
+    monkeypatch.setattr(inspector, "views_by_key", {})
+
+
+def add_views(type, *names_and_depths):
+    """Add views to type, returning the names of all views in order."""
+    for name, depth in names_and_depths:
+        add_view(View(type, name, lambda obj: (), depth=depth))
+    return [v.name for v in inspector.views]
+
+
+def test_add_view_depth_ties(no_views):
+    assert add_views(Thing, ("a", 0), ("b", 0), ("c", 10), ("d", 10)) == ["b", "a", "c", "d"]
+
+
+def test_add_view_replaces_same_key(no_views):
+    def redefined():
+        return type("Redefined", (), {})
+    add_views(redefined(), ("a", 0), ("b", 10))
+    new = redefined()
+    assert add_views(new, ("a", 20)) == ["b", "a"]
+    assert inspector.views[-1].type is new
 
 
 def test_switching_views_carries_over():
