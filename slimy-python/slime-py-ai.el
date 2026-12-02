@@ -134,14 +134,14 @@ the model and variant to use."
     (user-error "Swanky Python MCP support is not available"))
   (opencode-new-session
    :title title
+   ;; Synchronous, so the session is set up before PROMPT is sent
    :callback (lambda (session)
-               (slime-eval-async (funcall seed-form (alist-get 'id session))
-                 (lambda (_)
-                   (with-current-buffer (opencode-open-session session)
-                     (setq opencode-session-agent (slime-py--opencode-plan-agent))
-                     (when prefix
-                       (opencode-select-model)
-                       (opencode-select-variant))))))
+               (slime-eval (funcall seed-form (alist-get 'id session)))
+               (setq opencode-session-agent (slime-py--opencode-plan-agent))
+               (when prefix
+                 (opencode-select-model)
+                 (when (alist-get 'variants (opencode--current-model))
+                   (opencode-select-variant))))
    :initial-prompt prompt))
 
 (defun slime-py-autodebug (prefix)
