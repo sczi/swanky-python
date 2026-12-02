@@ -14,7 +14,7 @@ from fastmcp.exceptions import ToolError
 from fastmcp.tools.tool import ToolResult
 from pydantic import BaseModel, Field
 
-from . import ai
+from . import ai, inspector
 from .swank_common import (backtraces, defslimefun, python_eval, repr,
                            resolve_object_path)
 
@@ -58,6 +58,12 @@ def seed_autodebug_context(session_id, thread_id):
     globals = _globals_for_session(session_id)
     globals['frame_locals'] = [frame.f_locals for frame in frames]
     globals['frame_source'] = lambda id: ai.frame_source(frames[id])
+
+
+@defslimefun
+def seed_inspector_context(session_id):
+    """Seed `session_id` globals with the inspected object."""
+    _globals_for_session(session_id)['__inspected_object__'] = inspector.inspector_state.object
 
 
 def _session_id(ctx: Context) -> str | None:

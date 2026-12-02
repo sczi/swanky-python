@@ -124,6 +124,25 @@ compile and load the whole file."
                 opencode-session-agents)
       (user-error "No opencode plan agent found")))
 
+(defun slime-py--opencode-plan-session (title prompt seed-form prefix)
+  "Create a plan-mode opencode session titled TITLE with initial PROMPT.
+SEED-FORM is called with the session id and returns a form to evaluate
+in swank to seed the session's python globals.  If PREFIX, prompt for
+the model and variant to use."
+  (unless (slime-py--mcp-server-available-p)
+    (user-error "Swanky Python MCP support is not available"))
+  (opencode-new-session
+   :title title
+   :callback (lambda (session)
+               (slime-eval-async (funcall seed-form (alist-get 'id session))
+                 (lambda (_)
+                   (with-current-buffer (opencode-open-session session)
+                     (setq opencode-session-agent (slime-py--opencode-plan-agent))
+                     (when prefix
+                       (opencode-select-model)
+                       (opencode-select-variant))))))
+   :initial-prompt prompt))
+
 (defun slime-py-autodebug (prefix)
   "Create a plan-mode opencode session to diagnose the current SLDB exception.
 If called with PREFIX, will prompt for the model and variant to use."
@@ -132,22 +151,27 @@ If called with PREFIX, will prompt for the model and variant to use."
     (user-error "Run this command from an SLDB backtrace buffer"))
   (unless (numberp slime-current-thread)
     (user-error "No current SLDB thread"))
-  (unless (slime-py--mcp-server-available-p)
-    (user-error "Swanky Python MCP support is not available"))
-  (let ((thread slime-current-thread)
-        (prompt (slime-eval '(ai:autodebug-prompt))))
-    (opencode-new-session
-     :title (format "debugging %s" (car (string-lines (car sldb-condition))))
-     :callback (lambda (session)
-                 (slime-eval-async `(mcp-server:seed-autodebug-context ,(alist-get 'id session) ,thread)
-                   (lambda (_)
-                     (let ((buffer (opencode-open-session session)))
-                       (with-current-buffer buffer
-                         (setq opencode-session-agent (slime-py--opencode-plan-agent))
-                         (when prefix
-                           (opencode-select-model)
-                           (opencode-select-variant)))))))
-     :initial-prompt prompt)))
+  (let ((thread slime-current-thread))
+    (slime-py--opencode-plan-session
+     (format "debugging %s" (car (string-lines (car sldb-condition))))
+     (slime-eval '(ai:autodebug-prompt))
+     (lambda (id) `(mcp-server:seed-autodebug-context ,id ,thread))
+     prefix)))
+
+(defun slime-py-ai-inspector-view (description &optional prefix)
+  "Create a plan-mode opencode session to write an inspector view.
+DESCRIPTION describes the view wanted for the inspected object.
+If called with PREFIX, will prompt for the model and variant to use."
+  (interactive
+   (progn
+     (unless (derived-mode-p 'slime-inspector-mode)
+       (user-error "Run this command from a slime inspector buffer"))
+     (list (read-string "Describe the view: ") current-prefix-arg)))
+  (slime-py--opencode-plan-session
+   (format "inspector view: %s" description)
+   (slime-eval `(ai:inspector-view-prompt ,description))
+   (lambda (id) `(mcp-server:seed-inspector-context ,id))
+   prefix))
 
 (defun slime-py-set-repl-to-opencode-session ()
   "Set the repl to the globals used for the current OpenCode session.

@@ -2,7 +2,7 @@ import inspect
 import json
 import linecache
 
-from . import debugger
+from . import debugger, inspector
 from .swank_common import (backtraces, defslimefun, get_repl_source, repr,
                            request, safe_signature)
 
@@ -125,4 +125,34 @@ Stack frames with function arguments:
 ```text stack
 {_format_frames(frames)}
 ```
+"""
+
+
+@defslimefun
+def inspector_view_prompt(description):
+    """Return prompt and context for an AI session planning an inspector view
+    of the inspected object."""
+    obj = inspector.inspector_state.object
+    cls = type(obj)
+    name = f"{cls.__module__}.{cls.__qualname__}"
+    existing = ", ".join(v.name for v in inspector.object_views(obj))
+    return f"""Plan a new inspector view for instances of {cls.__qualname__}: {description}
+
+The inspected instance is stored in __inspected_object__. Use the
+swanky_python_execute_python tool to investigate it in the live Python process,
+and to try out the view function on it, e.g. list(view_func(__inspected_object__)).
+
+Views are defined with the `view` decorator from swanky_python:
+```text
+{inspect.getdoc(inspector.view)}
+```
+
+If the class is defined in this project, define the view as a @view("Name")
+method in the class body. Otherwise (builtin or third-party class) define it as a
+@view(Type, "Name") function, and propose where it should live.
+
+Views that already apply to this object: {existing}
+
+Source of {name}:
+{object_source(cls, name)}
 """

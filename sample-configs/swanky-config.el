@@ -43,6 +43,7 @@ then eval defun (or optionally another function) at mark"
   :n "g o" 'slime-py-inspector-options
   :n "g v" 'slime-py-inspector-views
   :n "g s" 'slime-py-inspector-view-source
+  :n "g n" 'slime-py-ai-inspector-view
   :n "d" 'slime-inspector-describe
   (:leader "m h" slime-py-help-map))
 
