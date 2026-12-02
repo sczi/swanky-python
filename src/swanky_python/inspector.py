@@ -1,7 +1,7 @@
 from bisect import bisect_left, bisect_right
 from collections.abc import Sized
 from dataclasses import dataclass, field
-from functools import partial
+from functools import cached_property, partial
 from inspect import isclass, ismodule, isroutine, signature
 from typing import Any, Callable, Optional
 
@@ -33,27 +33,6 @@ class View:
     when: Optional[Callable] = None
     forward: Optional[str] = None  # name of the view to show of the object func returns
     enabled_options: set[str] = field(default_factory=set)
-
-    def applies(self, obj):
-        try:
-            if not (isinstance(obj, self.type) and (self.when is None or self.when(obj))):
-                return False
-        except Exception:
-            return False
-        try:
-            return self.forward is None or self.func(obj) is not None
-        except Exception:
-            return True  # keep a broken view listed; rendering it will show the error
-
-    def resolve(self, obj):
-        """The (view, object) to render for this view of obj, after following any forwards."""
-        if self.forward is None:
-            return self, obj
-        target = self.func(obj)
-        for v in object_views(target):
-            if v.name == self.forward:
-                return v.resolve(target)
-        raise LookupError(f"{type_name(target)} has no {self.forward} view")
 
     def parts(self, obj):
         """Iterate over the parts of this view of obj."""
@@ -124,12 +103,54 @@ def view(type_or_name, name=None, *, depth=0, options=None, when=None, forward=N
     return decorator
 
 
+@dataclass(eq=False)
+class AppliedView:
+    """A view of a particular object, remembering the object it forwards to."""
+    view: View
+    obj: Any
+
+    @property
+    def name(self):
+        return self.view.name
+
+    @cached_property
+    def target(self):
+        """The object the view forwards to."""
+        return self.view.func(self.obj)
+
+    def applies(self):
+        view, obj = self.view, self.obj
+        try:
+            if not (isinstance(obj, view.type) and (view.when is None or view.when(obj))):
+                return False
+        except Exception:
+            return False
+        try:
+            return view.forward is None or self.target is not None
+        except Exception:
+            return True  # keep a broken view listed; rendering it will show the error
+
+    @cached_property
+    def resolved(self):
+        """The applied view to render for this one, after following any forwards."""
+        forward = self.view.forward
+        if forward is None:
+            return self
+        for v in views:
+            if v.name == forward and (applied := AppliedView(v, self.target)).applies():
+                return applied.resolved
+        raise LookupError(f"{type_name(self.target)} has no {forward} view")
+
+    def parts(self):
+        return self.view.parts(self.obj)
+
+
 def object_views(obj):
-    """The views applicable to obj, in order, without duplicate names."""
+    """The views applied to obj that are applicable, in order, without duplicate names."""
     result = {}
     for v in views:
-        if v.name not in result and v.applies(obj):
-            result[v.name] = v
+        if v.name not in result and (applied := AppliedView(v, obj)).applies():
+            result[v.name] = applied
     return list(result.values())
 
 
@@ -171,21 +192,20 @@ class InspectorState:
     parts: list[Any] = field(default_factory=list)
     content: list[Any] = field(default_factory=list)
     actions: list[Callable] = field(default_factory=list)
-    view_names: list[tuple[str, bool]] = field(default_factory=list)  # (name, current?)
+    views: list[AppliedView] = field(default_factory=list)  # as of the last render
+    current: Optional[AppliedView] = None  # the one of views that is shown
     explanation: str = ""  # by an LLM, kept until explicitly reinspected
 
     @property
     def autorefresh(self):
         return isinstance(self.object, GlobalVariables)
 
-    def views_and_current(self):
-        """The views applicable to the object, and the current one: the preferred view if
-        it is among them, else the first."""
-        views = object_views(self.object)
-        return views, first_true(views, default=views[0], pred=lambda v: v.name == self.view)
-
-    def current_view(self):
-        return self.views_and_current()[1]
+    def update_views(self):
+        """Find the views applicable to the object, and the current one: the preferred
+        view if it is among them, else the first."""
+        self.views = object_views(self.object)
+        self.current = first_true(self.views, default=self.views[0],
+                                  pred=lambda v: v.name == self.view)
 
     def title(self):
         if isinstance(self.object, GlobalVariables):
@@ -225,18 +245,17 @@ class InspectorState:
         """Render the current view, following forwards; if it raises, show the error
         instead, unless debug, then let the exception through to the debugger."""
         self.parts, self.content, self.actions = [self.object], [], []
-        views, view = self.views_and_current()
-        self.view_names = [(v.name, v is view) for v in views]
+        self.update_views()
         try:
-            target_view, object = view.resolve(self.object)
-            if isinstance(object, Sized):
-                self.content.append(f"len: {len(object)}\n")
-            for part in target_view.parts(object):
+            shown = self.current.resolved
+            if isinstance(shown.obj, Sized):
+                self.content.append(f"len: {len(shown.obj)}\n")
+            for part in shown.parts():
                 self.add_part(part)
         except Exception as e:
             if debug:
                 raise
-            self.content.append(f"\nError in {view.name} view: {e!r}\n")
+            self.content.append(f"\nError in {self.current.name} view: {e!r}\n")
             self.add_action("[Open Debugger]", lambda: self.to_elisp(debug=True))
 
     def prepare_range(self, start, end):
@@ -255,9 +274,9 @@ class InspectorState:
     def views_part(self):
         """The names of the views, shown in the title, with actions to switch to them."""
         first_id = len(self.actions)
-        self.actions.extend(partial(set_inspector_view, name) for name, _ in self.view_names)
-        return [Symbol(":views"), [[name, current, id] for id, (name, current)
-                                   in enumerate(self.view_names, first_id)]]
+        self.actions.extend(partial(set_inspector_view, v.name) for v in self.views)
+        return [Symbol(":views"), [[v.name, v is self.current, id]
+                                   for id, v in enumerate(self.views, first_id)]]
 
     def to_elisp(self, debug=False):
         self.prepare_content(debug)
@@ -298,7 +317,7 @@ def inspect_object(object):
 def options_view():
     """The view whose options apply, after following forwards, or None if that fails."""
     try:
-        return inspector_state.current_view().resolve(inspector_state.object)[0]
+        return inspector_state.current.resolved.view
     except Exception:
         return None  # the inspector already shows the error
 
@@ -306,7 +325,9 @@ def options_view():
 @defslimefun
 def set_filter_options(options):
     if view := options_view():
-        view.enabled_options = set(options)
+        # in place, as the set is shared with any redefinition of the view since the last render
+        view.enabled_options.clear()
+        view.enabled_options.update(options)
     return inspector_state.to_elisp()
 
 
@@ -318,8 +339,7 @@ def inspector_call_nth_action(n):
 @defslimefun
 def inspector_views():
     """List of (name, current?) for the views of the inspected object."""
-    views, current = inspector_state.views_and_current()
-    return [[v.name, v is current] for v in views]
+    return [[v.name, v is inspector_state.current] for v in inspector_state.views]
 
 
 @defslimefun
@@ -346,7 +366,7 @@ def inspector_view_options():
 @defslimefun
 def inspector_view_source():
     """Source location of the current view."""
-    return source_location(inspector_state.current_view().func)
+    return source_location(inspector_state.current.view.func)
 
 
 @defslimefun

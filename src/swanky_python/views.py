@@ -7,16 +7,23 @@ from inspect import (getdoc, getmembers, getmembers_static, isbuiltin,
                      ismethod, ismethodwrapper, isroutine)
 
 from .inspector import view
-from .swank_common import format_type, get_result_image, isdunder
+from .swank_common import SwankImage, format_type, get_result_image, isdunder
 
 
 def parents(type):
     return [parent for parent in type.__mro__[1:] if parent != object]
 
 
-@view(object, "Image", depth=-90, when=get_result_image)
+@view(object, "Image", depth=-90, forward="Image")
 def image_view(obj):
-    yield get_result_image(obj)
+    """Forward to the image of obj, so it is only rendered once."""
+    with suppress(Exception):  # hide the view if rendering fails
+        return get_result_image(obj)
+
+
+@view(SwankImage, "Image", depth=-90)
+def swank_image_view(image):
+    yield image
 
 
 @view(int, "Number")

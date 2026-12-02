@@ -17,7 +17,8 @@ from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_ob
 from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_pop,
                                  inspector_reinspect)
-from swanky_python.swank_common import emacs_location, recent_evals, request
+from swanky_python.swank_common import (SwankImage, emacs_location, recent_evals,
+                                        request, result_image_handlers)
 
 request.module = "__main__"
 
@@ -351,6 +352,62 @@ def test_forward_errors(name, error):
     assert f"Error in {name} view" in content[1] and error in content[1]
     assert [Symbol(":action"), "[Open Debugger]", 0] in content
     assert inspector_view_options() == []
+
+
+def use_inspector_menus():
+    """Make the requests of the view and options menus."""
+    inspector_views()
+    inspector_view_options()
+    inspector_view_source()
+
+
+def test_forwards_are_called_once_per_render(no_views):
+    called = []
+
+    def forward(name, result):
+        return lambda obj: called.append(name) or result
+
+    add_view(View(Crate, "Box", forward("crate", Box(5)), forward="Content"))
+    add_view(View(Box, "Content", forward("box", 5), forward="Number"))
+    add_view(View(Box, "Unrelated", forward("unrelated", 5), forward="Number"))
+    add_view(View(int, "Number", lambda n: [f"number {n}"]))
+    reset_inspector()
+    assert "number 5" in inspect_object(Crate(None))["content"][0]
+    use_inspector_menus()
+    assert called == ["crate", "box"]
+
+
+def test_image_is_rendered_once(monkeypatch):
+    rendered = []
+
+    def render(thing):
+        rendered.append(thing)
+        return SwankImage("png", b"1", "plot")
+
+    monkeypatch.setitem(result_image_handlers, Thing, render)
+    reset_inspector()
+    result = inspect_object(Thing())
+    assert current_title_views(result) == ["Image"]
+    assert result["content"][0][-1][0] == Symbol(":image")
+    use_inspector_menus()
+    assert len(rendered) == 1
+
+
+def test_failing_image_is_hidden(monkeypatch):
+    monkeypatch.setitem(result_image_handlers, Thing, lambda thing: 1 / 0)
+    assert "Image" not in view_names(Thing())
+
+
+def test_set_options_of_view_redefined_since_render(no_views):
+    def define():
+        add_view(View(Thing, "Options", lambda thing, options: [f"enabled: {sorted(options)}"],
+                      options={"x": "an option"}))
+
+    define()
+    reset_inspector()
+    inspect_object(Thing())
+    define()
+    assert "enabled: ['x']" in set_filter_options(["x"])["content"][0]
 
 
 def explanation(inspected):
