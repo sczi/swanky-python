@@ -310,6 +310,12 @@ Prefer the letters of NAME, then digits."
    :class transient-column
    :setup-children slime-py--inspector-view-suffixes])
 
+(defun slime-py-inspector-view-source ()
+  "Show the definition of the current inspector view in another window."
+  (interactive)
+  (slime-eval-async '(inspector:inspector-view-source)
+    (lambda (location) (slime-py--goto-location location 'window))))
+
 ;;; Inspector view options
 
 (defclass slime-py--filter-option (transient-switch)
@@ -806,12 +812,15 @@ Open in WHERE or current buffer."
                         `(swank:find-definition-for-thing
                           (swank-common:resolve-name ,name))
                       `(swank:find-definition))
-    (lambda (location)
-      (if location
-          (progn
-            (slime-push-definition-stack)
-            (slime-pop-to-location location where))
-        (message "Definition not found.")))))
+    (lambda (location) (slime-py--goto-location location where))))
+
+(defun slime-py--goto-location (location &optional where)
+  "Push the definition stack and pop to LOCATION in WHERE."
+  (if location
+      (progn
+        (slime-push-definition-stack)
+        (slime-pop-to-location location where))
+    (message "Definition not found.")))
 
 (advice-add 'slime-edit-definition :override 'slime-py-edit-definition)
 

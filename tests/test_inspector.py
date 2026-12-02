@@ -4,12 +4,13 @@ from sexpdata import Symbol
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector
 from swanky_python.inspector import (View, add_view, inspect_object,
-                                     inspector_view_options, inspector_views,
+                                     inspector_view_options,
+                                     inspector_view_source, inspector_views,
                                      reset_inspector, set_filter_options,
                                      set_inspector_view, view, views)
 from swanky_python.server import swank_eval
 from swanky_python.swank import init_inspector
-from swanky_python.swank_common import request
+from swanky_python.swank_common import emacs_location, request
 
 request.module = "__main__"
 
@@ -110,6 +111,16 @@ def test_view_options():
     assert ["p", "private (starts with _)", False] in options
     set_filter_options(["p"])
     assert ["p", "private (starts with _)", True] in inspector_view_options()
+
+
+def test_view_source():
+    reset_inspector()
+    inspect_object(Thing())
+    code = early_view.__code__
+    assert inspector_view_source() == emacs_location(code.co_filename, code.co_firstlineno)
+    set_inspector_view("Method")
+    code = Thing.method_view.__code__
+    assert inspector_view_source() == emacs_location(code.co_filename, code.co_firstlineno)
 
 
 def test_str_and_repr_views():

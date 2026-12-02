@@ -22,7 +22,7 @@ from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
                            get_result_image, import_module, jedilock,
                            python_eval, repr, request, resolve_name,
-                           safe_signature)
+                           safe_signature, source_location)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -106,18 +106,7 @@ def operator_arglist(name, _module):
 @defslimefun
 def find_definition_for_thing(lookup_result):
     """Returns source location for object."""
-    object, _ = lookup_result
-    try:
-        file = inspect.getsourcefile(object)
-    except TypeError:
-        return None
-
-    if file.startswith('<repl'):
-        line = object.__code__.co_firstlineno
-    else:
-        line = inspect.getsourcelines(object)[1]
-
-    return emacs_location(file, line)
+    return source_location(lookup_result[0])
 
 
 @defslimefun

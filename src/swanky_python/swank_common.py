@@ -554,6 +554,21 @@ def emacs_location(filename, line, col=0, end_line=None, end_col=None):
     return location
 
 
+def source_location(object):
+    """Emacs source location where object is defined, or None."""
+    try:
+        file = inspect.getsourcefile(object)
+    except TypeError:
+        return None
+
+    if file.startswith('<repl'):
+        line = object.__code__.co_firstlineno
+    else:
+        line = inspect.getsourcelines(object)[1]
+
+    return emacs_location(file, line)
+
+
 def get_jedi():
     """Returns a jedi Script or Interpreter for the active file or repl input."""
     assert jedi_lock.locked(), "get_jedi() without @jedilock held"

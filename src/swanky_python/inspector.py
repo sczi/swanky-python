@@ -8,7 +8,7 @@ from sexpdata import Symbol
 
 from . import rpc
 from .swank_common import (SwankImage, defslimefun, isdunder, pydict, repr,
-                           type_name)
+                           source_location, type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -264,6 +264,12 @@ def inspector_view_options():
     """List of (key, description, enabled?) for the options of the current view."""
     return [[key, description, key in inspector_state.options]
             for key, description in inspector_state.current_view().options.items()]
+
+
+@defslimefun
+def inspector_view_source():
+    """Source location of the current view."""
+    return source_location(inspector_state.current_view().func)
 
 
 @defslimefun
