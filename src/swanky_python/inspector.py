@@ -1,7 +1,7 @@
 from bisect import bisect_left, bisect_right
 from collections.abc import Sized
 from dataclasses import dataclass, field
-from inspect import ismodule, signature
+from inspect import isclass, ismodule, isroutine, signature
 from typing import Any, Callable, Optional
 
 from sexpdata import Symbol
@@ -130,14 +130,30 @@ def object_views(obj):
 
 # Inspector state
 
-class GlobalVariables:
-    """Stand-in object to inspect the global variables."""
+VARIABLES_OPTIONS = {"d": "dunder (starts with __)",
+                     "f": "functions",
+                     "c": "classes",
+                     "C": "other callables",
+                     "m": "modules"}
 
-    @view("Variables", depth=-95)
-    def variables_view(self):
-        globals, _ = pydict()
-        for key, value in globals.items():
-            if not (isdunder(key) or callable(value) or ismodule(value) or key == '_'):
+
+class GlobalVariables:
+    """Stand-in object to inspect the global variables of the current module."""
+
+    def __init__(self):
+        # Looked up once, as later requests can come from buffers of other modules.
+        self.globals, _ = pydict()
+
+    @view("Variables", depth=-95, options=VARIABLES_OPTIONS)
+    def variables_view(self, options):
+        for key, value in self.globals.items():
+            if not (key == '_'
+                    or ('d' not in options and isdunder(key))
+                    or ('f' not in options and isroutine(value))
+                    or ('c' not in options and isclass(value))
+                    or ('C' not in options and callable(value)
+                        and not isroutine(value) and not isclass(value))
+                    or ('m' not in options and ismodule(value))):
                 yield key, value
 
 

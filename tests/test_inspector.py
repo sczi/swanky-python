@@ -1,10 +1,14 @@
+import sys
+from functools import partial
+from types import ModuleType
+
 import pytest
 from sexpdata import Symbol
 
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector
 from swanky_python.ai import inspector_question_prompt
-from swanky_python.inspector import (View, add_view, inspect_object,
+from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_object,
                                      inspector_view_options,
                                      inspector_view_source, inspector_views,
                                      reset_inspector, set_explanation,
