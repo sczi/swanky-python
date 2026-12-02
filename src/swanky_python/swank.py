@@ -129,12 +129,6 @@ def inspect_presentation(id, reset):
 
 
 @defslimefun
-def inspector_toggle_verbose():
-    inspector.inspector_state.is_verbose = not inspector.inspector_state.is_verbose
-    return inspector.inspector_state.to_elisp()
-
-
-@defslimefun
 def inspect_nth_part(part):
     return inspect_object(inspector.inspector_state.parts[part])
 

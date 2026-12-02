@@ -1,3 +1,6 @@
+from swanky_python import view
+
+
 class Grid:
     def __init__(self, string):
         self.grid = {}
@@ -8,13 +11,18 @@ class Grid:
                 self.grid[i, j] = char
                 self.cols = max(j + 1, self.cols)
 
-    def __swank_inspect__(self, inspector_state):
-        output = ""
+    @view("Grid")
+    def grid_view(self):
+        yield f"{self.rows}x{self.cols} grid:\n\n"
         for i in range(self.rows):
-            for j in range(self.cols):
-                output += self.grid.get((i, j), " ")
-            output += "\n"
-        inspector_state.content = [f"{self.rows}x{self.cols} grid:\n\n", output]
+            yield "".join(self.grid.get((i, j), " ") for j in range(self.cols)) + "\n"
+
+
+@view(Grid, "Cells", depth=10, options={"e": "include empty cells"})
+def cells_view(grid, options):
+    for (i, j), char in grid.grid.items():
+        if char.strip() or 'e' in options:
+            yield f"{i},{j}", char
 
 
 g = Grid("""\

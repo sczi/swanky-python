@@ -59,9 +59,7 @@ try:
         img.thumbnail((MAX_IMAGE_SIZE, MAX_IMAGE_SIZE))
         buffer = io.BytesIO()
         img.save(buffer, format=fmt)
-        return {'type': fmt,
-                'data': buffer.getvalue(),
-                'string': "PIL"}
+        return SwankImage(fmt, buffer.getvalue(), "PIL")
 
     result_image_handlers[PIL.Image.Image] = display_pil_image
 except ImportError:

@@ -7,8 +7,8 @@ process without needing to restart your program and lose state on changes,
 allowing you to immediately inspect the results of code you write. We can also
 provide more advanced tooling based on runtime introspection, as we have more
 information available at runtime than is available to traditional tools based on
-static analysis of source code, chiefly we have the actual values of variables
-rather than just their types.
+static analysis of source code. For example, objects can have different
+graphical and interactive [[inspector][inspector views]], inspired by [[https://gtoolkit.com/][Glamorous Toolkit]].
 
 * Installation
 In the long term, this will be packaged for [[https://melpa.org/][MELPA]] and PyPI for easy
@@ -99,14 +99,19 @@ click menu for presentations of different kinds of objects.
 
 [[https://github.com/user-attachments/assets/19dd5fa8-72a0-415a-b679-266014e19bc3][presentations]]
 ** Inspector
+:PROPERTIES:
+:CUSTOM_ID: inspector
+:END:
 Any presentation can be opened in the inspector, which for most objects will
-show their attributes, although you can write [[file:tests/custom_inspector.py][custom inspector displays]] for
-your classes. =slime-py-inspector-filter= will bring up a transient menu where you
-can toggle the display of different attribute types like dunder and private
-ones. A useful shortcut is =slime-py-inspect-last-result= which will open the
-inspector on the last evaluation result. =slime-py-whos= will open an inspector
-view of all global variables similar to IPython's =%whos= command, and will
-refresh it after every evaluation. =slime-inspector-describe= will open the
+show their attributes, although you can write [[file:tests/custom_inspector.py][custom inspector displays]] for your
+classes. Each object can have multiple possible "views" in the inspector, which
+you can select with =slime-py-inspector-views=. =slime-py-inspector-options= will
+bring up a transient menu where you can toggle options for a view, for example
+in the "Raw" view it toggles the display of attributes of different kinds like
+dunder and private. A useful shortcut is =slime-py-inspect-last-result= which will
+open the inspector on the last evaluation result. =slime-py-whos= will open an
+inspector view of all global variables similar to IPython's =%whos= command, and
+will refresh it after every evaluation. =slime-inspector-describe= will open the
 =slime-help= page for the currently inspected object.
 
 [[https://github.com/user-attachments/assets/bead88c7-9462-4695-86b5-23b7b65b3d4d][inspector]]
@@ -182,7 +187,7 @@ video the file object is closed by the time we inspect it.
 ** Debugging
 At present there's no full debugger. The options for debugging are the repl and
 backtrace buffer, the trace, thread, and async views, improved print debugging
-with =pp= (print presentation), and the [[#10142bd2-0b23-479d-9d5b-d557f12c2a21][integrated AI]]. You can load tracebacks
+with =pp= (print presentation), and the [[#integrated-ai][integrated AI]]. You can load tracebacks
 saved with [[https://github.com/cocolato/pydumpling][pydumpling]] into the interactive backtrace viewer with
 ~slime-py-load-pydumpling~
 
@@ -240,7 +245,7 @@ the evalution request.
 [[https://github.com/user-attachments/assets/2aaea701-7231-4d97-a765-382e94949850][autoimport]]
 ** Integrated AI
 :PROPERTIES:
-:CUSTOM_ID: 10142bd2-0b23-479d-9d5b-d557f12c2a21
+:CUSTOM_ID: integrated-ai
 :END:
 If the python package is installed with the =[all]= or =[ai]= optional dependencies,
 then swanky python will start an MCP server that currently contains one tool,
@@ -277,9 +282,9 @@ has a python one.
 
 ** Remote Development
 :PROPERTIES:
-:CUSTOM_ID: f25c24f5-1d09-44a7-a97b-00128654b23c
+:CUSTOM_ID: remote-development
 :END:
-Set [[#e85974a9-289d-4f80-8b00-5bc7b3000fdc][~/.slime-secret]], add =slime-tramp= to =slime-contribs=, and add to your config:
+Set [[#slime-secret][~/.slime-secret]], add =slime-tramp= to =slime-contribs=, and add to your config:
 #+begin_src elisp
 (add-to-list 'slime-filename-translations
              (slime-create-filename-translator
@@ -331,8 +336,8 @@ Python objects can be displayed graphically in the REPL. By default we have
 handlers for matplotlib and PIL to display their plots and images. You can add
 handlers to graphically display your own types with
 =swanky_python.result_image_handlers=. This will also show the objects graphically
-when returned from org babel blocks, or inspected in verbose mode. Pull requests
-are welcome to add handlers for types of common Python libraries.
+when returned from org babel blocks, and in the inspector's Image view. Pull
+requests are welcome to add handlers for types of common Python libraries.
 
 [[file:screenshots/repl_plot.png]]
 ** Org Babel
@@ -387,7 +392,7 @@ _thread, port_number = swanky_python.start()
 * Security
 ** ~/.slime-secret
 :PROPERTIES:
-:CUSTOM_ID: e85974a9-289d-4f80-8b00-5bc7b3000fdc
+:CUSTOM_ID: slime-secret
 :END:
 When the swanky python backend listens for a connection on TCP, the first
 message it receives needs to contain the contents of =~/.slime-secret=
@@ -421,7 +426,7 @@ information from emacs, I consider it a security issue so please let me know.
 ** Sandboxed development
 A way swanky python can improve your security is by making it easier to develop
 inside a container and have your python environment fully sandboxed. See the
-section on setting up [[#f25c24f5-1d09-44a7-a97b-00128654b23c][remote development]].
+section on setting up [[#remote-development][remote development]].
 
 * Coexisting with slime for Common Lisp (CL)
 Right now we just clobber the behavior of slime that needs to be different for
@@ -432,12 +437,12 @@ enable different language specific behavior based on the backend implementation
 you're connected to or the language mode of the active buffer, so that different
 language backends for SLIME can coexist within the same emacs process. For now
 though, when you load =slime-py= it just overwrites some parts of slime to behave
-as needed for python rather than for CL. See [[#84a20120-9241-432c-a2ca-84470ae9e56a][Why SLIME?]] for more on why I
+as needed for python rather than for CL. See [[#why-slime][Why SLIME?]] for more on why I
 decided to build on top of slime rather than forking it.
 
 * Why SLIME?
 :PROPERTIES:
-:CUSTOM_ID: 84a20120-9241-432c-a2ca-84470ae9e56a
+:CUSTOM_ID: why-slime
 :END:
 In its beginning, although developed for CL, SLIME was seen with the potential
 to support multiple languages, and basic proof-of-concept backends were written

@@ -1,16 +1,14 @@
-from collections.abc import Mapping, Sequence, Sized
-from contextlib import suppress
+from bisect import bisect_left, bisect_right
+from collections.abc import Sized
 from dataclasses import dataclass, field
-from datetime import datetime
-from inspect import (getdoc, getmembers, getmembers_static, isbuiltin,
-                     ismethod, ismethodwrapper, ismodule, isroutine)
-from typing import Any, Optional
+from inspect import ismodule, signature
+from typing import Any, Callable, Optional
 
 from sexpdata import Symbol
 
 from . import rpc
-from .swank_common import (defslimefun, format_type, get_result_image,
-                           isdunder, pydict, repr, safe_str, type_name)
+from .swank_common import (SwankImage, defslimefun, isdunder, pydict, repr,
+                           type_name)
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -21,119 +19,159 @@ def is_inspect_globals(value):
     return type(value) is str and value == INSPECT_GLOBALS
 
 
+# Views
+
+@dataclass
+class View:
+    type: type
+    name: str
+    func: Callable
+    depth: int = 0
+    options: dict[str, str] = field(default_factory=dict)
+    when: Optional[Callable] = None
+
+    def applies(self, obj):
+        try:
+            return isinstance(obj, self.type) and (self.when is None or bool(self.when(obj)))
+        except Exception:
+            return False
+
+    def parts(self, obj, options):
+        "Iterate over the parts of this view of obj."
+        if 'options' in signature(self.func).parameters:
+            return self.func(obj, options=options) or ()
+        return self.func(obj) or ()
+
+    def key(self):
+        return (getattr(self.type, '__module__', None), self.type.__qualname__, self.name)
+
+
+views: list[View] = []  # sorted by depth
+
+
+def add_view(new: View):
+    """Add a view, replacing any previous view with the same type and name.
+    Like `add-hook` in Emacs: views are ordered by depth, and when depths are
+    equal the new view goes after the old ones if depth > 0, and before otherwise."""
+    views[:] = [v for v in views if v.key() != new.key()]
+    insert = bisect_right if new.depth > 0 else bisect_left
+    views.insert(insert(views, new.depth, key=lambda v: v.depth), new)
+
+
+class _MethodView:
+    "A view defined by decorating a method; registered for the class it is defined in."
+
+    def __init__(self, name, func, kwargs):
+        self.name, self.func, self.kwargs = name, func, kwargs
+
+    def __set_name__(self, owner, attr):
+        add_view(View(owner, self.name, self.func, **self.kwargs))
+        setattr(owner, attr, self.func)
+
+
+def view(type_or_name, name=None, *, depth=0, options=None, when=None):
+    """Decorator defining an inspector view.
+
+    @view(SomeType, "Name") on a function defines a view for instances of
+    SomeType; @view("Name") on a method defines a view for instances of its
+    class. The function takes the object and yields parts of the view:
+    a str is shown as text, a SwankImage as an image, a (label, value) tuple as
+    an inspectable value line, and anything else as an unlabeled value line.
+
+    depth orders the views (between -100 and 100, lower first, see `add-hook`),
+    the first applicable view is shown by default. options maps option keys to
+    descriptions; if given, the function is called with options=set of
+    enabled keys. when is an optional predicate on the object deciding if the
+    view applies."""
+    kwargs = dict(depth=depth, options=options or {}, when=when)
+
+    def decorator(func):
+        if isinstance(type_or_name, str):
+            return _MethodView(type_or_name, func, kwargs)
+        add_view(View(type_or_name, name, func, **kwargs))
+        return func
+
+    return decorator
+
+
+def object_views(obj):
+    "The views applicable to obj, in order, without duplicate names."
+    result = {}
+    for v in views:
+        if v.name not in result and v.applies(obj):
+            result[v.name] = v
+    return list(result.values())
+
+
+# Inspector state
+
+class GlobalVariables:
+    "Stand-in object to inspect the global variables."
+
+    @view("Variables", depth=-95)
+    def variables_view(self):
+        globals, _ = pydict()
+        for key, value in globals.items():
+            if not (isdunder(key) or callable(value) or ismodule(value) or key == '_'):
+                yield key, value
+
+
 @dataclass
 class InspectorState:
     object: Any
-    is_verbose: bool
+    view: Optional[str] = None  # name of the preferred view
     previous: Optional["InspectorState"] = None
     next: Optional["InspectorState"] = None
     parts: list[Any] = field(default_factory=list)
-    actions: list[Any] = field(default_factory=list)
-    metadata: dict[Any, Any] = field(default_factory=dict)
     content: list[Any] = field(default_factory=list)
     options: set[str] = field(default_factory=set)
-    autorefresh: bool = False
 
-    def __post_init__(self):
-        if is_inspect_globals(self.object):
-            self.autorefresh = True
+    @property
+    def autorefresh(self):
+        return isinstance(self.object, GlobalVariables)
+
+    def current_view(self):
+        "The preferred view if it applies to the object, else the first applicable one."
+        object_views_ = object_views(self.object)
+        for v in object_views_:
+            if v.name == self.view:
+                return v
+        return object_views_[0]
+
+    def title(self):
+        if isinstance(self.object, GlobalVariables):
+            return "Global Variables"
+        name = type(self.object).__name__
+        return f"{'an' if name[0].lower() in 'aeiou' else 'a'} {name}"
 
     def label_value_line(self, label, value, as_string=False):
         id = len(self.parts)
 
-        if id == 1:
+        if id == 1 and self.content:
             self.content.append('\n')
         self.parts.append(value)
         self.content.extend([f"{label} = " if label != "" else "",
                              [Symbol(":value"), str(value) if as_string else repr(value), id],
                              "\n"])
 
-    def prepare_title(self):
-        if is_inspect_globals(self.object):
-            return "Global Variables"
-        elif self.is_verbose:
-            return safe_str(self.object)
+    def add_part(self, part):
+        if isinstance(part, str):
+            self.content.append(part)
+        elif isinstance(part, SwankImage):
+            self.content.append([Symbol(':image'), *part.to_emacs()])
+        elif isinstance(part, tuple):
+            self.label_value_line(*part)
         else:
-            return f"type: {type(self.object)}, id: {hex(id(self.object))}"
-
-    def prepare_object(self, obj):
-        "Prepare self.content for obj."
-        obj_parents = parents(type(obj))
-        if self.is_verbose and obj_parents:
-            self.content.append(f"parents: {', '.join(map(format_type, obj_parents))}\n")
-
-        if 'D' in self.options:
-            if doc := getdoc(self.object):
-                self.content.append(doc + '\n\n')
-
-        def filter_members(attr):
-            return (('m' in self.options or not ismethod(attr))
-                    and ('b' in self.options or not isbuiltin(attr))
-                    and ('w' in self.options or not ismethodwrapper(attr)))
-
-        try:
-            attrs = getmembers(obj, filter_members)
-        except Exception:
-            attrs = getmembers_static(obj, filter_members)
-
-        def isprivate(name):
-            return name[0] == '_' and not isdunder(name)
-
-        attrs = filter(lambda attr:
-                       ('d' in self.options or not isdunder(attr[0]))
-                       and ('p' in self.options or not isprivate(attr[0]))
-                       and attr[0] != '__doc__',
-                       attrs)
-
-        for attr in attrs:
-            if 'D' in self.options and isroutine(attr[1]):
-                if doc := getdoc(attr[1]):
-                    self.content.append('\n' + doc + '\n')
-
-            suffix = "()" if isroutine(attr[1]) else ""
-            self.label_value_line(f"{attr[0]}{suffix}: {format_type(type(attr[1]))}", attr[1])
+            self.label_value_line('', part)
 
     def prepare_content(self):
         object = self.object
         self.parts = [object]
-        self.content = [f"type: {type_name(object)}\n"]
+        self.content = []
         if isinstance(object, Sized):
             self.content.append(f"len: {len(object)}\n")
-
-        if is_inspect_globals(object):
-            self.content = []
-            globals, locals = pydict()
-            for key, value in globals.items():
-                if isdunder(key) or callable(value) \
-                   or ismodule(value) or key == '_':
-                    continue
-                self.label_value_line(key, value)
-        elif not self.is_verbose:
-            self.prepare_object(object)
-        elif image := get_result_image(object):
-            self.content.append([Symbol(':image'), *image.to_emacs()])
-        elif isinstance(object, int):
-            self.content.append(f"Value = {object:,} = {object:#_x} = {object:#_o} = {object:#_b}\n")
-            if 0 <= object <= 0x10FFFF:
-                self.label_value_line("chr()", chr(object))
-
-            self.label_value_line("bit_length()", object.bit_length())
-
-            with suppress(OverflowError, ValueError):
-                self.label_value_line("Unix time", datetime.fromtimestamp(object), as_string=True)
-        elif isinstance(object, Mapping):
-            for key, value in object.items():
-                self.label_value_line(key, value)
-        elif isinstance(object, Sequence):
-            for index, value in enumerate(object):
-                self.label_value_line(index, value)
-        elif isinstance(object, set):
-            for value in object:
-                self.label_value_line('', value)
-        elif hasattr(object, '__swank_inspect__'):
-            object.__swank_inspect__(self)
-        else:
-            self.prepare_object(object)
+        for part in self.current_view().parts(object, self.options):
+            self.add_part(part)
 
     def prepare_range(self, start, end):
         parts = self.content[start:end]
@@ -151,7 +189,7 @@ class InspectorState:
     def to_elisp(self):
         self.prepare_content()
         return {
-            "title": self.prepare_title(),
+            "title": self.title(),
             "id": 0,
             "content": self.prepare_range(0, 500),
         }
@@ -165,11 +203,13 @@ def reset_inspector():
 
 def inspect_object(object):
     global inspector_state
+    if is_inspect_globals(object):
+        object = GlobalVariables()
     prev = inspector_state
     if prev:
-        inspector_state = InspectorState(object, prev.is_verbose, previous=prev, options=prev.options)
+        inspector_state = InspectorState(object, prev.view, previous=prev, options=prev.options)
     else:
-        inspector_state = InspectorState(object, True, previous=None)
+        inspector_state = InspectorState(object)
 
     if id(object) not in history_ids:
         inspector_history.append(object)
@@ -181,16 +221,30 @@ def inspect_object(object):
     return inspector_state.to_elisp()
 
 
-def parents(type):
-    return [parent for parent in type.__mro__[1:] if parent != object]
-
-
 @defslimefun
 def set_filter_options(options):
     inspector_state.options = set(options)
-    if 'a' in options:
-        inspector_state.options |= set("pdmbw")
     return inspector_state.to_elisp()
+
+
+@defslimefun
+def inspector_views():
+    "List of (name, current?) for the views of the inspected object."
+    current = inspector_state.current_view()
+    return [[v.name, v is current] for v in object_views(inspector_state.object)]
+
+
+@defslimefun
+def set_inspector_view(name):
+    inspector_state.view = name
+    return inspector_state.to_elisp()
+
+
+@defslimefun
+def inspector_view_options():
+    "List of (key, description, enabled?) for the options of the current view."
+    return [[key, description, key in inspector_state.options]
+            for key, description in inspector_state.current_view().options.items()]
 
 
 @defslimefun

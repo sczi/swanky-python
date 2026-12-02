@@ -268,21 +268,53 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 (advice-add 'slime-show-source-location :around 'slime-py--show-source-location)
 
-(defclass slime-py--filter-option (transient-switch)
-  ((format :initform " %k %d")
-   (argument :initform ""))
-  "Class for boolean inspector options.")
-
-(defun slime-py--set-filter-options ()
-  "Set filter options and refresh inspector."
-  (slime-eval-async `(inspector:set-filter-options ',(transient-args 'slime-py-inspector-transient))
+(defun slime-py--inspector-update (form)
+  "Evaluate FORM, which returns new inspector contents, and show them."
+  (slime-eval-async form
     (let ((point (slime-inspector-position)))
       (lambda (parts)
         (slime-open-inspector parts point)))))
 
-(cl-defmethod transient-init-value :before ((obj slime-py--filter-option))
-  "Set argument to key in OBJ on init."
-  (oset obj argument (oref obj key)))
+;;; Inspector views
+
+(defun slime-py--view-key (name used)
+  "Return a key for view NAME that is not in USED.
+Prefer the letters of NAME, then digits."
+  (cl-loop for char across (concat (downcase name) name "123456789")
+           for key = (string char)
+           when (and (string-match-p "[[:alnum:]]" key)
+                     (not (member key used)))
+           return key))
+
+(defun slime-py--inspector-view-suffixes (_children)
+  "Return a suffix for each view of the inspected object."
+  (let (used)
+    (transient-parse-suffixes
+     'slime-py-inspector-views
+     (cl-loop for (name current) in (slime-eval '(inspector:inspector-views))
+              for key = (slime-py--view-key name used)
+              do (push key used)
+              collect (list key
+                            (propertize name 'face (if current
+                                                       'transient-value
+                                                     'transient-inactive-value))
+                            (let ((name name))
+                              (lambda ()
+                                (interactive)
+                                (slime-py--inspector-update
+                                 `(inspector:set-inspector-view ,name)))))))))
+
+(transient-define-prefix slime-py-inspector-views ()
+  "Select a view of the inspected object."
+  [:description "Views"
+   :class transient-column
+   :setup-children slime-py--inspector-view-suffixes])
+
+;;; Inspector view options
+
+(defclass slime-py--filter-option (transient-switch)
+  ((format :initform " %k %d"))
+  "Class for boolean inspector options.")
 
 (cl-defmethod transient-infix-set :after ((_obj slime-py--filter-option) _value)
   "Set filter options on change."
@@ -295,36 +327,41 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
                   'transient-value
                 'transient-inactive-value)))
 
-(transient-define-infix slime-py-inspector-toggle ()
-  "Toggle display of the given attribute type."
-  :transient 'transient--do-call
-  :class slime-py--filter-option)
+(defun slime-py--set-filter-options ()
+  "Send the options enabled in the transient and refresh inspector."
+  (slime-py--inspector-update
+   `(inspector:set-filter-options ',(transient-args 'slime-py-inspector-options))))
 
-(defun slime-py-inspector-filter ()
-  "Show filter transient menu, set initial options, and refresh the inspector."
-  (interactive)
-  (slime-py-inspector-transient)
-  (slime-py--set-filter-options))
+(defun slime-py--inspector-option-suffixes (_children)
+  "Return a switch for each option of the current view."
+  (transient-parse-suffixes
+   'slime-py-inspector-options
+   (cl-loop for (key description) in (slime-eval '(inspector:inspector-view-options))
+            collect (list key description key
+                          :class 'slime-py--filter-option
+                          :transient 'transient--do-call))))
 
-(transient-define-suffix slime-py--reset-inspector-transient ()
-  "Clear all filter options and refresh inspector."
+(defun slime-py--inspector-option-values (prefix)
+  "Initialize the value of PREFIX to the enabled options of the current view."
+  (oset prefix value
+        (cl-loop for (key _ enabled) in (slime-eval '(inspector:inspector-view-options))
+                 when enabled collect key)))
+
+(transient-define-suffix slime-py--reset-inspector-options ()
+  "Clear all options and refresh inspector."
   :transient 'transient--do-call
   (interactive)
   (transient-reset)
   (slime-py--set-filter-options))
 
-(transient-define-prefix slime-py-inspector-transient ()
-  "Open transient menu to hide or show different types of attributes in the inspector."
-  [("p" "private (starts with _)" slime-py-inspector-toggle)
-   ("d" "dunder (starts with __)" slime-py-inspector-toggle)
-   ("D" "doc strings" slime-py-inspector-toggle)
-   ("m" "user-defined methods" slime-py-inspector-toggle)
-   ("b" "built-in methods" slime-py-inspector-toggle)
-   ("w" "method-wrapper methods" slime-py-inspector-toggle)
-   ("a" "show all" slime-py-inspector-toggle)
-   ("r" "reset" slime-py--reset-inspector-transient)
-   ("v" "toggle verbose" slime-inspector-toggle-verbose :transient transient--do-call)
-   ("q" "quit" transient-save-and-exit)])
+(transient-define-prefix slime-py-inspector-options ()
+  "Toggle the options of the current inspector view."
+  :init-value #'slime-py--inspector-option-values
+  [:description "Options"
+   :class transient-column
+   :setup-children slime-py--inspector-option-suffixes]
+  [("r" "reset" slime-py--reset-inspector-options)
+   ("q" "quit" transient-quit-one)])
 
 (defun slime-py-inspect-last-result ()
   "Inspect the last evaluation result."

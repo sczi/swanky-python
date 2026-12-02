@@ -40,7 +40,8 @@ then eval defun (or optionally another function) at mark"
 
  (:map slime-inspector-mode-map
   :n "g r" 'slime-inspector-reinspect
-  :n "g f" 'slime-py-inspector-filter
+  :n "g o" 'slime-py-inspector-options
+  :n "g v" 'slime-py-inspector-views
   :n "d" 'slime-inspector-describe
   (:leader "m h" slime-py-help-map))
 

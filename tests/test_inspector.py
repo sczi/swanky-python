@@ -1,7 +1,11 @@
-from swanky_python.inspector import inspect_object, reset_inspector
+import swanky_python.views  # noqa: F401  registers the built-in views
+from swanky_python import inspector
+from swanky_python.inspector import (View, add_view, inspect_object,
+                                     inspector_view_options, inspector_views,
+                                     reset_inspector, set_filter_options,
+                                     set_inspector_view, view, views)
 from swanky_python.swank import init_inspector
 from swanky_python.swank_common import request
-
 
 request.module = "__main__"
 
@@ -20,10 +24,85 @@ def test_inspect_object_handles_ambiguous_eq():
     reset_inspector()
     result = inspect_object(AmbiguousEq())
     assert isinstance(result, dict)
-    assert "title" in result
+    assert result["title"] == "an AmbiguousEq"
 
 
 def test_init_inspector_with_definition():
     reset_inspector()
     result = init_inspector(None, "swanky_python.inspector.inspect_object")
-    assert "inspect_object" in result["title"]
+    assert result["title"] == "a function"
+    assert inspector.inspector_state.object is inspect_object
+
+
+def view_names(obj):
+    reset_inspector()
+    inspect_object(obj)
+    return [name for name, _current in inspector_views()]
+
+
+class Thing:
+    @view("Method")
+    def method_view(self):
+        yield "from method\n"
+
+
+@view(Thing, "Late", depth=50)
+def late_view(thing):
+    yield "late\n"
+
+
+@view(Thing, "Early", depth=-50)
+def early_view(thing):
+    yield "early\n"
+
+
+@view(Thing, "Never", when=lambda thing: False)
+def never_view(thing):
+    yield "never\n"
+
+
+def test_view_order():
+    assert view_names(Thing()) == ["Early", "Method", "Late", "Raw"]
+    assert view_names(5) == ["Number", "Raw"]
+    assert view_names([1, 2]) == ["Elements", "Raw"]
+
+
+def test_method_view_keeps_method():
+    assert Thing().method_view is not None
+    assert list(Thing().method_view()) == ["from method\n"]
+
+
+def test_add_view_depth_ties():
+    class T:
+        pass
+    saved = list(views)
+    try:
+        for name, depth in [("a", 0), ("b", 0), ("c", 10), ("d", 10)]:
+            add_view(View(T, name, lambda obj: (), depth=depth))
+        names = [v.name for v in views if v.type is T]
+        assert names == ["b", "a", "c", "d"]
+    finally:
+        views[:] = saved
+
+
+def test_switching_views_carries_over():
+    reset_inspector()
+    content = inspect_object(Thing())["content"][0]
+    assert "early\n" in content
+    assert "late\n" in set_inspector_view("Late")["content"][0]
+    assert "late\n" in inspect_object(Thing())["content"][0]
+    # Late doesn't apply to ints, fall back to the first view
+    inspect_object(5)
+    assert inspector_views()[0] == ["Number", True]
+    assert "late\n" in inspect_object(Thing())["content"][0]
+
+
+def test_view_options():
+    reset_inspector()
+    inspect_object(Thing())
+    assert inspector_view_options() == []
+    set_inspector_view("Raw")
+    options = inspector_view_options()
+    assert ["p", "private (starts with _)", False] in options
+    set_filter_options(["p"])
+    assert ["p", "private (starts with _)", True] in inspector_view_options()
