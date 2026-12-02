@@ -66,9 +66,9 @@ def never_view(thing):
 
 
 def test_view_order():
-    assert view_names(Thing()) == ["Early", "Method", "Late", "Raw"]
-    assert view_names(5) == ["Number", "Raw"]
-    assert view_names([1, 2]) == ["Elements", "Raw"]
+    assert view_names(Thing()) == ["Early", "Method", "Late", "Raw", "Str", "Repr"]
+    assert view_names(5) == ["Number", "Raw", "Str", "Repr"]
+    assert view_names([1, 2]) == ["Elements", "Raw", "Str", "Repr"]
 
 
 def test_method_view_keeps_method():
@@ -110,3 +110,25 @@ def test_view_options():
     assert ["p", "private (starts with _)", False] in options
     set_filter_options(["p"])
     assert ["p", "private (starts with _)", True] in inspector_view_options()
+
+
+def test_str_and_repr_views():
+    reset_inspector()
+    inspect_object("a\nb")
+    assert "a\nb" in set_inspector_view("Str")["content"][0]
+    assert "'a\\nb'" in set_inspector_view("Repr")["content"][0]
+
+
+class BadStr:
+    def __str__(self):
+        raise ValueError("bad str")
+
+
+def test_failing_view_shows_error_and_debugger_action():
+    reset_inspector()
+    inspect_object(BadStr())
+    content = set_inspector_view("Str")["content"][0]
+    assert "\nError in Str view: ValueError('bad str')\n" in content
+    assert [Symbol(":action"), "[Open Debugger]", 0] in content
+    with pytest.raises(ValueError, match="bad str"):
+        swank_eval([Symbol("swank:inspector-call-nth-action"), 0])

@@ -88,3 +88,13 @@ def raw_view(obj, options):
             yield '\n' + doc + '\n'
         suffix = "()" if isroutine(value) else ""
         yield f"{name}{suffix}: {format_type(type(value))}", value
+
+
+@view(object, "Str", depth=95)
+def str_view(obj):
+    yield str(obj)
+
+
+@view(object, "Repr", depth=96)
+def repr_view(obj):
+    yield repr(obj)
