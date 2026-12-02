@@ -132,17 +132,18 @@ in swank to seed the session's python globals.  If PREFIX, prompt for
 the model and variant to use."
   (unless (slime-py--mcp-server-available-p)
     (user-error "Swanky Python MCP support is not available"))
-  (opencode-new-session
-   :title title
-   ;; Synchronous, so the session is set up before PROMPT is sent
-   :callback (lambda (session)
-               (slime-eval (funcall seed-form (alist-get 'id session)))
-               (setq opencode-session-agent (slime-py--opencode-plan-agent))
-               (when prefix
-                 (opencode-select-model)
-                 (when (alist-get 'variants (opencode--current-model))
-                   (opencode-select-variant))))
-   :initial-prompt prompt))
+  (let ((opencode-open-same-window nil))
+    (opencode-new-session
+     :title title
+     ;; Synchronous, so the session is set up before PROMPT is sent
+     :callback (lambda (session)
+                 (slime-eval (funcall seed-form (alist-get 'id session)))
+                 (setq opencode-session-agent (slime-py--opencode-plan-agent))
+                 (when prefix
+                   (opencode-select-model)
+                   (when (alist-get 'variants (opencode--current-model))
+                     (opencode-select-variant))))
+     :initial-prompt prompt)))
 
 (defun slime-py-autodebug (prefix)
   "Create a plan-mode opencode session to diagnose the current SLDB exception.
