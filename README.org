@@ -8,7 +8,7 @@ allowing you to immediately inspect the results of code you write. We can also
 provide more advanced tooling based on runtime introspection, as we have more
 information available at runtime than is available to traditional tools based on
 static analysis of source code. For example, objects can have different
-graphical and interactive [[inspector][inspector views]], inspired by [[https://gtoolkit.com/][Glamorous Toolkit]].
+graphical and interactive [[#inspector][inspector views]], inspired by [[https://gtoolkit.com/][Glamorous Toolkit]].
 
 We also aim to [[#integrated-ai][integrate AI into the development environment]]. Partly through
 providing tools to LLMs, like a persistent repl inside your application, that

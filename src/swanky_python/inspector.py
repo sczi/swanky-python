@@ -29,12 +29,28 @@ class View:
     depth: int = 0
     options: dict[str, str] = field(default_factory=dict)
     when: Optional[Callable] = None
+    forward: Optional[str] = None  # name of the view to show of the object func returns
 
     def applies(self, obj):
         try:
-            return isinstance(obj, self.type) and (self.when is None or bool(self.when(obj)))
+            if not (isinstance(obj, self.type) and (self.when is None or self.when(obj))):
+                return False
         except Exception:
             return False
+        try:
+            return self.forward is None or self.func(obj) is not None
+        except Exception:
+            return True  # keep a broken view listed; rendering it will show the error
+
+    def resolve(self, obj):
+        """The (view, object) to render for this view of obj, after following any forwards."""
+        if self.forward is None:
+            return self, obj
+        target = self.func(obj)
+        for v in object_views(target):
+            if v.name == self.forward:
+                return v.resolve(target)
+        raise LookupError(f"{type_name(target)} has no {self.forward} view")
 
     def parts(self, obj, options):
         """Iterate over the parts of this view of obj."""
@@ -73,7 +89,7 @@ class _MethodView:
         setattr(owner, attr, self.func)
 
 
-def view(type_or_name, name=None, *, depth=0, options=None, when=None):
+def view(type_or_name, name=None, *, depth=0, options=None, when=None, forward=None):
     """Decorator defining an inspector view.
 
     @view(SomeType, "Name") on a function defines a view for instances of
@@ -86,8 +102,13 @@ def view(type_or_name, name=None, *, depth=0, options=None, when=None):
     the first applicable view is shown by default. options maps option keys to
     descriptions; if given, the function is called with options=set of
     enabled keys. when is an optional predicate on the object deciding if the
-    view applies."""
-    kwargs = dict(depth=depth, options=options or {}, when=when)
+    view applies.
+
+    forward="Other" shows the view named "Other" of another object, with that
+    view's options. The function then returns the other object instead of
+    yielding parts, or None to hide the view. It is called whenever the views
+    of the object are listed, so it should be fast and free of side effects."""
+    kwargs = dict(depth=depth, options=options or {}, when=when, forward=forward)
 
     def decorator(func):
         if isinstance(type_or_name, str):
@@ -179,15 +200,15 @@ class InspectorState:
         self.actions.append(thunk)
 
     def prepare_content(self, debug=False):
-        """Render the current view; if it raises, show the error instead,
-        unless debug, then let the exception through to the debugger."""
-        object = self.object
-        self.parts, self.content, self.actions = [object], [], []
-        if isinstance(object, Sized):
-            self.content.append(f"len: {len(object)}\n")
+        """Render the current view, following forwards; if it raises, show the error
+        instead, unless debug, then let the exception through to the debugger."""
+        self.parts, self.content, self.actions = [self.object], [], []
         view = self.current_view()
         try:
-            for part in view.parts(object, self.options):
+            target_view, object = view.resolve(self.object)
+            if isinstance(object, Sized):
+                self.content.append(f"len: {len(object)}\n")
+            for part in target_view.parts(object, self.options):
                 self.add_part(part)
         except Exception as e:
             if debug:
@@ -277,8 +298,12 @@ def set_explanation(state_id, text):
 @defslimefun
 def inspector_view_options():
     """List of (key, description, enabled?) for the options of the current view."""
+    try:
+        view, _ = inspector_state.current_view().resolve(inspector_state.object)
+    except Exception:
+        return []  # the inspector already shows the error
     return [[key, description, key in inspector_state.options]
-            for key, description in inspector_state.current_view().options.items()]
+            for key, description in view.options.items()]
 
 
 @defslimefun

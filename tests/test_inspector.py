@@ -163,6 +163,71 @@ def test_failing_view_shows_error_and_debugger_action():
         swank_eval([Symbol("swank:inspector-call-nth-action"), 0])
 
 
+class Box:
+    def __init__(self, content):
+        self.content = content
+
+    @view("Content", forward="Items")
+    def content_view(self):
+        return self.content
+
+    @view("Broken", forward="Items", depth=10)
+    def broken_view(self):
+        raise ValueError("broken")
+
+
+@view(Box, "Attributes", depth=20, forward="Raw")
+def attributes_view(box):
+    return box.content
+
+
+class Crate:
+    def __init__(self, box):
+        self.box = box
+
+    @view("Box", forward="Content")
+    def box_view(self):
+        return self.box
+
+
+@pytest.mark.parametrize("obj, title", [(Box({"a": 1}), "a Box"),
+                                        (Crate(Box({"a": 1})), "a Crate")])
+def test_forward(obj, title):
+    reset_inspector()
+    result = inspect_object(obj)
+    assert result["title"] == title
+    assert result["content"][0] == ["len: 1\n", "\n", "a = ", [Symbol(":value"), "1", 1], "\n"]
+    assert inspector.inspector_state.parts == [obj, 1]
+
+
+def test_forward_options_and_source():
+    reset_inspector()
+    inspect_object(Box(Thing()))
+    set_inspector_view("Attributes")
+    assert ["d", "dunder (starts with __)", False] in inspector_view_options()
+    before = inspector.inspector_state.parts
+    set_filter_options(["d"])
+    assert len(inspector.inspector_state.parts) > len(before)
+    code = attributes_view.__code__
+    assert inspector_view_source() == emacs_location(code.co_filename, code.co_firstlineno)
+
+
+def test_forward_to_none_is_hidden():
+    assert view_names(Box(None)) == ["Broken", "Raw", "Str", "Repr", "AI Explanation"]
+    assert view_names(Box({}))[:3] == ["Content", "Broken", "Attributes"]
+
+
+@pytest.mark.parametrize("name, error", [("Content", "int has no Items view"),
+                                         ("Broken", "ValueError('broken')")])
+def test_forward_errors(name, error):
+    reset_inspector()
+    inspect_object(Box(5))
+    content = set_inspector_view(name)["content"][0]
+    assert f"Error in {name} view" in content[0] and error in content[0]
+    assert [Symbol(":action"), "[Open Debugger]", 0] in content
+    assert inspector_view_options() == []
+
+
 def explanation(inspected):
     """The (prompt, state_id, text, images) of the AI explanation in the inspector contents."""
     symbol, *args = inspected["content"][0][-1]

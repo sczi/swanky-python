@@ -25,7 +25,18 @@ def cells_view(grid, options):
             yield f"{i},{j}", char
 
 
+class Game:
+    def __init__(self, grid=None):
+        self.grid = grid
+
+    @view("Cells", forward="Cells")
+    def cells_view(self):
+        """Show the Cells view of the grid, or hide this view if there is no grid."""
+        return self.grid
+
+
 g = Grid("""\
 OXO
 XOX
 XOO""")
+game = Game(g)
