@@ -1,9 +1,11 @@
 from bisect import bisect_left, bisect_right
 from collections.abc import Sized
 from dataclasses import dataclass, field
+from functools import partial
 from inspect import isclass, ismodule, isroutine, signature
 from typing import Any, Callable, Optional
 
+from more_itertools import first_true
 from sexpdata import Symbol
 
 from . import rpc
@@ -169,19 +171,21 @@ class InspectorState:
     parts: list[Any] = field(default_factory=list)
     content: list[Any] = field(default_factory=list)
     actions: list[Callable] = field(default_factory=list)
+    view_names: list[tuple[str, bool]] = field(default_factory=list)  # (name, current?)
     explanation: str = ""  # by an LLM, kept until explicitly reinspected
 
     @property
     def autorefresh(self):
         return isinstance(self.object, GlobalVariables)
 
+    def views_and_current(self):
+        """The views applicable to the object, and the current one: the preferred view if
+        it is among them, else the first."""
+        views = object_views(self.object)
+        return views, first_true(views, default=views[0], pred=lambda v: v.name == self.view)
+
     def current_view(self):
-        """The preferred view if it applies to the object, else the first applicable one."""
-        object_views_ = object_views(self.object)
-        for v in object_views_:
-            if v.name == self.view:
-                return v
-        return object_views_[0]
+        return self.views_and_current()[1]
 
     def title(self):
         if isinstance(self.object, GlobalVariables):
@@ -221,7 +225,8 @@ class InspectorState:
         """Render the current view, following forwards; if it raises, show the error
         instead, unless debug, then let the exception through to the debugger."""
         self.parts, self.content, self.actions = [self.object], [], []
-        view = self.current_view()
+        views, view = self.views_and_current()
+        self.view_names = [(v.name, v is view) for v in views]
         try:
             target_view, object = view.resolve(self.object)
             if isinstance(object, Sized):
@@ -247,12 +252,20 @@ class InspectorState:
             end,
         ]
 
+    def views_part(self):
+        """The names of the views, shown in the title, with actions to switch to them."""
+        first_id = len(self.actions)
+        self.actions.extend(partial(set_inspector_view, name) for name, _ in self.view_names)
+        return [Symbol(":views"), [[name, current, id] for id, (name, current)
+                                   in enumerate(self.view_names, first_id)]]
+
     def to_elisp(self, debug=False):
         self.prepare_content(debug)
+        parts, *bounds = self.prepare_range(0, 500)
         return {
             "title": self.title(),
             "id": 0,
-            "content": self.prepare_range(0, 500),
+            "content": [[self.views_part(), *parts], *bounds],
         }
 
 
@@ -305,8 +318,8 @@ def inspector_call_nth_action(n):
 @defslimefun
 def inspector_views():
     """List of (name, current?) for the views of the inspected object."""
-    current = inspector_state.current_view()
-    return [[v.name, v is current] for v in object_views(inspector_state.object)]
+    views, current = inspector_state.views_and_current()
+    return [[v.name, v is current] for v in views]
 
 
 @defslimefun

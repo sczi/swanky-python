@@ -111,7 +111,8 @@ click menu for presentations of different kinds of objects.
 Any presentation can be opened in the inspector, which for most objects will
 show their attributes, although you can write [[file:tests/custom_inspector.py][custom inspector displays]] for your
 classes. Each object can have multiple possible "views" in the inspector, which
-you can select with =slime-py-inspector-views=. =slime-py-inspector-options= will
+are listed in its title with the current one in bold. Click on one or press enter
+to switch to it, or use =slime-py-inspector-views=. =slime-py-inspector-options= will
 bring up a transient menu where you can toggle options for a view, for example
 in the "Raw" view it toggles the display of attributes of different kinds like
 dunder and private. A useful shortcut is =slime-py-inspect-last-result= which will

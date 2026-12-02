@@ -131,6 +131,38 @@ def test_switching_views_carries_over():
     assert "late\n" in inspect_object(Thing())["content"][0]
 
 
+def title_views(inspected):
+    """The [name, current?, action id] of each view listed in the inspector title."""
+    symbol, views = inspected["content"][0][0]
+    assert symbol == Symbol(":views")
+    return views
+
+
+def current_title_views(inspected):
+    return [name for name, current, _ in title_views(inspected) if current]
+
+
+def test_title_views():
+    reset_inspector()
+    result = inspect_object(Thing())
+    assert [name for name, _, _ in title_views(result)] == view_names(Thing())
+    assert current_title_views(result) == ["Early"]
+    late_id = next(id for name, _, id in title_views(result) if name == "Late")
+    result = swank_eval([Symbol("swank:inspector-call-nth-action"), late_id])
+    assert "late\n" in result["content"][0]
+    assert current_title_views(result) == ["Late"]
+    # Late doesn't apply to ints, the view shown instead is the current one
+    assert current_title_views(inspect_object(5)) == ["Number"]
+
+
+def test_applicability_is_checked_once_per_render(no_views):
+    checked = []
+    add_view(View(Thing, "Costly", lambda obj: (), when=lambda obj: checked.append(obj) or True))
+    reset_inspector()
+    inspect_object(Thing())
+    assert len(checked) == 1
+
+
 def test_view_options():
     reset_inspector()
     inspect_object(Thing())
@@ -288,7 +320,8 @@ def test_forward(obj, title):
     reset_inspector()
     result = inspect_object(obj)
     assert result["title"] == title
-    assert result["content"][0] == ["len: 1\n", "\n", "a = ", [Symbol(":value"), "1", 1], "\n"]
+    assert result["content"][0][1:] == ["len: 1\n", "\n", "a = ", [Symbol(":value"), "1", 1],
+                                        "\n"]
     assert inspector.inspector_state.parts == [obj, 1]
 
 
@@ -315,7 +348,7 @@ def test_forward_errors(name, error):
     reset_inspector()
     inspect_object(Box(5))
     content = set_inspector_view(name)["content"][0]
-    assert f"Error in {name} view" in content[0] and error in content[0]
+    assert f"Error in {name} view" in content[1] and error in content[1]
     assert [Symbol(":action"), "[Open Debugger]", 0] in content
     assert inspector_view_options() == []
 

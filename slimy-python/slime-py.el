@@ -279,9 +279,28 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 (autoload 'slime-py--insert-ai-explanation "slime-py-ai")
 
+(defun slime-py--insert-views (views)
+  "Insert the names of VIEWS at the end of the inspector title.
+Each view is a list (NAME CURRENT ACTION-ID)."
+  (save-excursion
+    (goto-char (point-min))
+    (end-of-line)
+    (insert (propertize " │" 'face 'shadow))
+    (cl-loop for (name current id) in views
+             for separator = " " then "  "
+             do (insert separator)
+             (slime-insert-propertized
+              (list 'slime-action-number id
+                    'mouse-face 'highlight
+                    'face (if current 'bold 'shadow))
+              name))))
+
 (defun slime-py--inspector-ispec (ispec)
   "Insert ISPEC if it's one specific to Swanky Python, else return nil."
   (slime-dcase ispec
+    ((:views views)
+     (slime-py--insert-views views)
+     t)
     ((:ai-explanation prompt state-id text images)
      (slime-py--insert-ai-explanation prompt state-id text images)
      t)
