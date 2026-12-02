@@ -398,7 +398,11 @@ Prefer the letters of NAME, then digits."
    :class transient-column
    :setup-children slime-py--inspector-option-suffixes]
   [("r" "reset" slime-py--reset-inspector-options)
-   ("q" "quit" transient-quit-one)])
+   ("q" "quit" transient-quit-one)]
+  (interactive)
+  (if (slime-eval '(inspector:inspector-view-options))
+      (transient-setup 'slime-py-inspector-options)
+    (message "No options")))
 
 (defun slime-py-inspect-last-result ()
   "Inspect the last evaluation result."
