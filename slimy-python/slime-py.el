@@ -803,7 +803,7 @@ If PREFIX is set, presents all candidates, otherwise filters out unlikely ones."
 (defun slime-py-whos ()
   "Show the current global variables."
   (interactive)
-  (slime-inspect "\"inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5\""))
+  (slime-eval-async '(inspector:inspect-globals) 'slime-open-inspector))
 
 (defun slime-py-add-to-pythonpath ()
   "Add the current buffer's directory to python's sys.path."

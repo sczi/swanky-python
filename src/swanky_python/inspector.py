@@ -14,12 +14,6 @@ from .swank_common import (AIExplanation, SwankImage, defslimefun, isdunder,
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
-INSPECT_GLOBALS = 'inspect-globals-0cad24d1-26f7-4959-9552-1d56a0f875f5'
-
-
-def is_inspect_globals(value):
-    return type(value) is str and value == INSPECT_GLOBALS
-
 
 # Views
 
@@ -301,8 +295,6 @@ def reset_inspector():
 
 def inspect_object(object):
     global inspector_state
-    if is_inspect_globals(object):
-        object = GlobalVariables()
     prev = inspector_state
     if prev:
         inspector_state = InspectorState(object, prev.view, previous=prev)
@@ -317,6 +309,12 @@ def inspect_object(object):
         inspector_state.previous.next = inspector_state
 
     return inspector_state.to_elisp()
+
+
+@defslimefun
+def inspect_globals():
+    """Inspect the global variables of the current module."""
+    return inspect_object(GlobalVariables())
 
 
 def options_view():

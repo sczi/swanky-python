@@ -8,7 +8,7 @@ from sexpdata import Symbol
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector, rpc
 from swanky_python.ai import inspector_question_prompt
-from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_object,
+from swanky_python.inspector import (View, add_view, inspect_globals, inspect_object,
                                      inspector_view_options,
                                      inspector_view_source, inspector_views,
                                      reset_inspector, set_explanation,
@@ -17,7 +17,7 @@ from swanky_python.inspector import (INSPECT_GLOBALS, View, add_view, inspect_ob
 from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_pop,
                                  inspector_reinspect)
-from swanky_python.swank_common import (SwankImage, emacs_location,
+from swanky_python.swank_common import (SwankImage, emacs_location, get_last_result,
                                         import_module, python_eval, recent_evals,
                                         request, result_image_handlers)
 
@@ -181,7 +181,7 @@ def enabled_options():
 
 
 def test_options_are_remembered_per_view(variables_module):
-    inspect_object(INSPECT_GLOBALS)
+    inspect_globals()
     set_filter_options(["m"])
     set_inspector_view("Raw")
     assert "m" in [key for key, _, _ in inspector_view_options()]
@@ -297,18 +297,27 @@ def shown_variables():
     ("dfcCm", ["x", "__dunder__", "__dunder_function__", "function", "cls", "callable",
                "module"])])
 def test_global_variables_options(variables_module, options, shown):
-    inspect_object(INSPECT_GLOBALS)
+    inspect_globals()
     assert [key for key, _, enabled in inspector_view_options() if not enabled] == list("dfcCm")
     set_filter_options(list(options))
     assert shown_variables() == shown
 
 
 def test_global_variables_stay_on_module(variables_module, monkeypatch):
-    inspect_object(INSPECT_GLOBALS)
+    inspect_globals()
     monkeypatch.setattr(request, "module", "__main__")
     variables_module.y = 2
     set_filter_options([])
     assert shown_variables() == ["x", "y"]
+
+
+def test_inspect_globals_is_not_an_eval(variables_module):
+    evals, last_result = list(recent_evals), get_last_result()
+    result = swank_eval([Symbol("inspector:inspect-globals")])
+    assert result["title"] == "Global Variables"
+    assert shown_variables() == ["x"]
+    assert list(recent_evals) == evals
+    assert get_last_result() is last_result
 
 
 def test_view_source():
