@@ -1,9 +1,12 @@
 import inspect
 import linecache
+import sys
+from types import ModuleType
 
 import pytest
 
-from swanky_python.swank import eval_and_grab_output, eval_region
+from swanky_python.swank import (eval_and_grab_output, eval_region,
+                                 load_file)
 from swanky_python.swank_common import python_eval, recent_evals, request
 
 request.module = "__main__"
@@ -16,6 +19,20 @@ def test_assignment_result():
 def test_recent_evals():
     python_eval("1 + 1")
     python_eval("2 + 2", save_result=False)  # as for evals by an LLM
+    python_eval("_\n")
+    assert recent_evals[-1] == "1 + 1"
+
+
+def test_recent_evals_skips_loaded_files(tmp_path, monkeypatch):
+    file = tmp_path / "recent_evals_mod.py"
+    file.write_text("loaded = True\n")
+    module = ModuleType("recent_evals_mod")
+    module.__file__ = str(file)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(request, "module", "__main__")  # load_file changes it
+    python_eval("1 + 1")
+    load_file(str(file))
+    assert module.loaded
     assert recent_evals[-1] == "1 + 1"
 
 

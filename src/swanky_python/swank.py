@@ -217,7 +217,7 @@ def load_file(filename):
     request.module = filename_to_module_name(filename)
     if request.module in sys.modules:
         with open(filename) as f:
-            python_eval(f.read(), filename=filename)
+            python_eval(f.read(), filename=filename, record=False)
     else:
         import_module(request.module)
 

@@ -430,9 +430,10 @@ def set_last_result(result):
 
 
 def python_eval(string, globals=None, locals=None, *, filename=None,
-                first_line=1, save_result=True, capture_output=False):
+                first_line=1, save_result=True, record=True, capture_output=False):
     """Eval `string`. If `filename` is given, `string` is the part of that file
-    starting at line `first_line`, so code locations refer to the file."""
+    starting at line `first_line`, so code locations refer to the file.
+    `record` is whether to add it to `recent_evals`."""
     string = re.sub(r"#.\(swank:lookup-presented-object-or-lose (\d+).\)",
                     r"__swank_presentations__[\1]",
                     string)
@@ -447,7 +448,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
 
     autoreload.autoreload_setup(globals)
     logging.info("evaling: %s", string)
-    if save_result:  # not for evals by an LLM
+    if save_result and record and string.strip() != "_":  # save_result is off for evals by an LLM
         recent_evals.append(string)
 
     if not filename:
