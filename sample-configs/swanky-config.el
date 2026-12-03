@@ -39,6 +39,7 @@ then eval defun (or optionally another function) at mark"
   :desc "Bytecode" "b" 'slime-disassemble-symbol)
 
  (:map slime-inspector-mode-map
+  :n [C-i] 'slime-inspector-next
   :n "g r" 'slime-inspector-reinspect
   :n "g o" 'slime-py-inspector-options
   :n "g v" 'slime-py-inspector-views

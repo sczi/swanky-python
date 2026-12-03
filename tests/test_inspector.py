@@ -15,7 +15,7 @@ from swanky_python.inspector import (View, add_view, inspect_globals, inspect_ob
                                      set_filter_options, set_inspector_view,
                                      view)
 from swanky_python.server import swank_eval
-from swanky_python.swank import (init_inspector, inspector_pop,
+from swanky_python.swank import (init_inspector, inspector_next, inspector_pop,
                                  inspector_reinspect)
 from swanky_python.swank_common import (SwankImage, emacs_location, get_last_result,
                                         import_module, python_eval, recent_evals,
@@ -53,6 +53,22 @@ def test_init_inspector_with_definition():
     result = init_inspector(None, "swanky_python.inspector.inspect_object")
     assert result["title"] == "a function"
     assert inspector.inspector_state.object is inspect_object
+
+
+def test_pop_and_next():
+    reset_inspector()
+    for obj in (1, "two", [3]):
+        inspect_object(obj)
+    assert inspector_next() is None
+    assert inspector_pop()["title"] == "a str"
+    assert inspector_pop()["title"] == "an int"
+    assert inspector_pop() is None
+    assert inspector_next()["title"] == "a str"
+    # inspecting another object replaces the ones that were next
+    inspect_object({})
+    assert inspector_next() is None
+    assert inspector_pop()["title"] == "a str"
+    assert inspector_next()["title"] == "a dict"
 
 
 def view_names(obj):

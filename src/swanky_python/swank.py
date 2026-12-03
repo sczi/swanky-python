@@ -135,6 +135,13 @@ def inspector_pop():
 
 
 @defslimefun
+def inspector_next():
+    if next := inspector.inspector_state.next:
+        inspector.inspector_state = next
+        return inspector.inspector_state.to_elisp()
+
+
+@defslimefun
 def inspector_range(start, end):
     return inspector.inspector_state.prepare_range(start, end)
 
