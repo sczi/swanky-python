@@ -2,7 +2,7 @@ import io
 
 from . import rpc, server, swank_common
 from .swank_common import (SwankImage, defslimefun, get_result_image, pp,
-                           python_eval, result_image_handlers, set_last_result)
+                           python_eval, set_last_result, swank_image)
 
 # max image size in pixels
 MAX_IMAGE_SIZE = 800
@@ -21,38 +21,44 @@ try:
             fig.savefig(buffer, format="png", bbox_inches="tight", pad_inches=0.03)
             return SwankImage('png', buffer.getvalue(), "plot")
 
-    def display_container(obj):
-        for child in obj.get_children():
-            if image := get_result_image(child):
-                return image
+    @swank_image(Artist)
+    def display_artist(artist):
+        return display_figure(artist.get_figure())
 
+    @swank_image(Colorbar)
+    def display_colorbar(colorbar):
+        return display_figure(colorbar.ax.figure)
+
+    @swank_image(list)
     def display_list(list):
         if list:
             if image := get_result_image(list[0]):
                 return image
 
+    @swank_image(tuple)
     def display_tuple(t):
         if t:
             if image := get_result_image(t[-1]):
                 return image
 
+    @swank_image(dict)
     def display_dict(d):
         for value in d.values():
             if image := get_result_image(value):
                 return image
 
-    result_image_handlers[Artist] = lambda obj: display_figure(obj.get_figure())
-    result_image_handlers[Colorbar] = lambda obj: display_figure(obj.ax.figure)
-    result_image_handlers[Container] = display_container
-    result_image_handlers[list] = display_list
-    result_image_handlers[tuple] = display_tuple
-    result_image_handlers[dict] = display_dict
+    @swank_image(Container)  # a tuple subclass, so defined after tuple to be tried first
+    def display_container(obj):
+        for child in obj.get_children():
+            if image := get_result_image(child):
+                return image
 except ImportError:
     pass
 
 try:
     import PIL
 
+    @swank_image(PIL.Image.Image)
     def display_pil_image(img):
         fmt = img.format.lower() if img.format else "png"
         img = img.copy()
@@ -60,8 +66,6 @@ try:
         buffer = io.BytesIO()
         img.save(buffer, format=fmt)
         return SwankImage(fmt, buffer.getvalue(), "PIL")
-
-    result_image_handlers[PIL.Image.Image] = display_pil_image
 except ImportError:
     pass
 

@@ -18,9 +18,9 @@ from swanky_python.server import swank_eval
 from swanky_python.swank import (init_inspector, inspector_next, inspector_pop,
                                  inspector_reinspect)
 from swanky_python.swank_common import (SwankImage, emacs_location, get_last_result,
-                                        import_module, python_eval, recent_evals,
+                                        get_result_image, import_module, python_eval, recent_evals,
                                         request, result_image_handlers,
-                                        source_location)
+                                        source_location, swank_image)
 
 request.module = "__main__"
 
@@ -479,14 +479,22 @@ def test_forwards_are_called_once_per_render(no_views):
     assert called == ["crate", "box"]
 
 
-def test_image_is_rendered_once(monkeypatch):
+@pytest.fixture
+def no_image_handlers():
+    old = result_image_handlers[:]
+    result_image_handlers.clear()
+    yield
+    result_image_handlers[:] = old
+
+
+def test_image_is_rendered_once(no_image_handlers):
     rendered = []
 
+    @swank_image(Thing)
     def render(thing):
         rendered.append(thing)
         return SwankImage("png", b"1", "plot")
 
-    monkeypatch.setitem(result_image_handlers, Thing, render)
     reset_inspector()
     result = inspect_object(Thing())
     assert current_title_views(result) == ["Image"]
@@ -495,9 +503,42 @@ def test_image_is_rendered_once(monkeypatch):
     assert len(rendered) == 1
 
 
-def test_failing_image_is_hidden(monkeypatch):
-    monkeypatch.setitem(result_image_handlers, Thing, lambda thing: 1 / 0)
+def test_failing_image_is_hidden(no_image_handlers):
+    swank_image(Thing)(lambda thing: 1 / 0)
     assert "Image" not in view_names(Thing())
+
+
+def test_image_handlers_fall_through(no_image_handlers):
+    old, new = SwankImage("png", b"1", "old"), SwankImage("png", b"2", "new")
+
+    @swank_image(list)
+    def old_handler(items):
+        return old if items else None
+
+    @swank_image(list)
+    def new_handler(items):
+        return new if "new" in items else None
+
+    assert get_result_image(["new"]) is new
+    assert get_result_image(["other"]) is old
+    assert get_result_image([]) is None
+
+
+def test_image_method(no_image_handlers):
+    def define(image):
+        class Picture:
+            @swank_image
+            def draw(self):
+                return image
+
+        return Picture
+
+    old, new = SwankImage("png", b"1", "old"), SwankImage("png", b"2", "new")
+    assert get_result_image(define(old)()) is old
+    picture = define(new)()
+    assert get_result_image(picture) is picture.draw() is new
+    assert len(result_image_handlers) == 1  # redefining replaces the old handler
+    assert get_result_image("not a picture") is None
 
 
 def test_set_options_of_view_redefined_since_render(no_views):

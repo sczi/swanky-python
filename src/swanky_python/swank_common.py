@@ -48,8 +48,8 @@ repl_source: list[str] = []
 # code the user recently evaluated, from the repl or files
 recent_evals: deque[str] = deque(maxlen=10)
 
-# a dict mapping classes to functions that will return a SwankImage for that class
-result_image_handlers = {}
+# (class, function returning a SwankImage or None for its instances), newest first
+result_image_handlers = []
 
 try:
     from IPython import get_ipython
@@ -648,9 +648,47 @@ def resolve_name(name):
     return None, None
 
 
+def add_image_handler(cls, func):
+    """Add a handler to try first, replacing any previous definition of it."""
+    def key(cls, func):
+        return cls.__module__, cls.__qualname__, func.__module__, func.__qualname__
+
+    result_image_handlers[:] = [(cls, func)] + [
+        old for old in result_image_handlers if key(*old) != key(cls, func)]
+
+
+class _MethodImage:
+    """An image handler defined by decorating a method; registered for its class."""
+
+    def __init__(self, func):
+        self.func = func
+
+    def __set_name__(self, owner, attr):
+        add_image_handler(owner, self.func)
+        setattr(owner, attr, self.func)
+
+
+def swank_image(cls_or_method):
+    """Decorator defining how to display objects as images.
+
+    @swank_image(SomeType) on a function defines the image for instances of
+    SomeType; @swank_image on a method defines it for instances of its class.
+    The function takes the object and returns a SwankImage, or None to try the
+    other handlers that apply. The most recently defined handler is tried first."""
+    if not inspect.isclass(cls_or_method):
+        return _MethodImage(cls_or_method)
+
+    def decorator(func):
+        add_image_handler(cls_or_method, func)
+        return func
+
+    return decorator
+
+
 def get_result_image(result):
     """Returns SwankImage if result could be rendered as image, otherwise None."""
     if result is not None:
-        for type, handler in result_image_handlers.items():
-            if isinstance(result, type):
-                return handler(result)
+        for cls, handler in result_image_handlers:
+            if isinstance(result, cls):
+                if image := handler(result):
+                    return image

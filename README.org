@@ -360,10 +360,10 @@ In the future I plan to integrate [[https://rope.readthedocs.io/en/latest/][rope
 ** Graphical REPL
 Python objects can be displayed graphically in the REPL. By default we have
 handlers for matplotlib and PIL to display their plots and images. You can add
-handlers to graphically display your own types with
-=swanky_python.result_image_handlers=. This will also show the objects graphically
-when returned from org babel blocks, and in the inspector's Image view. Pull
-requests are welcome to add handlers for types of common Python libraries.
+handlers to graphically display your own types with the ~@swank_image~ decorator.
+This will also show the objects graphically when returned from org babel blocks,
+and in the inspector's Image view. Pull requests are welcome to add handlers for
+types of common Python libraries.
 
 [[file:screenshots/repl_plot.png]]
 ** Org Babel
