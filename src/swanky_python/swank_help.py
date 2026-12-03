@@ -16,7 +16,7 @@ from sexpdata import Symbol
 from typeshed_client import get_search_context
 from typeshed_client.parser import get_stub_names
 
-from .swank_common import (defslimefun, dict_to_alist, format_type, isdunder,
+from .swank_common import (defslimefun, dict_to_alist, format_type,
                            resolve_name, safe_module_name, safe_signature,
                            safe_str, type_name)
 
@@ -137,7 +137,7 @@ def read_emacs_package_info(package, shallow=False):
                                             'type': _symbol_type(obj)})
                              for name, obj in
                              inspect.getmembers(module)
-                             if not isdunder(name)]}
+                             if not name.startswith('_')]}
 
     return dict_to_alist({'type': Symbol(':package'),
                           'name': package,
@@ -164,12 +164,11 @@ def _get_instance_slots(cls):
         names = [field.name for field in dataclasses.fields(cls)]
     else:
         names = [name for name, _value in
-                 inspect.getmembers_static(cls, inspect.isdatadescriptor)
-                 if not isdunder(name)]
+                 inspect.getmembers_static(cls, inspect.isdatadescriptor)]
     return [dict_to_alist({'name': name}
                           | ({'documentation': format_type(annotations[name])}
                              if name in annotations else {}))
-            for name in names]
+            for name in names if not name.startswith('_')]
 
 
 def _get_class_slots(cls):
@@ -183,7 +182,7 @@ def _get_class_slots(cls):
                            'documentation': format_type(annotations[name])
                            if name in annotations else type_name(value)})
             for name, value in inspect.getmembers_static(cls, filter_members)
-            if not isdunder(name)]
+            if not name.startswith('_')]
 
 
 @defslimefun
@@ -225,7 +224,7 @@ def read_emacs_symbol_info(symbol, kind=None):
                                                            'documentation': inspect.getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
-                                            if not isdunder(name) or name == '__init__'],
+                                            if not name.startswith('_') or name == '__init__'],
                                 'direct-superclasses': [_class_symbol(c) for c in obj.__mro__[1:]],
                                 'direct-subclasses': [_class_symbol(c) for c in subclasses]})
     elif kind == Symbol(':function'):
