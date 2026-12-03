@@ -1,3 +1,5 @@
+import io
+
 import pytest
 
 from swanky_python import swank_repl  # noqa: F401, registers the image handlers
@@ -44,3 +46,16 @@ def test_list_of_pil_images_is_not_an_image():
     image = Image.new("RGB", (2, 2))
     assert get_result_image(image).description == "PIL"
     assert get_result_image([image, image]) is None
+
+
+@pytest.mark.parametrize("format, type", [("JPEG", "jpeg"), ("BMP", "png")])
+def test_pil_image_is_sent_in_a_format_emacs_displays(format, type):
+    Image = pytest.importorskip("PIL.Image")
+    file = io.BytesIO()
+    Image.new("RGB", (2, 2)).save(file, format)
+    assert get_result_image(Image.open(file)).type == type
+
+
+def test_pil_image_that_cannot_be_saved_is_not_displayed():
+    Image = pytest.importorskip("PIL.Image")
+    assert get_result_image(Image.new("F", (2, 2))) is None

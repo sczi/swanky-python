@@ -69,12 +69,16 @@ try:
 
     @swank_image(PIL.Image.Image)
     def display_pil_image(img):
-        fmt = img.format.lower() if img.format else "png"
+        # Emacs can't display every format PIL can open
+        fmt = img.format if img.format in ("PNG", "JPEG", "GIF", "WEBP") else "PNG"
         img = img.copy()
         img.thumbnail((MAX_IMAGE_SIZE, MAX_IMAGE_SIZE))
         buffer = io.BytesIO()
-        img.save(buffer, format=fmt)
-        return SwankImage(fmt, buffer.getvalue(), "PIL")
+        try:
+            img.save(buffer, format=fmt)
+        except OSError:  # the format doesn't support the image's mode, e.g. floats in a PNG
+            return None
+        return SwankImage(fmt.lower(), buffer.getvalue(), "PIL")
 except ImportError:
     pass
 
