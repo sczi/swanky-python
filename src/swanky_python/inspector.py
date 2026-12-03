@@ -117,6 +117,8 @@ class AppliedView:
 
     def applies(self):
         view, obj = self.view, self.obj
+        if view.type is object and isinstance(obj, GlobalVariables):
+            return False  # it's only a stand-in, so views of objects in general don't apply
         try:
             if not (isinstance(obj, view.type) and (view.when is None or view.when(obj))):
                 return False

@@ -183,16 +183,25 @@ def enabled_options():
 def test_options_are_remembered_per_view(variables_module):
     inspect_globals()
     set_filter_options(["m"])
-    set_inspector_view("Raw")
+    inspect_object(object())
     assert "m" in [key for key, _, _ in inspector_view_options()]
     assert enabled_options() == set()
     set_filter_options(["p"])
-    set_inspector_view("Variables")
+    inspect_globals()
     assert enabled_options() == {"m"}
     assert shown_variables() == ["x", "module"]
-    reset_inspector()
     inspect_object(object())
     assert enabled_options() == {"p"}
+
+
+def test_global_variables_only_have_their_own_view(variables_module):
+    inspect_object(5)
+    set_inspector_view("Raw")
+    inspect_globals()
+    assert inspector_views() == [["Variables", True]]
+    # the preferred view still carries over to objects inspected from there
+    inspect_object(5)
+    assert ["Raw", True] in inspector_views()
 
 
 def test_redefined_view_keeps_enabled_options():
