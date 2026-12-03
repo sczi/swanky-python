@@ -2,7 +2,6 @@ import asyncio
 import importlib
 import inspect
 import io
-import linecache
 import os
 import sys
 import textwrap
@@ -18,11 +17,12 @@ from sexpdata import Symbol
 
 from . import debugger, inspector, server, swank_common, swank_help
 from .inspector import inspect_object, reset_inspector
-from .swank_common import (_keyword_list, backtraces, defslimefun,
+from .swank_common import (_keyword_list, cache_source, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
                            get_result_image, import_module, jedilock,
                            python_eval, repr, request, resolve_name,
-                           safe_signature, source_location, type_name)
+                           safe_signature, sldb_frame, source_location,
+                           type_name)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -76,7 +76,7 @@ def lookup_presented_object(id):
             return swank_common.presentations[id], True
         elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
             _thread_id, frame, index = id[1:]
-            return nth(backtraces[request.thread].frames[frame].f_locals.values(), index), True
+            return nth(sldb_frame(frame).f_locals.values(), index), True
     except IndexError:
         return None, False
 
@@ -196,16 +196,6 @@ def interactive_eval_region(string, lines, width):
     return interactive_eval(textwrap.dedent(string), lines, width)
 
 
-def cache_source(filename, text):
-    """Make linecache serve `text` for `filename` until the file changes on disk."""
-    try:
-        stat = os.stat(filename)
-        size, mtime = stat.st_size, stat.st_mtime
-    except OSError:  # a new file that was never saved
-        size, mtime = len(text), None
-    linecache.cache[filename] = (size, mtime, text.splitlines(keepends=True), filename)
-
-
 def _is_ai_edit():
     """Is this request from Emacs reloading code edited by an LLM?"""
     return getattr(request, "autoconfirm", False)
@@ -221,7 +211,7 @@ def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
         cache_source(filename, buffer_text)
     globals = locals = None
     if frame is not None:
-        f = backtraces[request.thread].frames[frame]
+        f = sldb_frame(frame)
         globals, locals = f.f_globals, f.f_locals
     return "=> " + repr(python_eval(textwrap.dedent(string), globals, locals,
                                     filename=filename,

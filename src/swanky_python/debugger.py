@@ -1,9 +1,12 @@
-import _thread
+import bdb
 import inspect
+import linecache
+import os
 import sys
 import threading
 import traceback
 from collections import namedtuple
+from contextlib import contextmanager
 from functools import wraps
 from itertools import takewhile
 from queue import Queue
@@ -17,15 +20,32 @@ from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
 from .swank import inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
-                           defslimefun, emacs_location, ipython, is_connected,
-                           python_eval, repr, request, swank_send,
-                           swank_write_string, wait_for_event)
+                           defslimefun, emacs_location, flush_output, ipython,
+                           is_connected, python_eval, repr, request, sldb_frame,
+                           swank_send, swank_write_string, wait_for_event)
 
 initial_frame_count = 20
+max_backtraces = 12
 Args = namedtuple('Args', ['exc_type', 'exc_value', 'exc_traceback', 'thread'])
 
 
 restarts_for_thread: dict[int, Queue] = {}
+
+# frames from here outwards are swank running the user's code
+swank_modules = ['swanky_python.swank_common', 'importlib._bootstrap']
+
+
+class Paused(Exception):
+    """Not an error, but the reason a running thread is stopped in sldb."""
+
+
+def is_paused(thread):
+    return thread in backtraces and isinstance(backtraces[thread].exception, Paused)
+
+
+def user_frames(frames):
+    return list(takewhile(lambda frame: frame.f_globals.get('__name__') not in swank_modules,
+                          frames))
 
 
 @defslimefun('swank')
@@ -39,6 +59,10 @@ def debugger_info_for_emacs(start, end, restarts=None):
 def debugger_condition_for_emacs():
     backtrace = backtraces[request.thread]
     exception = backtrace.exception
+    if isinstance(exception, Paused):
+        return [str(exception), f"   [Paused in thread {threading.current_thread().name}]",
+                [[Symbol(':paused-at-frame'), 0]]]
+
     if isinstance(exception, SyntaxError):
         msg = f'''  File "{exception.filename}", line {exception.lineno}
     {exception.text}{" " * (3 + exception.offset)}^
@@ -59,10 +83,11 @@ def format_frame_funcall(frame):
     func_name = inspect.getframeinfo(frame).function
 
     args, varargs, keywords, locals = inspect.getargvalues(frame)
-    arglist = [f"{arg} = {repr(locals[arg])}" for arg in args]
-    if varargs:
+    arglist = [f"{arg} = {repr(locals[arg])}" for arg in args
+               if arg in locals]  # it may have been deleted
+    if varargs in locals:
         arglist.append(f"*{varargs} = {repr(locals[varargs])}")
-    if keywords:
+    if keywords in locals:
         arglist.append(f"**{keywords} = {repr(locals[keywords])}")
 
     return f"{func_name}({', '.join(arglist)})"
@@ -75,7 +100,7 @@ def backtrace(start, end):
 
 
 def frame_locals(id):
-    for key, value in backtraces[request.thread].frames[id].f_locals.items():
+    for key, value in sldb_frame(id).f_locals.items():
         yield {'name': key,
                'id': 0,
                'value': repr(value)}
@@ -83,20 +108,16 @@ def frame_locals(id):
 
 @defslimefun('swank/backend')
 def frame_var_value(frame_id, var_id):
-    return nth(backtraces[request.thread].frames[frame_id].f_locals.values(), var_id)
+    return nth(sldb_frame(frame_id).f_locals.values(), var_id)
 
 
 def start_debugger(exception, native_id, frames, restarts=None, chained=None):
-    if len(backtraces) > 12:
+    if len(backtraces) > max_backtraces:
         swank_write_string(traceback.format_exc(5))
         server.send_result({'abort': "Exception, but too many sldb buffers already open"})
         return
 
-    # filter swank frames from backtrace
-    frames = list(takewhile(lambda frame:
-                            frame.f_globals['__name__'] not in ['swanky_python.swank_common',
-                                                                'importlib._bootstrap'],
-                            frames))
+    frames = user_frames(frames)
     request.thread = native_id
     if not hasattr(request, 'id'):
         request.id = None
@@ -114,7 +135,7 @@ def sldb_abort():
         q.put('abort')
 
     swank_send([Symbol(':debug-return'), request.thread, 1, False])
-    del backtraces[request.thread]
+    backtraces.pop(request.thread, None)  # it may have just moved on
     raise Abort(f"thread {request.thread}")
 
 
@@ -125,13 +146,13 @@ def throw_to_toplevel():
 
 @defslimefun('swank')
 def eval_string_in_frame(string, frame_id, package, _lines=None, _width=None):
-    frame = backtraces[request.thread].frames[frame_id]
+    frame = sldb_frame(frame_id)
     return interactive_eval(string, globals=frame.f_globals, locals=frame.f_locals)
 
 
 @defslimefun('swank')
 def frame_package_name(frame_id):
-    frame = backtraces[request.thread].frames[frame_id]
+    frame = sldb_frame(frame_id)
     module = frame.f_globals['__name__']
     function = frame.f_code.co_name
     if function != '<module>':
@@ -147,10 +168,20 @@ def frame_locals_and_catch_tags(frame_id):
 
 @defslimefun('swank')
 def frame_source_location(frame_id):
-    info = inspect.getframeinfo(backtraces[request.thread].frames[frame_id])
+    frame = sldb_frame(frame_id)
+    info = inspect.getframeinfo(frame)
+    pos = info.positions
+    start, end = (pos.lineno, pos.col_offset), (pos.end_lineno, pos.end_col_offset)
+    if frame_id == 0 and is_paused(request.thread):
+        # about to run this line, so the current instruction is only its start
+        line = linecache.getline(info.filename, frame.f_lineno)
+        start = frame.f_lineno, len(line) - len(line.lstrip())
+        end = frame.f_lineno, len(line.rstrip())
 
-    return emacs_location(info.filename, info.positions.lineno, info.positions.col_offset,
-                          info.positions.end_lineno, info.positions.end_col_offset)
+    try:
+        return emacs_location(info.filename, *start, *end)
+    except OSError:  # e.g. the generated __init__ of a dataclass
+        return [Symbol(':error'), f"No source for {info.filename}"]
 
 
 @defslimefun('swank')
@@ -173,7 +204,7 @@ def inspect_frame_var(frame, var):
 
 @defslimefun('swank')
 def inspect_in_frame(string, index):
-    frame = backtraces[request.thread].frames[index]
+    frame = sldb_frame(index)
     obj = python_eval(string, frame.f_globals, frame.f_locals)
     reset_inspector()
     return inspect_object(obj)
@@ -242,7 +273,156 @@ def ipython_excepthook(shell, etype, value, tb, tb_offset=None):
                         tb_offset=tb_offset)
 
 
+class Stepper(bdb.Bdb):
+    """Steps the current thread as directed from its sldb buffer.
+
+    Monitoring events are only on while stepping, and only for one thread at a
+    time: that of `Stepper.current`."""
+
+    current = None
+
+    def __init__(self, frame):
+        super().__init__(skip=[*swank_modules, __name__, 'threading'], backend='monitoring')
+        self.reset()
+        self.thread = current_thread_id()
+        self.raising = None
+        # bdb no longer recognizes a thread by the time threading's own frames return
+        self.outermost = [frame, *(f for f in user_frames(f for f, _ in traceback.walk_stack(frame))
+                                   if f.f_globals.get('__name__') != 'threading')][-1]
+        self.botframe = self.outermost.f_back
+
+    def start_trace(self):
+        Stepper.current = self
+        super().start_trace()
+
+    def stop_trace(self):
+        if Stepper.current is self:
+            Stepper.current = None
+            super().stop_trace()
+
+    def user_line(self, frame):
+        self.raising = None
+        self.pause(frame, "Step")
+
+    def user_exception(self, frame, exc_info):
+        if self.stopframe in [f for f, _ in traceback.walk_stack(frame.f_back)]:
+            return  # StopIteration inside something the stepped coroutine awaits
+        self.raising = frame
+        self.pause(frame, f"Raised {exc_info[0].__name__}: {exc_info[1]}")
+
+    def user_return(self, frame, value):
+        if frame is not self.raising:
+            self.pause(frame, f"{frame.f_code.co_name} returned {repr(value)}")
+
+    def dispatch_return(self, frame, value):
+        super().dispatch_return(frame, value)
+        if frame is self.outermost:  # don't go on into swank, which reuses its threads
+            self.stop_trace()
+        return self.trace_dispatch
+
+    def pause(self, frame, reason):
+        """Show `frame` in sldb, then do what the user says."""
+        match wait_in_sldb(frame, reason):
+            case 'step', _:
+                self.set_step()
+            case 'next', selected:
+                self.set_next(selected)
+            case 'out', selected:
+                self.set_return(selected)
+            case 0:
+                self.set_continue()
+                return
+            case 1 | 'abort':
+                self.stop_trace()
+                raise SystemExit("aborted from sldb")
+
+        for f, _ in traceback.walk_stack(frame):
+            f.f_trace = self.trace_dispatch
+            if f is self.outermost:
+                break
+        self.start_trace()  # again, as another thread may have been stepped meanwhile
+
+
+def wait_in_sldb(frame, reason):
+    """Show this thread, stopped at `frame`, in sldb until told how to go on."""
+    thread = current_thread_id()
+    if is_paused(thread) or len(backtraces) > max_backtraces or not is_connected():
+        return 0
+    saved = vars(request).copy()
+    restarts_for_thread[thread] = q = Queue()
+    try:
+        flush_output()
+        start_debugger(Paused(reason), thread, [f for f, _ in traceback.walk_stack(frame)],
+                       restarts=[['continue', "Continue execution."],
+                                 ['abort', "Abort execution."]])
+        return q.get()
+    finally:
+        del restarts_for_thread[thread]
+        vars(request).clear()
+        vars(request).update(saved)
+
+
+def breakpoint_hook(*_args, **_kwargs):
+    """Make breakpoint() open sldb."""
+    # ignore those in a __repr__ called by sldb, and in code run by an LLM
+    if is_paused(current_thread_id()) or getattr(request, 'autoconfirm', False):
+        return
+    if Stepper.current and Stepper.current.thread == current_thread_id():
+        Stepper.current.stop_trace()
+    frame = sys._getframe(1)
+    Stepper(frame).pause(frame, "Breakpoint")
+
+
+def resume(command, frame_id):
+    if not is_paused(request.thread):
+        raise Abort("thread is not paused")
+    frame = sldb_frame(frame_id)
+    del backtraces[request.thread]
+    swank_send([Symbol(':debug-return'), request.thread, 1, True])
+    restarts_for_thread[request.thread].put((command, frame))
+
+
+@defslimefun('swank')
+def sldb_step(frame_id):
+    resume('step', frame_id)
+
+
+@defslimefun('swank')
+def sldb_next(frame_id):
+    resume('next', frame_id)
+
+
+@defslimefun('swank')
+def sldb_out(frame_id):
+    resume('out', frame_id)
+
+
+@defslimefun('swank')
+def sldb_continue():
+    """SLIME takes a normal return to mean there is no continue restart."""
+    if is_paused(request.thread):
+        invoke_nth_restart_for_emacs(1, 0)
+
+
+@contextmanager
+def hooks():
+    """Debug with Emacs while connected. Afterwards let paused threads run on."""
+    set_excepthook()
+    try:
+        yield
+    finally:
+        unset_excepthook()
+        if stepper := Stepper.current:
+            stepper.stop_trace()  # or its thread would pause with no one to resume it
+        for thread in list(backtraces):
+            if is_paused(thread):
+                del backtraces[thread]
+                restarts_for_thread[thread].put(0)
+
+
 def set_excepthook():
+    if 'PYTHONBREAKPOINT' not in os.environ:
+        sys.breakpointhook = breakpoint_hook
     threading.excepthook = excepthook
     sys.excepthook = sys_excepthook
     if ipython:
@@ -250,6 +430,7 @@ def set_excepthook():
 
 
 def unset_excepthook():
+    sys.breakpointhook = sys.__breakpointhook__
     threading.excepthook = threading.__excepthook__
     sys.excepthook = sys.__excepthook__
     if ipython:
@@ -291,8 +472,7 @@ def restart(func):
                     case 3:
                         raise
                     case 4 | 'abort':
-                        server.send_result({'abort': repr(e)})
-                        _thread.exit()
+                        raise SystemExit(repr(e))
         else:
             return func(*args, **kwargs)
     return swank_wrapped

@@ -124,6 +124,7 @@ then eval defun (or optionally another function) at mark"
          :n "A" #'slime-py-autodebug
          :n "r" #'slime-py-set-repl-to-frame
          :n "o" #'sldb-show-source
+         :n "O" #'sldb-out
          :n "B" nil
          :n "1" nil :n "2" nil :n "3" nil
          :n "4" nil :n "5" nil :n "6" nil

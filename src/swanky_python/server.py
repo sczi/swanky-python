@@ -150,7 +150,7 @@ def handle_msg(msg):
                         send_result({'abort': "module not loaded: " + request.module})
                         return
         send_result({'ok': swank_eval(form)})
-    except Abort as a:
+    except (Abort, SystemExit) as a:
         send_result({'abort': str(a)})
     except Exception as e:
         q = Queue()
@@ -199,7 +199,8 @@ def executor_key_for_msg(msg):
 
 
 def handle_msgs():
-    with KeyedExecutor(thread_name_prefix="Swank") as e:
+    # the executor waits for its threads, so resume paused ones first
+    with KeyedExecutor(thread_name_prefix="Swank") as e, debugger.hooks():
         while msg := swank_recv():
             if matches_wait_for_event(msg):
                 continue
@@ -236,7 +237,6 @@ def swank_accept_connection():
         raise Exception("Set a random ~/.slime-secret for security.")
 
     if str(swank_recv()) == slime_secret:
-        debugger.set_excepthook()
         handle_msgs()
     else:
         raise Exception("~/.slime-secret needs to be the same for both emacs and python")

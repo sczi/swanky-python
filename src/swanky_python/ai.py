@@ -6,8 +6,7 @@ from sexpdata import Symbol
 
 from . import debugger, inspector
 from .swank_common import (AIExplanation, backtraces, defslimefun,
-                           get_repl_source, recent_evals, repr, request,
-                           safe_signature)
+                           recent_evals, repr, request, safe_signature)
 
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
@@ -25,11 +24,9 @@ def _insert_marker(lines, lineno, col, marker):
 
 def frame_source(frame):
     info = inspect.getframeinfo(frame)
-    if repl_source := get_repl_source(info.filename):
-        lines = repl_source.splitlines(keepends=True)
-        start_line = 1
-    else:
-        lines, start_line = inspect.getsourcelines(frame)
+    lines, start_line = inspect.getsourcelines(frame)
+    lines = lines.copy()  # for module level code it's the list in linecache
+    start_line = max(start_line, 1)  # and this is 0
     positions = info.positions
     _insert_marker(lines, positions.end_lineno - start_line, positions.end_col_offset, ERROR_END_MARKER)
     _insert_marker(lines, positions.lineno - start_line, positions.col_offset, ERROR_START_MARKER)
@@ -51,12 +48,7 @@ def format_file_lines(filename, lines, first, total):
 
 def _source_span(obj):
     """Return (filename, file_lines, first, last) for the definition of `obj`."""
-    filename = inspect.getfile(obj)
-    if repl_source := get_repl_source(filename):
-        lines = repl_source.splitlines(keepends=True)
-        first = obj.__code__.co_firstlineno
-        return filename, lines, first, first + len(inspect.getblock(lines[first - 1:])) - 1
-    filename = inspect.getsourcefile(obj) or filename
+    filename = inspect.getsourcefile(obj) or inspect.getfile(obj)
     block, first = inspect.getsourcelines(obj)
     first = max(first, 1)
     return filename, linecache.getlines(filename), first, first + len(block) - 1

@@ -5,6 +5,7 @@ import importlib
 import importlib.util
 import inspect
 import io
+import linecache
 import logging
 import os
 import pkgutil
@@ -97,6 +98,15 @@ class Backtrace:
 
 # mapping of thread id to backtrace info
 backtraces: dict[int, Backtrace] = {}
+
+
+def sldb_frame(frame_id):
+    """Frame number `frame_id` in the sldb buffer of the current request."""
+    try:
+        return backtraces[request.thread].frames[frame_id]
+    except (KeyError, IndexError):
+        raise Abort("frame is gone")
+
 
 repr = reprlib.Repr(maxlevel=3, maxtuple=10, maxlist=10, maxarray=10,
                     maxdict=10, maxset=10, maxfrozenset=10, maxdeque=10,
@@ -409,16 +419,39 @@ def get_repl_source(filename):
             return repl_source[int(m[1])]
 
 
+def cache_source(filename, text):
+    """Make linecache serve `text` for `filename` until the file changes on disk."""
+    try:
+        stat = os.stat(filename)
+        size, mtime = stat.st_size, stat.st_mtime
+    except OSError:  # repl source, or a new file that was never saved
+        size, mtime = len(text), None
+    linecache.cache[filename] = (size, mtime, text.splitlines(keepends=True), filename)
+
+
+class RedirectedIO(io.StringIO):
+    def send(self):
+        """Send the output so far to Emacs."""
+        if output := self.getvalue():
+            self.seek(0)
+            self.truncate()
+            swank_write_string(output, None, current_thread_id())
+
+
+def flush_output():
+    if isinstance(sys.stdout, RedirectedIO):
+        sys.stdout.send()
+
+
 @contextmanager
 def redirect_io():
     """Redirect stdout and stderr to swank_write_string."""
-    with io.StringIO() as out:
+    with RedirectedIO() as out:
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 yield
         finally:
-            if io_output := out.getvalue():
-                swank_write_string(io_output, None, current_thread_id())
+            out.send()
 
 
 def import_module(module):
@@ -455,7 +488,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
                     string)
     if not globals:
         globals, locals = pydict()
-    if not locals:
+    if locals is None:
         locals = globals
     globals['__swank_presentations__'] = presentations
     if save_result and (not ipython
@@ -471,6 +504,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
     if not filename:
         filename = f"<repl source #{len(repl_source)}>"
         repl_source.append(string)
+        cache_source(filename, string)
 
     # Padding with blank lines, rather than ast.increment_lineno, also gives
     # syntax errors the right line number.

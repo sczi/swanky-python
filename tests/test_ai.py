@@ -1,6 +1,8 @@
 import functools
 import inspect
 
+import pytest
+
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import SwankImage, ai, view
 from swanky_python.ai import format_file_lines, object_source
@@ -46,6 +48,18 @@ def test_object_source_of_function_evaluated_from_file(tmp_path):
     assert object_source(globals["f"], "f") == (
         f"Read file {file}, lines 3-4\n3: def f(a):\n4:     return a\n"
         "[Output truncated. Continue reading with offset: 5]")
+
+
+@pytest.mark.parametrize("source, shown", [
+    ("x = 1\n1 / 0", "x = 1\n⟪ERROR_START⟫1 / 0⟪ERROR_END⟫"),
+    ("x = 1\ndef f(a):\n    return a / 0\nf(1)",
+     "def f(a):\n    return ⟪ERROR_START⟫a / 0⟪ERROR_END⟫")])
+def test_frame_source_of_repl_input(source, shown):
+    with pytest.raises(ZeroDivisionError) as e:
+        python_eval(source, {"__name__": "__main__"}, save_result=False)
+    frame = e.traceback[-1].frame.raw
+    for _ in range(2):  # the markers aren't left in linecache
+        assert ai.frame_source(frame).split("\n", 1)[1] == shown + "\n```\n"
 
 
 def test_object_source_unwraps():

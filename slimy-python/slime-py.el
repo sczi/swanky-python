@@ -355,6 +355,24 @@ THREAD identifies sldb buffer."
 
 (advice-add 'sldb-exit :before 'slime-py--sldb-restore-repl-package-on-close)
 
+(defun slime-py--sldb-extra (extra)
+  "Show the source of the frame a thread is paused at, if EXTRA says so.
+Like `sldb-show-source', so code can be evaluated in the frame from there."
+  (pcase extra
+    (`(:paused-at-frame ,frame)
+     (sldb-source-eval-show-frame-source frame)
+     t)))
+
+(add-hook 'sldb-extras-hooks #'slime-py--sldb-extra)
+
+(defun slime-py--sldb-stepping-finished (buffer)
+  "Stop evaluating in a frame from source buffers if BUFFER's thread ran on."
+  (when (and (buffer-live-p buffer)
+             (not (buffer-local-value 'sldb-level buffer)))
+    (sldb-source-eval-quit)))
+
+(advice-add 'sldb-close-step-buffer :before #'slime-py--sldb-stepping-finished)
+
 (defun slime-py--show-source-location (oldfun source-location
                                               &optional highlight recenter-arg)
   "Handles highlighting the exact python source snippet.
