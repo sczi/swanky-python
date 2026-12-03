@@ -55,6 +55,10 @@ def test_private_methods_hidden():
     assert '_keep_positive' not in methods
 
 
+def test_class_info_of_non_class():
+    assert read_emacs_symbol_info('swanky_python.inspector.defslimefun', Symbol(':class')) is None
+
+
 def test_private_slots_hidden():
     class Plain:
         __slots__ = ('public', '_private')

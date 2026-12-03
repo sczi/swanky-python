@@ -209,6 +209,8 @@ def read_emacs_symbol_info(symbol, kind=None):
                          'documentation': inspect.getdoc(obj),
                          'package': module}
     if kind == Symbol(':class'):
+        if not inspect.isclass(obj):
+            return
         if type in obj.__mro__:
             subclasses = obj.__subclasses__(obj)
         else:
