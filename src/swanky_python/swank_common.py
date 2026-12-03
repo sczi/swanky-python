@@ -585,7 +585,7 @@ def source_location(object):
             if file is None:  # e.g. a compiled extension module
                 return None
             line = inspect.getsourcelines(object)[1]
-    except TypeError:
+    except (TypeError, OSError, AttributeError):
         return None
 
     return emacs_location(file, line)

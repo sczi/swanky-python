@@ -1,6 +1,7 @@
 import inspect
 import linecache
 import sys
+from collections import namedtuple
 from types import ModuleType
 
 import pytest
@@ -134,6 +135,10 @@ def test_source_location_without_source():
     extension.__file__ = "/nonexistent/extension.so"
     assert source_location(extension) is None
     assert source_location(len) is None
+    assert source_location(namedtuple("Point", "x y")) is None
+    frame = python_eval("import sys\n(lambda: sys._getframe())()", {"__name__": "__main__"})
+    assert source_location(frame) is None
+    assert source_location(frame.f_code) is None
 
 
 def test_eval_region_with_unsaved_buffer(tmp_path):
