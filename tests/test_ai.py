@@ -55,6 +55,11 @@ def test_object_source_unwraps():
     assert object_source(wrapper, "wrapper").startswith("wrapper (no source file)")
 
 
+def test_object_context_of_module():
+    context, _ = ai._object_context(ai)
+    assert f"Source:\nRead file {ai.__file__}, lines 1-" in context
+
+
 class Pictures:
     def __init__(self, *images):
         self.images = images

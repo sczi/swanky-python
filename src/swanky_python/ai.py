@@ -214,7 +214,8 @@ def _object_context(obj):
     for use in a prompt."""
     cls = type(obj)
     name = f"{cls.__module__}.{cls.__qualname__}"
-    definition = obj if inspect.isclass(obj) or inspect.isroutine(obj) else cls
+    has_source = inspect.isclass(obj) or inspect.isroutine(obj) or inspect.ismodule(obj)
+    definition = obj if has_source else cls
     evals = "\n\n".join(_truncate(code.strip(), 1000) for code in recent_evals)
     contents, images = _default_view(obj)
     return f"""Type: {name}
