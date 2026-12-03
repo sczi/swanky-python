@@ -8,6 +8,7 @@ import typing
 from ast import AnnAssign, FunctionDef
 from collections import ChainMap, defaultdict
 from dataclasses import is_dataclass
+from functools import partial
 from inspect import isdatadescriptor, isroutine
 from pathlib import Path
 
@@ -58,8 +59,15 @@ def read_emacs_system_info(name):
     return dict_to_alist(info)
 
 
+def _getdoc(obj):
+    """Docstring of obj, or if it is a partial without its own, of the function it calls."""
+    if isinstance(obj, partial) and obj.__doc__ == partial.__doc__:
+        obj = obj.func
+    return inspect.getdoc(obj)
+
+
 def _symbol_type(obj):
-    if inspect.isroutine(obj):
+    if isroutine(obj):
         return Symbol(':function')
     elif inspect.isclass(obj):
         return Symbol(':class')
@@ -128,7 +136,7 @@ def read_emacs_package_info(package, shallow=False):
 
         def _documentation(name, obj):
             if _symbol_type(obj) != Symbol(':variable'):
-                return inspect.getdoc(obj)
+                return _getdoc(obj)
             else:
                 if name in annotations:
                     return format_type(annotations[name])
@@ -206,7 +214,7 @@ def help_name(obj):
         name = obj.__name__
         if resolve_object_path(name)[0] is obj:
             return name
-    elif inspect.isclass(obj) or inspect.isroutine(obj):
+    elif hasattr(obj, '__qualname__'):
         # builtin methods have no __module__, but their class does
         owner = getattr(obj, '__objclass__', getattr(obj, '__self__', None))
         module = safe_module_name(obj) or safe_module_name(owner) or 'builtins'
@@ -230,7 +238,7 @@ def read_emacs_symbol_info(symbol, kind=None):
 
     common_properties = {'symbol': Symbol(full_name),
                          'name': symbol,
-                         'documentation': inspect.getdoc(obj),
+                         'documentation': _getdoc(obj),
                          'package': module}
     if kind == Symbol(':class'):
         if not inspect.isclass(obj):
@@ -247,7 +255,7 @@ def read_emacs_symbol_info(symbol, kind=None):
                                                            'symbol': Symbol(full_name + '.' + name),
                                                            'defined-in': defined_in(name, obj),
                                                            'args': safe_signature(value),
-                                                           'documentation': inspect.getdoc(value)})
+                                                           'documentation': _getdoc(value)})
                                             for name, value in
                                             inspect.getmembers(obj, inspect.isroutine)
                                             if not name.startswith('_') or name == '__init__'],

@@ -1,5 +1,5 @@
 import sys
-from functools import partial
+from operator import itemgetter
 from types import ModuleType
 
 import pytest
@@ -313,7 +313,7 @@ def variables_module(monkeypatch):
     module = ModuleType("variables_module")
     vars(module).clear()
     vars(module).update(x=1, _=2, __dunder__=3, __dunder_function__=len, function=len,
-                        cls=int, callable=partial(len), module=sys)
+                        cls=int, callable=itemgetter(0), module=sys)
     monkeypatch.setitem(sys.modules, "variables_module", module)
     monkeypatch.setattr(request, "module", "variables_module")
     reset_inspector()

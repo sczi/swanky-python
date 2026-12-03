@@ -122,15 +122,10 @@ basic with =slime-sprof=
 
 more advanced that exports to [[https://ui.perfetto.dev/][perfetto]] or some visualization tool
 ** debugging
-probably integrate with [[https://github.com/svaante/dape][dape]].
-
 see also [[https://github.com/jnsquire/dapper][dapper]], a python implementation of DAP, with more async debugging and introspection
 
 can do things like in the backtrace buffer on an exception, select some frame to
 rerun with the same arguments while stepping through it in the debugger
-
-if we are using dape instead of slime-breakpoints we can remove
-=breakpoints:find-breakpoint= and maybe =cl:getf=
 
 take ideas from [[https://hackernoon.com/the-blind-spots-of-debugging-in-vs-code][The Blind Spots of Debugging in VS Code | HackerNoon]]
 
@@ -356,7 +351,6 @@ inspectable presentation
 - [[https://research.swtch.com/diffcover][research!rsc: Differential Coverage for Debugging]]
 ** compilation
 report compilation notes rather than just catching SyntaxError in backtrace
-** set swank as default for =breakpoint()=?
 ** flow control
 in swank.lisp, to not send messages faster than emacs can receive
 ** eval commands

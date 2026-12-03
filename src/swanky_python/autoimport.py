@@ -19,9 +19,10 @@ def get_candidates(name, all=False):
         if name in members:
             obj = members[name]
             if not all:
-                if inspect.isclass(obj) or inspect.isroutine(obj):
+                if hasattr(obj, '__qualname__'):
                     # to avoid showing other modules that reimported it
-                    if not re.match(rf'_?{mod_name}(\.|$)', obj.__module__):
+                    obj_module = getattr(obj, '__module__', None) or mod_name
+                    if not re.match(rf'_?{mod_name}(\.|$)', obj_module):
                         continue
                 # avoid private modules
                 if '._' in mod_name or mod_name.startswith('_'):

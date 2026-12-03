@@ -2,6 +2,7 @@ import io
 import sys
 from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass
+from functools import cached_property, partial
 from types import ModuleType
 from typing import Generic, TypeVar
 
@@ -99,6 +100,27 @@ def test_variable_package(name, package):
     assert get(read_emacs_symbol_info(name, Symbol(':variable')), 'package') == package
 
 
+def test_partial(monkeypatch):
+    def fetch(url, timeout=10):
+        """Fetch url."""
+
+    module = ModuleType('some_module')
+    module.quick = partial(fetch, timeout=1)
+    module.documented = partial(fetch, timeout=1)
+    module.documented.__doc__ = "Fetch url quickly."
+    monkeypatch.setitem(sys.modules, 'some_module', module)
+
+    assert read_emacs_symbol_info('some_module.quick') == [[Cons(Symbol(':type'),
+                                                                 Symbol(':function'))]]
+    info = read_emacs_symbol_info('some_module.quick', Symbol(':function'))
+    assert get(info, 'args') == '(url, *, timeout=1)'
+    assert get(info, 'documentation') == "Fetch url."
+
+    symbols = get(read_emacs_package_info('some_module'), 'external-symbols')
+    assert {get(symbol, 'name'): get(symbol, 'documentation') for symbol in symbols} == {
+        'quick': "Fetch url.", 'documented': "Fetch url quickly."}
+
+
 @pytest.mark.parametrize('obj, name', [
     (sys.monitoring, 'sys.monitoring'),
     (Counter, 'collections.Counter'),
@@ -111,6 +133,8 @@ def test_variable_package(name, package):
     (OrderedDict.move_to_end, 'collections.OrderedDict.move_to_end'),
     (Counter(), 'collections.Counter'),
     (3, 'int'),
+    (partial(len), 'functools.partial'),
+    (cached_property(len), 'functools.cached_property'),
     (lambda: None, 'function'),
     (ModuleType('unreachable'), 'module'),
     (ModuleType('sys'), 'module')])
