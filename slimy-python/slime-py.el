@@ -118,16 +118,35 @@ and string parts select the enclosing node.  Statements are never returned."
   "Return (START . END) of NODE, or nil if NODE is nil."
   (and node (cons (treesit-node-start node) (treesit-node-end node))))
 
+(defun slime-py--repl-update-parser (&rest _)
+  "Limit the repl's python parser to the current input."
+  (when-let* (((derived-mode-p 'slime-repl-mode))
+              (parser (car (treesit-parser-list nil 'python)))
+              (start (and slime-repl-input-start-mark
+                          (marker-position slime-repl-input-start-mark))))
+    (save-restriction
+      (widen)
+      (treesit-parser-set-included-ranges parser `((,start . ,(point-max)))))))
+;; the mark can also move without the text changing
+(advice-add 'slime-mark-input-start :after #'slime-py--repl-update-parser)
+
+(defun slime-py--parsed-at-point-p ()
+  "Return non-nil if point is in code parsed as python.
+In the repl only the current input is, not output or previous inputs."
+  (and (treesit-parser-list nil 'python)
+       (or (not (derived-mode-p 'slime-repl-mode))
+           (>= (point) slime-repl-input-start-mark))))
+
 (defun slime-py--bounds-of-symbol-at-point (oldfun)
-  "Return bounds of the dotted name at point, using OLDFUN outside python buffers."
-  (if (treesit-parser-list nil 'python)
+  "Return bounds of the dotted name at point, using OLDFUN outside python code."
+  (if (slime-py--parsed-at-point-p)
       (slime-py--node-bounds (slime-py--symbol-node))
     (funcall oldfun)))
 (advice-add 'slime-bounds-of-symbol-at-point :around #'slime-py--bounds-of-symbol-at-point)
 
 (defun slime-py--bounds-of-sexp-at-point (oldfun)
-  "Return bounds of the expression at point, using OLDFUN outside python buffers."
-  (if (treesit-parser-list nil 'python)
+  "Return bounds of the expression at point, using OLDFUN outside python code."
+  (if (slime-py--parsed-at-point-p)
       (slime-py--node-bounds (slime-py--expression-node))
     (funcall oldfun)))
 (advice-add 'slime-bounds-of-sexp-at-point :around #'slime-py--bounds-of-sexp-at-point)
@@ -137,7 +156,8 @@ and string parts select the enclosing node.  Statements are never returned."
 (defun slime-py-eval-sexp-at-point ()
   "Eval the expression the point is in."
   (interactive)
-  (let ((node (slime-py--sexp-node)))
+  (let ((node (or (and (slime-py--parsed-at-point-p) (slime-py--sexp-node))
+                  (user-error "No expression at point"))))
     (slime-flash-region (treesit-node-start node) (treesit-node-end node))
     (slime-py--eval-region (treesit-node-start node) (treesit-node-end node))))
 
@@ -185,7 +205,7 @@ bar(foo(3))."
 
 (defun slime-py--eval-node (node what)
   "Evaluate NODE, or signal that point is not in WHAT."
-  (unless node
+  (unless (and node (slime-py--parsed-at-point-p))
     (user-error "Not in %s" what))
   (let ((region (slime-py--node-region node)))
     (slime-eval-region (car region) (cdr region))))
@@ -505,6 +525,8 @@ Calls ORIG with ARGS and `process-connection-type' nil."
         (set-syntax-table python-mode-syntax-table)
         (hl-line-mode -1)
         (add-hook 'post-command-hook 'slime-py--multiline-dots nil t)
+        (treesit-parser-create 'python)
+        (add-hook 'after-change-functions #'slime-py--repl-update-parser nil t)
         (setq-local comment-start "# "
                     comment-start-skip "#+\\s-*"
                     indent-line-function 'slime-py--repl-indent-line

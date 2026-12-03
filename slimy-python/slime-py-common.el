@@ -126,10 +126,12 @@ j888888888888888888888888888888888888888'  8888888888888
   (slime-py--node-up (slime-py--parent-type-p '("module"))))
 
 (defun slime-py--node-region (node)
-  "Return (START . END) of NODE, with START at the beginning of its line."
+  "Return (START . END) of NODE, with START at the beginning of its line.
+In the repl, START is after the prompt."
   (cons (save-excursion
           (goto-char (treesit-node-start node))
-          (pos-bol))
+          ;; unlike `pos-bol', this stops at the prompt's field
+          (line-beginning-position))
         (treesit-node-end node)))
 
 (defun slime-py--insert-result-comment (start end value)

@@ -38,17 +38,6 @@ then eval defun (or optionally another function) at mark"
   :desc "Function" "f" 'slime-help-function
   :desc "Bytecode" "b" 'slime-disassemble-symbol)
 
- (:map slime-inspector-mode-map
-  :n [C-i] 'slime-inspector-next
-  :n "g r" 'slime-inspector-reinspect
-  :n "g o" 'slime-py-inspector-options
-  :n "g v" 'slime-py-inspector-views
-  :n "g s" 'slime-py-inspector-view-source
-  :n "g n" 'slime-py-ai-inspector-view
-  :n "g q" 'slime-py-ai-inspector-question
-  :n "d" 'slime-inspector-describe
-  (:leader "m h" slime-py-help-map))
-
  (:map evil-motion-state-map
        "<tab>" nil)
 
@@ -116,8 +105,20 @@ then eval defun (or optionally another function) at mark"
                  "(" #'python-nav-backward-statement
                  ")" #'python-nav-forward-statement))
 
+;; these need to be in after! slime, otherwise evil-collection overrides them
 (after! slime
-  (map! (:map sldb-mode-map
+  (map! (:map slime-inspector-mode-map
+         :n [C-i] 'slime-inspector-next
+         :n "g r" 'slime-inspector-reinspect
+         :n "g o" 'slime-py-inspector-options
+         :n "g v" 'slime-py-inspector-views
+         :n "g s" 'slime-py-inspector-view-source
+         :n "g n" 'slime-py-ai-inspector-view
+         :n "g q" 'slime-py-ai-inspector-question
+         :n "d" 'slime-inspector-describe
+         (:leader "m h" slime-py-help-map))
+
+        (:map sldb-mode-map
          :n "A" #'slime-py-autodebug
          :n "r" #'slime-py-set-repl-to-frame
          :n "o" #'sldb-show-source
