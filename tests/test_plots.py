@@ -1,3 +1,4 @@
+import base64
 import io
 
 import pytest
@@ -24,12 +25,18 @@ grid = np.arange(9.0).reshape(3, 3)
     lambda ax: ax.pie(x),
     lambda ax: ax.boxplot(x),
     lambda ax: ax.violinplot(x),
-    lambda ax: ax.streamplot(x, x, grid, grid),
+    lambda ax: ax.streamplot(x, x, grid, grid, density=.1),
     lambda ax: ax.clabel(ax.contour(grid)),
     lambda ax: ax.figure.colorbar(ax.imshow(grid)),
 ])
-def test_plots_are_displayed(plot):
+def test_plots_are_displayed(plot, monkeypatch):
+    monkeypatch.setattr(Figure, "savefig", lambda *args, **kwargs: None)  # it's slow
     assert get_result_image(plot(Figure().add_subplot())).description == "plot"
+
+
+def test_plot_is_rendered():
+    image = get_result_image(Figure().add_subplot().plot(x, x))
+    assert base64.b64decode(image.data).startswith(b"\x89PNG")
 
 
 def test_other_values_are_not_plots():

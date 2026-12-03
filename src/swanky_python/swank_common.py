@@ -302,6 +302,15 @@ def _spec_origin_matches(name, filename):
                 and os.path.realpath(spec.origin) == filename)
 
 
+def _file_id(path):
+    """Identifies the file at path; much faster than finding its realpath."""
+    try:
+        stat = os.stat(path)
+        return stat.st_dev, stat.st_ino
+    except OSError:  # e.g. the file was deleted
+        return os.path.realpath(path)
+
+
 def filename_to_module_name(filename):
     """Find name of python module for a filename.
 
@@ -311,10 +320,12 @@ def filename_to_module_name(filename):
     is already loaded, then the most specific name (keeping package context so
     relative imports work)."""
     filename = os.path.realpath(filename)
+    file_id = _file_id(filename)
 
     loaded = [name for name, module in list(sys.modules.items())
               if getattr(module, '__file__', None)
-              and os.path.realpath(module.__file__) == filename]
+              and _file_id(module.__file__) == file_id
+              and os.path.realpath(module.__file__) == filename]  # not just a hardlink
     if loaded:
         return max(loaded, key=lambda name: name.count('.'))
 

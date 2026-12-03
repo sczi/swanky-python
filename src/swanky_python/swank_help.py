@@ -9,9 +9,11 @@ from ast import AnnAssign, FunctionDef
 from collections import ChainMap, defaultdict
 from dataclasses import is_dataclass
 from inspect import isdatadescriptor, isroutine
+from pathlib import Path
 
 from packaging.requirements import Requirement
 from sexpdata import Symbol
+from typeshed_client import get_search_context
 from typeshed_client.parser import get_stub_names
 
 from .swank_common import (defslimefun, dict_to_alist, format_type, isdunder,
@@ -90,14 +92,17 @@ def get_type_hints(cls):
             if a.returns:
                 return ast.unparse(a.returns)
 
+    # without a search_path typeshed_client runs a new python process to get sys.path
+    context = get_search_context(search_path=[Path(path) for path in sys.path
+                                              if path and isinstance(path, str)])
     all_child_nodes = []
     if inspect.ismodule(cls):
-        stubs = get_stub_names(cls.__name__)
+        stubs = get_stub_names(cls.__name__, search_context=context)
         if stubs:
             all_child_nodes.append(stubs)
     else:
         for c in cls.__mro__:
-            stubs = get_stub_names(c.__module__)
+            stubs = get_stub_names(c.__module__, search_context=context)
             if stubs:
                 if name_info := stubs.get(c.__qualname__):
                     if name_info.child_nodes:
