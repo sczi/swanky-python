@@ -257,7 +257,7 @@ THREAD identifies sldb buffer."
   "Handles highlighting the exact python source snippet.
 If :end-position is the last element of SOURCE-LOCATION, then remove it before
 calling OLDFUN so as not to confuse slime, and highlight to :end-position."
-  (if (eq :end-position (caar (last source-location)))
+  (if (eq :end-position (car-safe (car (last source-location))))
       (let ((end-position (cadr (last source-location)))
             (position (cadr (assq :position source-location))))
         (setf (car (last source-location)) nil)

@@ -3,7 +3,7 @@ from functools import partial
 from types import ModuleType
 
 import pytest
-from sexpdata import Symbol
+from sexpdata import Quoted, Symbol
 
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import inspector, rpc
@@ -19,7 +19,8 @@ from swanky_python.swank import (init_inspector, inspector_next, inspector_pop,
                                  inspector_reinspect)
 from swanky_python.swank_common import (SwankImage, emacs_location, get_last_result,
                                         import_module, python_eval, recent_evals,
-                                        request, result_image_handlers)
+                                        request, result_image_handlers,
+                                        source_location)
 
 request.module = "__main__"
 
@@ -53,6 +54,18 @@ def test_init_inspector_with_definition():
     result = init_inspector(None, "swanky_python.inspector.inspect_object")
     assert result["title"] == "a function"
     assert inspector.inspector_state.object is inspect_object
+
+
+def test_find_source_location_of_part():
+    def location(obj):
+        reset_inspector()
+        inspect_object(obj)
+        return swank_eval([Symbol("swank:find-source-location-for-emacs"),
+                           Quoted([Symbol(":inspector"), 0])])
+
+    assert location(inspect_object) == source_location(inspect_object)
+    assert location(AmbiguousEq()) == source_location(AmbiguousEq)  # falls back to the class
+    assert location(3) == [Symbol(":error"), "No source found for int"]
 
 
 def test_pop_and_next():

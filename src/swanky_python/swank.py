@@ -22,7 +22,7 @@ from .swank_common import (_keyword_list, backtraces, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
                            get_result_image, import_module, jedilock,
                            python_eval, repr, request, resolve_name,
-                           safe_signature, source_location)
+                           safe_signature, source_location, type_name)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -107,6 +107,15 @@ def operator_arglist(name, _module):
 def find_definition_for_thing(lookup_result):
     """Returns source location for object."""
     return source_location(lookup_result[0])
+
+
+@defslimefun
+def find_source_location_for_emacs(spec):
+    """Source location of the inspector part in `spec`, or else of its class."""
+    _inspector, part = spec
+    obj = inspector_nth_part(part)
+    return (source_location(obj) or source_location(type(obj))
+            or [Symbol(':error'), f"No source found for {type_name(obj)}"])
 
 
 @defslimefun
