@@ -50,6 +50,8 @@ then eval defun (or optionally another function) at mark"
  (:map python-base-mode-map
   "<tab>" #'company-complete
   "C-c C-v" nil
+  :vo "a d" #'+evil:defun-txtobj
+  :vo "i d" #'+evil:defun-txtobj
   :nvi "M-d" #'slime-eval-defun
   "M-w" #'slime-py-eval-sexp-at-point
   "M-e" #'slime-py-eval-statement-at-point

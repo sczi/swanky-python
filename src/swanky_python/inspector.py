@@ -195,10 +195,13 @@ class InspectorState:
     views: list[AppliedView] = field(default_factory=list)  # as of the last render
     current: Optional[AppliedView] = None  # the one of views that is shown
     explanation: str = ""  # by an LLM, kept until explicitly reinspected
+    rendered: bool = False  # False during a render, which may be paused in the debugger
 
     @property
     def autorefresh(self):
-        return isinstance(self.object, GlobalVariables)
+        """Whether to refresh after running code. Not for an AI explanation, as that
+        would ask the LLM again each time."""
+        return self.current.name != "AI Explanation"
 
     def update_views(self):
         """Find the views applicable to the object, and the current one: the preferred
@@ -281,7 +284,11 @@ class InspectorState:
                                    for id, v in enumerate(self.views, first_id)]]
 
     def to_elisp(self, debug=False):
-        self.prepare_content(debug)
+        self.rendered = False
+        try:
+            self.prepare_content(debug)
+        finally:
+            self.rendered = True
         parts, *bounds = self.prepare_range(0, 500)
         return {
             "title": self.title(),
@@ -380,12 +387,10 @@ def inspectee_help_name():
     return help_name(inspector_state.object)
 
 
-def reinspect():
-    rpc.inspector_reinspect(inspector_state.to_elisp())
-
-
-def refresh(globals_changed=False):
-    """Refresh the inspector in Emacs if what it shows may have changed. Called after
-    running code, as when a view is added its class may not be fully defined yet."""
-    if inspector_state and (views_changed or (globals_changed and inspector_state.autorefresh)):
-        reinspect()
+def refresh():
+    """Refresh the inspector in Emacs. Called after running code, as when a view is
+    added its class may not be fully defined yet, and when a thread pauses in the
+    debugger."""
+    state = inspector_state  # another thread may change it
+    if state and state.rendered and (views_changed or state.autorefresh):
+        rpc.inspector_reinspect(state.to_elisp())

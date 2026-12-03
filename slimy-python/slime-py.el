@@ -865,17 +865,23 @@ the buffer."
 
 (defslimefun slime-py--inspector-reinspect (parts)
   "Show PARTS from python in the inspector, if it's still open.
-Keeps the position in the inspector, and the selected window and buffer."
+Keeps the position and scrolling in the inspector, and the selected
+window and buffer."
   (when-let* ((buffer (get-buffer (slime-buffer-name :inspector))))
     (with-current-buffer buffer
       (let* ((window (get-buffer-window buffer t))
              (point (save-excursion
                       (when window (goto-char (window-point window)))
-                      (slime-inspector-position))))
+                      (slime-inspector-position)))
+             (start-line (when window (line-number-at-pos (window-start window)))))
         (save-window-excursion
           (slime-open-inspector parts point))
         (when window
-          (set-window-point window (point)))))))
+          (set-window-point window (point))
+          (save-excursion
+            (goto-char (point-min))
+            (forward-line (1- start-line))
+            (set-window-start window (point) t)))))))
 
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for PRESENTATION.

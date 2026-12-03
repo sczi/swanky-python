@@ -616,7 +616,7 @@ def python_eval(string, globals=None, locals=None, *, filename=None,
     autoreload.autoreload(globals)
 
     from . import inspector
-    inspector.refresh(globals_changed=save_result)
+    inspector.refresh()
     if capture_output:
         return output.getvalue(), result
     else:

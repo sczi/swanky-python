@@ -287,8 +287,42 @@ def test_defining_views_refreshes_once(refreshes, save_result):
     assert function == Symbol("slime-py--inspector-reinspect")
     assert [name for name, _, _ in title_views(parts)] == ["First", "New"]
     assert current_title_views(parts) == ["First"]
-    python_eval("1 + 1", save_result=save_result)
+
+
+@pytest.mark.parametrize("save_result", [True, False])
+def test_evals_refresh(refreshes, save_result):
+    items = [1]
+    add_view(View(list, "Elements", lambda items: enumerate(items)))
+    inspect_object(items)
+    python_eval("items.append(2)", {"items": items, "__name__": __name__}, save_result=save_result)
     assert len(refreshes) == 1
+    assert inspector.inspector_state.parts == [items, 1, 2]
+
+
+def test_no_refresh_of_ai_explanation(refreshes):
+    add_views(Thing, ("AI Explanation", 100))
+    set_inspector_view("AI Explanation")
+    python_eval("1 + 1")
+    assert refreshes == []
+
+
+def test_no_refresh_during_render(refreshes):
+    """As when stepping through a view."""
+    def stepped_view(items):
+        yield "before"
+        inspector.refresh()
+        yield "after"
+
+    add_view(View(list, "Stepped", stepped_view))
+    content = inspect_object([])["content"][0]
+    assert content[-2:] == ["before", "after"]
+    assert refreshes == []
+
+
+def test_no_refresh_after_quitting(refreshes):
+    swank_eval([Symbol("swank:quit-inspector")])
+    python_eval("1 + 1")
+    assert refreshes == []
 
 
 def test_importing_views_refreshes(refreshes, tmp_path, monkeypatch):

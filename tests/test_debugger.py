@@ -8,7 +8,8 @@ from types import ModuleType, SimpleNamespace
 import pytest
 from sexpdata import Symbol
 
-from swanky_python import debugger, swank_common
+import swanky_python.views  # noqa: F401  registers the built-in views
+from swanky_python import debugger, inspector, rpc, swank_common
 from swanky_python.swank import eval_region, load_file
 from swanky_python.swank_common import Backtrace, python_eval, request
 
@@ -118,6 +119,44 @@ def test_invoke_paused_restart(monkeypatch, name, stepping):
     assert q.get_nowait() == (name, frame)
     assert sent == [[Symbol(':debug-return'), 1, 1, stepping]]
     assert not debugger.is_paused(1)
+
+
+def test_pausing_refreshes_inspector(monkeypatch):
+    """Also in a thread not started by swank, where request.module isn't set."""
+    thing, sent = SimpleNamespace(x=1), []
+
+    def in_thread():
+        breakpoint()
+        thing.x = 2
+        double(1)
+
+    def send(message):
+        sent.append(message)
+        if message[0] == Symbol(':ed-rpc-no-wait'):  # the refresh comes last
+            thread = threading.get_native_id()
+            command = 'next' if len(shown) < 2 else 'continue'
+            shown.append(inspector.inspector_state.content)
+            frame = swank_common.backtraces.pop(thread).frames[0]
+            debugger.restarts_for_thread[thread].put((command, frame))
+
+    shown = []
+    monkeypatch.setattr(request, 'module', __name__, raising=False)
+    monkeypatch.setattr(debugger, 'is_connected', lambda: True)
+    monkeypatch.setattr(debugger, 'swank_send', send)
+    monkeypatch.setattr(rpc, 'swank_send', send)
+    monkeypatch.setattr(sys, 'breakpointhook', debugger.breakpoint_hook)
+    inspector.reset_inspector()
+    inspector.inspect_object(thing)
+    inspector.set_inspector_view("Raw")
+    try:
+        thread = threading.Thread(target=in_thread)
+        thread.start()
+        thread.join(10)
+        assert not thread.is_alive()
+    finally:
+        inspector.reset_inspector()
+    values = [content[content.index("x: int = ") + 1][1] for content in shown]
+    assert values == ["1", "1", "2"]
 
 
 def test_no_source_is_not_an_error(monkeypatch):

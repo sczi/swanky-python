@@ -16,7 +16,7 @@ from typing import Any
 from more_itertools.recipes import nth
 from sexpdata import Symbol
 
-from . import server
+from . import inspector, server
 from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
 from .swank import _swank_pprint, disassemble, inspect_presentation, interactive_eval
@@ -391,6 +391,9 @@ def wait_in_sldb(frame, reason):
         flush_output()
         start_debugger(Paused(reason), thread, [f for f, _ in traceback.walk_stack(frame)],
                        restarts=paused_restarts)
+        if not hasattr(request, 'module'):  # not a thread of swank
+            request.module = frame.f_globals.get('__name__')
+        inspector.refresh()
         return q.get()
     finally:
         del restarts_for_thread[thread]

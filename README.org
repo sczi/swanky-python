@@ -117,9 +117,10 @@ bring up a transient menu where you can toggle options for a view, for example
 in the "Raw" view it toggles the display of attributes of different kinds like
 dunder and private. A useful shortcut is =slime-py-inspect-last-result= which will
 open the inspector on the last evaluation result. =slime-py-whos= will open an
-inspector view of all global variables similar to IPython's =%whos= command, and
-will refresh it after every evaluation. =slime-inspector-describe= will open the
-=slime-help= page for the currently inspected object.
+inspector view of all global variables similar to IPython's =%whos= command. The
+inspector is refreshed after every evaluation, and at every step in the debugger.
+=slime-inspector-describe= will open the =slime-help= page for the currently
+inspected object.
 
 [[https://github.com/user-attachments/assets/bead88c7-9462-4695-86b5-23b7b65b3d4d][inspector]]
 ** Evaluation

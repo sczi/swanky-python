@@ -162,6 +162,11 @@ def inspector_reinspect():
 
 
 @defslimefun
+def quit_inspector():
+    reset_inspector()
+
+
+@defslimefun
 @jedilock
 def autodoc(context, *, print_right_margin=None):
     j, position = get_jedi()
