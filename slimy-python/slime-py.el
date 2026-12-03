@@ -846,17 +846,19 @@ Keeps the position in the inspector, and the selected window and buffer."
           (set-window-point window (point)))))))
 
 (defun slime-py-describe-presentation (presentation)
-  "Open slime-help for the type of PRESENTATION."
-  (slime-help-symbol (slime-eval `(swank-common:type-name
+  "Open slime-help for PRESENTATION.
+Shows the object itself if it's a module, class or function, otherwise its type."
+  (slime-help-symbol (slime-eval `(swank-help:help-name
                                    (cl:nth-value 0
                                                  (swank:lookup-presented-object
                                                   ',(slime-presentation-id presentation)))))))
 (advice-add 'slime-describe-presentation :override 'slime-py-describe-presentation)
 
 (defun slime-py-inspector-describe ()
-  "Open slime-help for the type of the currently inspected object."
+  "Open slime-help for the currently inspected object.
+Shows the object itself if it's a module, class or function, otherwise its type."
   (interactive)
-  (slime-help-symbol (slime-eval `(inspector:inspectee-type))))
+  (slime-help-symbol (slime-eval '(inspector:inspectee-help-name))))
 (advice-add 'slime-inspector-describe :override 'slime-py-inspector-describe)
 
 (defun slime-py-generate-slime-secret ()

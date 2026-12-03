@@ -1,12 +1,16 @@
 import io
+import sys
+from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Generic, TypeVar
 
+import pytest
 from sexpdata import Symbol
-from swanky_python.swank_common import format_type, request
+from swanky_python.swank_common import Cons, format_type, request
 from swanky_python.swank_help import (_class_symbol, _get_class_slots,
                                       _get_instance_slots, get_type_hints,
-                                      read_emacs_package_info,
+                                      help_name, read_emacs_package_info,
                                       read_emacs_symbol_info)
 
 T = TypeVar('T')
@@ -79,3 +83,36 @@ def test_private_module_names_hidden():
     identifiers = names(get(read_emacs_package_info('collections'), 'external-symbols'))
     assert 'Counter' in identifiers
     assert not any(name.startswith('_') for name in identifiers)
+
+
+def test_module_not_in_sys_modules():
+    assert 'sys.monitoring' not in sys.modules
+    info = read_emacs_package_info('sys.monitoring')
+    assert {'get_tool', 'events'} <= names(get(info, 'external-symbols'))
+
+
+@pytest.mark.parametrize('name, package', [('sys.monitoring.events', 'sys.monitoring'),
+                                           ('sys.monitoring.events.CALL', 'sys.monitoring'),
+                                           ('sys.maxsize', 'sys')])
+def test_variable_package(name, package):
+    assert read_emacs_symbol_info(name) == [[Cons(Symbol(':type'), Symbol(':variable'))]]
+    assert get(read_emacs_symbol_info(name, Symbol(':variable')), 'package') == package
+
+
+@pytest.mark.parametrize('obj, name', [
+    (sys.monitoring, 'sys.monitoring'),
+    (Counter, 'collections.Counter'),
+    (int, 'builtins.int'),
+    (len, 'builtins.len'),
+    (sys.monitoring.get_tool, 'sys.monitoring.get_tool'),
+    (Counter().most_common, 'collections.Counter.most_common'),
+    ([].append, 'builtins.list.append'),
+    (deque().append, 'collections.deque.append'),
+    (OrderedDict.move_to_end, 'collections.OrderedDict.move_to_end'),
+    (Counter(), 'collections.Counter'),
+    (3, 'int'),
+    (lambda: None, 'function'),
+    (ModuleType('unreachable'), 'module'),
+    (ModuleType('sys'), 'module')])
+def test_help_name(obj, name):
+    assert help_name(obj) == name

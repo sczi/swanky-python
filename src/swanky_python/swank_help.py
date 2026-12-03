@@ -17,8 +17,8 @@ from typeshed_client import get_search_context
 from typeshed_client.parser import get_stub_names
 
 from .swank_common import (defslimefun, dict_to_alist, format_type,
-                           resolve_name, safe_module_name, safe_signature,
-                           safe_str, type_name)
+                           resolve_name, resolve_object_path, safe_module_name,
+                           safe_signature, safe_str, type_name)
 
 distribution_packages = defaultdict(set)
 distributions = {}
@@ -112,9 +112,14 @@ def get_type_hints(cls):
             if ast_type(name_info)}
 
 
+def _resolve_module(name):
+    """Find a module that may only be an attribute of another, like sys.monitoring."""
+    return sys.modules[name] if name in sys.modules else pkgutil.resolve_name(name)
+
+
 @defslimefun
 def read_emacs_package_info(package, shallow=False):
-    module = sys.modules[package]
+    module = _resolve_module(package)
 
     if shallow:
         external_symbols = {}
@@ -185,24 +190,43 @@ def _get_class_slots(cls):
             if not name.startswith('_')]
 
 
+def _containing_module(full_name):
+    """Name of the innermost module containing full_name."""
+    module = full_name.rpartition('.')[0] or full_name
+    while not inspect.ismodule(_resolve_module(module)):
+        module = module.rpartition('.')[0]
+    return module
+
+
+@defslimefun
+def help_name(obj):
+    """Name of the help page for obj: its own if it is a module, class or
+    function that can be found by name, otherwise that of its type."""
+    if inspect.ismodule(obj):
+        name = obj.__name__
+        if resolve_object_path(name)[0] is obj:
+            return name
+    elif inspect.isclass(obj) or inspect.isroutine(obj):
+        # builtin methods have no __module__, but their class does
+        owner = getattr(obj, '__objclass__', getattr(obj, '__self__', None))
+        module = safe_module_name(obj) or safe_module_name(owner) or 'builtins'
+        name = module + '.' + obj.__qualname__
+        # compare names, as a bound method is not the function found in its class
+        if getattr(resolve_object_path(name)[0], '__qualname__', None) == obj.__qualname__:
+            return name
+    return type_name(obj)
+
+
 @defslimefun
 def read_emacs_symbol_info(symbol, kind=None):
     obj, full_name = resolve_name(symbol)
     if obj is None:
         return
 
-    if hasattr(obj, '__module__'):
-        module = obj.__module__
-    else:
-        module = full_name.rsplit('.', maxsplit=1)[0]
-        if module not in sys.modules:
-            module = pkgutil.resolve_name(module).__module__
-
     if kind is None:
-        if module:
-            return [dict_to_alist({'type': _symbol_type(obj)})]
-        else:
-            return
+        return [dict_to_alist({'type': _symbol_type(obj)})]
+
+    module = getattr(obj, '__module__', None) or _containing_module(full_name)
 
     common_properties = {'symbol': Symbol(full_name),
                          'name': symbol,

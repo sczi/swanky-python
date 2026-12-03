@@ -11,6 +11,7 @@ from sexpdata import Symbol
 from . import rpc
 from .swank_common import (AIExplanation, SwankImage, defslimefun, isdunder,
                            pydict, repr, source_location, type_name)
+from .swank_help import help_name
 
 inspector_state, inspector_history, history_ids = None, [], set()
 
@@ -375,8 +376,8 @@ def inspector_view_source():
 
 
 @defslimefun
-def inspectee_type():
-    return type_name(inspector_state.object)
+def inspectee_help_name():
+    return help_name(inspector_state.object)
 
 
 def reinspect():
