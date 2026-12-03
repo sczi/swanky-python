@@ -193,6 +193,89 @@ bar(foo(3))."
     (when (fboundp 'evil-insert-state)
       (evil-insert-state))))
 
+(defun slime-py--list-start ()
+  "Return the position just inside the innermost brackets around point.
+In evil normal state, a cursor on an opening bracket counts as inside it."
+  (let ((pos (if (and (eq (bound-and-true-p evil-state) 'normal)
+                      (looking-at-p "\\s("))
+                 (1+ (point))
+               (point))))
+    (1+ (or (nth 1 (save-excursion (syntax-ppss pos)))
+            (user-error "Not in an argument list")))))
+
+(defun slime-py--arg-starts (start)
+  "Return the positions of the elements in the brackets whose inside is at START."
+  (save-excursion
+    (let ((end (or (ignore-errors (scan-lists (1- start) 1 0)) (point-max)))
+          (starts (list start)))
+      (goto-char start)
+      (while (search-forward "," end t)
+        (let ((state (save-excursion (syntax-ppss))))
+          (when (and (eql (nth 1 state) (1- start))
+                     (not (nth 8 state))) ; in a string or comment
+            (push (point) starts))))
+      (cl-loop for pos in (nreverse starts)
+               do (goto-char pos)
+               (forward-comment (buffer-size)) ; skips whitespace too
+               unless (or (eobp) (looking-at-p "\\s)"))
+               collect (point)))))
+
+(defun slime-py--arg-separator (arg)
+  "Return the whitespace to separate a new element from its neighbour.
+That is a newline and indentation if the element at ARG starts its line,
+otherwise a space."
+  (let ((before (save-excursion
+                  (goto-char arg)
+                  (buffer-substring-no-properties (pos-bol) arg))))
+    (if (string-blank-p before)
+        (concat "\n" before)
+      " ")))
+
+(defun slime-py--insert-in-list (fun)
+  "Call FUN to insert in the list at point, then enter evil insert state.
+FUN is passed the position just inside the brackets and those of the
+elements.  If there are no elements, just move inside the brackets.
+In the repl, only consider the current input."
+  (save-restriction
+    (when (derived-mode-p 'slime-repl-mode)
+      (narrow-to-region slime-repl-input-start-mark (point-max)))
+    (let* ((start (slime-py--list-start))
+           (args (slime-py--arg-starts start)))
+      (if args
+          (funcall fun start args)
+        (goto-char start))))
+  (when (and (bound-and-true-p evil-local-mode)
+             (fboundp 'evil-insert-state))
+    (evil-insert-state)))
+
+(defun slime-py-insert-first-arg ()
+  "Make room for a new first element in the argument list or brackets at point.
+It goes on its own line if the existing elements do."
+  (interactive "*")
+  (slime-py--insert-in-list
+   (lambda (_start args)
+     (goto-char (car args))
+     (save-excursion
+       (insert "," (slime-py--arg-separator (or (cadr args) (car args))))))))
+
+(defun slime-py-append-arg ()
+  "Make room for a new last element in the argument list or brackets at point.
+It goes on its own line if the last element does."
+  (interactive "*")
+  (slime-py--insert-in-list
+   (lambda (start args)
+     (let ((separator (slime-py--arg-separator (car (last args)))))
+       (goto-char (1- (scan-lists (1- start) 1 0)))
+       (forward-comment (- (buffer-size)))
+       (unless (eq (char-before) ?,)
+         (insert ","))
+       (cond ((looking-at-p "[ \t]+\\s)")
+              (delete-horizontal-space))
+             ((and (string-prefix-p "\n" separator)
+                   (looking-at-p "[ \t]*\\(#.*\\)?$"))
+              (goto-char (pos-eol))))   ; keep a comment with its element
+       (insert separator)))))
+
 (advice-add 'slime-eval-region :before 'slime-flash-region)
 
 (defun slime-py--ensure-python-mode ()
