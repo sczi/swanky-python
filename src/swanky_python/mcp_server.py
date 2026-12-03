@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import ai, inspector
 from .swank_common import (backtraces, defslimefun, python_eval, repr,
-                           resolve_object_path)
+                           request, resolve_object_path)
 
 # needed to filter deprecation warning inside fastmcp jwt.py
 with warnings.catch_warnings():
@@ -139,6 +139,8 @@ def execute_python(code: str, ctx: Context) -> ToolResult:
     if not (session_id := _session_id(ctx)):
         return _execution_result(error="This MCP only works with OpenCode v2")
 
+    request.module = _session_module_name(session_id)
+    request.autoconfirm = True
     globals = _globals_for_session(session_id)
 
     try:

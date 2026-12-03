@@ -1,5 +1,6 @@
 import pickle
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -7,6 +8,7 @@ from swanky_python.swank_common import python_eval
 
 pytest.importorskip("fastmcp")
 
+from swanky_python import mcp_server  # noqa: E402
 from swanky_python.mcp_server import _globals_for_session, cleanup_session  # noqa: E402
 
 
@@ -47,3 +49,18 @@ def test_cleanup_session(session):
     assert f.__module__ not in sys.modules
     assert f() == 1  # e.g. a view defined in the session still works
     assert "x" not in _globals_for_session(session)
+
+
+def test_execute_python_sets_request(session, monkeypatch):
+    monkeypatch.setattr(mcp_server, "_session_id", lambda ctx: session)
+    code = """
+from swanky_python.rpc import y_or_n_p
+from swanky_python.swank_common import pydict, type_name
+
+class Point: pass
+
+pydict()[0] is globals(), type_name(Point()), y_or_n_p("?")"""
+    with ThreadPoolExecutor() as pool:  # request is thread local, and set in the main thread
+        result = pool.submit(mcp_server.execute_python, code, None).result()
+    assert result.structured_content["error"] == ""
+    assert _globals_for_session(session)["_"] == (True, "Point", True)
