@@ -2,6 +2,7 @@ import ast
 import asyncio
 import sys
 import threading
+from queue import Queue
 from types import SimpleNamespace
 
 import pytest
@@ -21,8 +22,7 @@ def run(monkeypatch):
         def wait_in_sldb(frame, reason):
             code = frame.f_code
             pauses.append((reason, code.co_name, frame.f_lineno - code.co_firstlineno))
-            command = next(answers, 0)
-            return (command, frame) if command in ('step', 'next', 'out') else command
+            return next(answers, 'continue'), frame
 
         monkeypatch.setattr(debugger, 'wait_in_sldb', wait_in_sldb)
         monkeypatch.setattr(sys, 'breakpointhook', debugger.breakpoint_hook)
@@ -100,6 +100,23 @@ def test_stepping_off_the_end_of_a_thread(run):
         thread.join()
 
     assert run(in_thread, *['next'] * 9)[-1][0] == "target returned 2"
+
+
+@pytest.mark.parametrize('name, stepping', [
+    ('continue', False), ('step', True), ('next', True), ('out', True), ('abort', False)])
+def test_invoke_paused_restart(monkeypatch, name, stepping):
+    frame, q, sent = sys._getframe(), Queue(), []
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(debugger.Paused("Step"), [frame], None, None))
+    monkeypatch.setitem(debugger.restarts_for_thread, 1, q)
+    monkeypatch.setattr(debugger, 'swank_send', sent.append)
+    n = [restart for restart, _ in debugger.paused_restarts].index(name)
+    with pytest.raises(swank_common.Abort):
+        debugger.invoke_nth_restart_for_emacs(1, n)
+    assert q.get_nowait() == (name, frame)
+    assert sent == [[Symbol(':debug-return'), 1, 1, stepping]]
+    assert not debugger.is_paused(1)
 
 
 def test_no_source_is_not_an_error(monkeypatch):

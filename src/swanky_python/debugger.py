@@ -40,6 +40,13 @@ class Paused(Exception):
     """Not an error, but the reason a running thread is stopped in sldb."""
 
 
+paused_restarts = [['continue', "Continue execution."],
+                   ['step', "Step to the next line, entering calls."],
+                   ['next', "Step to the next line, over calls."],
+                   ['out', "Run until this function returns."],
+                   ['abort', "Abort execution."]]
+
+
 def is_paused(thread):
     return thread in backtraces and isinstance(backtraces[thread].exception, Paused)
 
@@ -203,6 +210,10 @@ def sldb_disassemble(frame_id):
 
 @defslimefun('swank')
 def invoke_nth_restart_for_emacs(_level, n):
+    if is_paused(request.thread):
+        name, _description = paused_restarts[n]
+        resume(name)
+        raise Abort('nil')
     if request.thread in restarts_for_thread:
         swank_send([Symbol(':debug-return'), request.thread, 1, False])
         del backtraces[request.thread]
@@ -346,10 +357,10 @@ class Stepper(bdb.Bdb):
                 self.set_next(selected)
             case 'out', selected:
                 self.set_return(selected)
-            case 0:
+            case 'continue', _:
                 self.set_continue()
                 return
-            case 1 | 'abort':
+            case 'abort' | ('abort', _):
                 self.stop_trace()
                 raise SystemExit("aborted from sldb")
 
@@ -364,14 +375,13 @@ def wait_in_sldb(frame, reason):
     """Show this thread, stopped at `frame`, in sldb until told how to go on."""
     thread = current_thread_id()
     if is_paused(thread) or len(backtraces) > max_backtraces or not is_connected():
-        return 0
+        return 'continue', None
     saved = vars(request).copy()
     restarts_for_thread[thread] = q = Queue()
     try:
         flush_output()
         start_debugger(Paused(reason), thread, [f for f, _ in traceback.walk_stack(frame)],
-                       restarts=[['continue', "Continue execution."],
-                                 ['abort', "Abort execution."]])
+                       restarts=paused_restarts)
         return q.get()
     finally:
         del restarts_for_thread[thread]
@@ -390,12 +400,14 @@ def breakpoint_hook(*_args, **_kwargs):
     Stepper(frame).pause(frame, "Breakpoint")
 
 
-def resume(command, frame_id):
+def resume(command, frame_id=0):
+    """Have the paused thread carry out `command`, the name of a paused restart."""
     if not is_paused(request.thread):
         raise Abort("thread is not paused")
     frame = sldb_frame(frame_id)
     del backtraces[request.thread]
-    swank_send([Symbol(':debug-return'), request.thread, 1, True])
+    stepping = command in ('step', 'next', 'out')  # so Emacs keeps the buffer open
+    swank_send([Symbol(':debug-return'), request.thread, 1, stepping])
     restarts_for_thread[request.thread].put((command, frame))
 
 
@@ -418,7 +430,8 @@ def sldb_out(frame_id):
 def sldb_continue():
     """SLIME takes a normal return to mean there is no continue restart."""
     if is_paused(request.thread):
-        invoke_nth_restart_for_emacs(1, 0)
+        resume('continue')
+        raise Abort('nil')
 
 
 @contextmanager
@@ -434,7 +447,7 @@ def hooks():
         for thread in list(backtraces):
             if is_paused(thread):
                 del backtraces[thread]
-                restarts_for_thread[thread].put(0)
+                restarts_for_thread[thread].put(('continue', None))
 
 
 def set_excepthook():
