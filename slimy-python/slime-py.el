@@ -355,15 +355,20 @@ THREAD identifies sldb buffer."
 
 (advice-add 'sldb-exit :before 'slime-py--sldb-restore-repl-package-on-close)
 
-(defun slime-py--sldb-extra (extra)
-  "Show the source of the frame a thread is paused at, if EXTRA says so.
+(defun slime-py--sldb-show-paused-frame (thread _level condition &rest _)
+  "Show the top frame's locals and source if CONDITION says THREAD is paused.
 Like `sldb-show-source', so code can be evaluated in the frame from there."
-  (pcase extra
+  (pcase (assq :paused-at-frame (nth 2 condition))
     (`(:paused-at-frame ,frame)
-     (sldb-source-eval-show-frame-source frame)
-     t)))
+     (with-current-buffer (sldb-find-buffer thread)
+       ;; Locals first: fetching them waits, and the source arriving meanwhile
+       ;; could take over the sldb window that `sldb-toggle-details' needs.
+       (save-excursion
+         (goto-char sldb-backtrace-start-marker)
+         (sldb-toggle-details t))
+       (sldb-source-eval-show-frame-source frame)))))
 
-(add-hook 'sldb-extras-hooks #'slime-py--sldb-extra)
+(advice-add 'sldb-setup :after #'slime-py--sldb-show-paused-frame)
 
 (defun slime-py--sldb-stepping-finished (buffer)
   "Stop evaluating in a frame from source buffers if BUFFER's thread ran on."
