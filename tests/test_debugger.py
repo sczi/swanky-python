@@ -2,6 +2,7 @@ import ast
 import asyncio
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 from sexpdata import Symbol
@@ -118,6 +119,30 @@ def test_paused_location_is_whole_line_of_repl_input(monkeypatch):
     _, form, start, end = debugger.frame_source_location(0)
     line = source[start['position'] - 1:end['end-position'] - 1]
     assert (form, line) == ({'source-form': source}, "return [sys._getframe()]")
+
+
+def test_disassemble_marks_current_instruction(monkeypatch):
+    def divide(x):
+        return x / 0
+
+    with pytest.raises(ZeroDivisionError) as e:
+        divide(1)
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(e.value, [e.tb.tb_next.tb_frame], None, None))
+    header, *lines = debugger.sldb_disassemble(0).splitlines()
+    assert header == f"Bytecode for {divide.__qualname__}:"
+    [current] = [line for line in lines if '-->' in line]
+    assert 'BINARY_OP' in current
+
+
+def test_disassemble_without_bytecode_aborts(monkeypatch):
+    frame = SimpleNamespace(f_code=SimpleNamespace(co_name='f'), f_lasti=0)  # as in pydumpling
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(Exception(), [frame], None, None))
+    with pytest.raises(swank_common.Abort, match="no bytecode for f"):
+        debugger.sldb_disassemble(0)
 
 
 def test_pprint_eval_in_frame_is_not_truncated(monkeypatch):

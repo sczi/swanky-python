@@ -413,13 +413,17 @@ def operate_on_system_for_emacs(name, op_type):
         raise Exception("unimplemented")
 
 
+def disassemble(name, obj, current_offset=None):
+    return f"Bytecode for {name}:\n\n{Bytecode(obj, current_offset=current_offset).dis()}"
+
+
 @defslimefun
 def disassemble_form(name):
     name = name.removeprefix("'")
     obj, _name = resolve_name(name)
     if obj is None:
         raise NameError(f"'{name}' not found")
-    return f"Bytecode for {name}:\n\n{Bytecode(obj).dis()}"
+    return disassemble(name, obj)
 
 
 @defslimefun

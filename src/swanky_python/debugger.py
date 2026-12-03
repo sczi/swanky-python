@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from functools import wraps
 from itertools import takewhile
 from queue import Queue
+from types import CodeType
 from typing import Any
 
 from more_itertools.recipes import nth
@@ -18,7 +19,7 @@ from sexpdata import Symbol
 from . import server
 from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
-from .swank import _swank_pprint, inspect_presentation, interactive_eval
+from .swank import _swank_pprint, disassemble, inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, flush_output, ipython,
                            is_connected, python_eval, repr, request, sldb_frame,
@@ -188,6 +189,16 @@ def frame_source_location(frame_id):
         return emacs_location(info.filename, *start, *end)
     except OSError:  # e.g. the generated __init__ of a dataclass
         return [Symbol(':error'), f"No source for {info.filename}"]
+
+
+@defslimefun('swank')
+def sldb_disassemble(frame_id):
+    """Bytecode of the frame's code, with an arrow at its current instruction."""
+    frame = sldb_frame(frame_id)
+    code = frame.f_code
+    if not isinstance(code, CodeType):  # pydumpling doesn't save the bytecode
+        raise Abort(f"no bytecode for {code.co_name}")
+    return disassemble(code.co_qualname, code, frame.f_lasti)
 
 
 @defslimefun('swank')
