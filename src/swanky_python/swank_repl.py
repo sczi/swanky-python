@@ -12,46 +12,55 @@ try:
     from matplotlib.artist import Artist
     from matplotlib.colorbar import Colorbar
     from matplotlib.container import Container
+    from matplotlib.streamplot import StreamplotSet
+
+    try:
+        from matplotlib.container import PieContainer
+    except ImportError:
+        PieContainer = tuple  # what pie returned before matplotlib 3.11
 
     matplotlib.use("Agg")
 
     def display_figure(fig):
-        if fig.axes:
+        if fig and fig.axes:
             buffer = io.BytesIO()
             fig.savefig(buffer, format="png", bbox_inches="tight", pad_inches=0.03)
             return SwankImage('png', buffer.getvalue(), "plot")
 
     @swank_image(Artist)
-    def display_artist(artist):
-        return display_figure(artist.get_figure())
-
     @swank_image(Colorbar)
-    def display_colorbar(colorbar):
-        return display_figure(colorbar.ax.figure)
-
+    @swank_image(StreamplotSet)
+    @swank_image(PieContainer)
     @swank_image(list)
-    def display_list(list):
-        if list:
-            if image := get_result_image(list[0]):
-                return image
-
     @swank_image(tuple)
-    def display_tuple(t):
-        if t:
-            if image := get_result_image(t[-1]):
-                return image
-
     @swank_image(dict)
-    def display_dict(d):
-        for value in d.values():
-            if image := get_result_image(value):
-                return image
-
-    @swank_image(Container)  # a tuple subclass, so defined after tuple to be tried first
-    def display_container(obj):
-        for child in obj.get_children():
-            if image := get_result_image(child):
-                return image
+    def display_plot(obj, depth=3):
+        """Image of the figure obj belongs to. Plotting functions mostly return plain
+        lists, tuples and dicts, so look for plots inside them, up to depth levels
+        deep: hist of multiple datasets returns a tuple of a list of BarContainers."""
+        match obj:
+            case Artist():
+                return display_figure(obj.get_figure())
+            case Colorbar():
+                return display_figure(obj.ax.figure)
+            case StreamplotSet():
+                return display_figure(obj.lines.get_figure())
+            case Container():  # a tuple, but its last element may be empty
+                children = obj.get_children()
+            case list():
+                children = obj[:1]
+            case tuple():
+                children = obj[-1:]
+            case PieContainer():  # after tuple, which it is in old versions
+                children = obj.wedges
+            case dict():
+                children = obj.values()
+            case _:
+                return None
+        if depth:
+            for child in children:
+                if image := display_plot(child, depth - 1):
+                    return image
 except ImportError:
     pass
 
