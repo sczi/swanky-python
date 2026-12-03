@@ -18,7 +18,7 @@ from sexpdata import Symbol
 from . import server
 from .inspector import inspect_object, reset_inspector
 from .rpc import tag_gen
-from .swank import inspect_presentation, interactive_eval
+from .swank import _swank_pprint, inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, flush_output, ipython,
                            is_connected, python_eval, repr, request, sldb_frame,
@@ -148,6 +148,12 @@ def throw_to_toplevel():
 def eval_string_in_frame(string, frame_id, package, _lines=None, _width=None):
     frame = sldb_frame(frame_id)
     return interactive_eval(string, globals=frame.f_globals, locals=frame.f_locals)
+
+
+@defslimefun('swank')
+def pprint_eval_string_in_frame(string, frame_id, package, _lines=None, _width=None):
+    frame = sldb_frame(frame_id)
+    return _swank_pprint([[python_eval(string, frame.f_globals, frame.f_locals), True]])
 
 
 @defslimefun('swank')

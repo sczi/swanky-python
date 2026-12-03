@@ -1,3 +1,4 @@
+import ast
 import asyncio
 import sys
 import threading
@@ -117,6 +118,18 @@ def test_paused_location_is_whole_line_of_repl_input(monkeypatch):
     _, form, start, end = debugger.frame_source_location(0)
     line = source[start['position'] - 1:end['end-position'] - 1]
     assert (form, line) == ({'source-form': source}, "return [sys._getframe()]")
+
+
+def test_pprint_eval_in_frame_is_not_truncated(monkeypatch):
+    def f():
+        n = 50  # noqa: F841
+        return sys._getframe()
+
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(debugger.Paused("Step"), [f()], None, None))
+    result = debugger.pprint_eval_string_in_frame("list(range(n))", 0, None)
+    assert ast.literal_eval(result) == list(range(50))
 
 
 def test_assign_in_frame_without_locals():
