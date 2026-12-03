@@ -373,18 +373,27 @@ Like `sldb-show-source', so code can be evaluated in the frame from there."
 
 (advice-add 'sldb-close-step-buffer :before #'slime-py--sldb-stepping-finished)
 
+(defun slime-py--char-position (position)
+  "Convert POSITION, a byte offset from swank, as SLIME does to go there."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (slime-goto-location-position (list :position position))
+      (point))))
+
 (defun slime-py--show-source-location (oldfun source-location
                                               &optional highlight recenter-arg)
   "Handles highlighting the exact python source snippet.
 If :end-position is the last element of SOURCE-LOCATION, then remove it before
 calling OLDFUN so as not to confuse slime, and highlight to :end-position."
   (if (eq :end-position (car-safe (car (last source-location))))
-      (let ((end-position (cadr (last source-location)))
+      (let ((end-position (cadar (last source-location)))
             (position (cadr (assq :position source-location))))
         (setf (car (last source-location)) nil)
         (funcall oldfun source-location nil recenter-arg)
         (when highlight
-          (slime-highlight-sexp position end-position)))
+          (slime-highlight-sexp (slime-py--char-position position)
+                                (slime-py--char-position end-position))))
     (funcall oldfun source-location highlight recenter-arg)))
 
 (advice-add 'slime-show-source-location :around 'slime-py--show-source-location)

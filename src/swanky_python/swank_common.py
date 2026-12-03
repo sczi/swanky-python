@@ -13,6 +13,7 @@ import re
 import reprlib
 import sys
 import threading
+import warnings
 from collections import deque, namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -20,7 +21,7 @@ from functools import reduce, wraps
 from io import StringIO
 from pathlib import PosixPath
 from queue import Queue
-from types import FrameType
+from types import CodeType, FrameType
 from typing import Any, Literal
 
 import jedi
@@ -426,7 +427,77 @@ def cache_source(filename, text):
         size, mtime = stat.st_size, stat.st_mtime
     except OSError:  # repl source, or a new file that was never saved
         size, mtime = len(text), None
-    linecache.cache[filename] = (size, mtime, text.splitlines(keepends=True), filename)
+    # unlike splitlines, readlines doesn't also split at form feeds
+    linecache.cache[filename] = (size, mtime, StringIO(text).readlines(), filename)
+
+
+def source_lines(filename, module_globals=None):
+    """Lines of repl source or a file, as of its last eval if it's unsaved since."""
+    filename = os.fspath(filename)
+    if source := get_repl_source(filename):
+        return StringIO(source).readlines()
+    if linecache.cache.get(filename, ())[1:2] == (None,) and os.path.exists(filename):
+        del linecache.cache[filename]  # from cache_source, before it was first saved
+    linecache.checkcache(filename)
+    lines = linecache.getlines(filename, module_globals)
+    if not lines or filename.startswith('<'):  # Emacs can't visit e.g. <string>
+        raise OSError(f"No source for {filename}")
+    return lines
+
+
+def code_objects(code):
+    """`code` and all code nested in it."""
+    yield code
+    for const in code.co_consts:
+        if isinstance(const, CodeType):
+            yield from code_objects(const)
+
+
+def compiled_at(obj):
+    """Qualified name of `obj`, and the line it started at when it was compiled."""
+    if inspect.ismodule(obj):
+        return '<module>', 1
+    if inspect.isclass(obj):
+        return obj.__qualname__, vars(obj)['__firstlineno__']
+    for attr in '__func__', '__code__', 'tb_frame', 'f_code':
+        obj = getattr(obj, attr, obj)
+    if obj.co_name == '<module>':
+        return '<module>', 1
+    return getattr(obj, 'co_qualname', None), obj.co_firstlineno  # pydumpling saves no qualname
+
+
+def lines_moved(obj, lines):
+    """How many lines down `obj` is in the file's current `lines` from where it was compiled.
+    Evaling an edited function doesn't update the line numbers of those below it."""
+    qualname, first = compiled_at(obj)
+    try:
+        with warnings.catch_warnings(action='ignore'):
+            module = compile(''.join(lines), '<current source>', 'exec')
+    except (SyntaxError, ValueError):
+        return 0
+    match [code for code in code_objects(module) if code.co_qualname == qualname]:
+        case [current]:
+            return compiled_at(current)[1] - first
+    return 0  # gone, or ambiguous like the getter and setter of a property
+
+
+def find_source(obj):
+    """Where `obj` is defined now: (filename, lines of the file, first, last line number)."""
+    obj = inspect.unwrap(obj)
+    filename = inspect.getsourcefile(obj) or inspect.getfile(obj)
+    qualname, first = compiled_at(obj)
+    if filename.startswith('<'):  # e.g. repl source, which doesn't change
+        lines, _ = inspect.findsource(obj)
+    else:
+        module = inspect.getmodule(obj, filename)
+        lines = source_lines(filename, module and vars(module))
+        first += lines_moved(obj, lines)
+    if qualname == '<module>':
+        return filename, lines, 1, len(lines)
+    block = inspect.getblock(lines[first - 1:])
+    if not block:
+        raise OSError(f"{qualname} is no longer in {filename}")
+    return filename, lines, first, first + len(block) - 1
 
 
 class RedirectedIO(io.StringIO):
@@ -586,17 +657,20 @@ def jedi_location(string, position):
         return [line, position - substr.rindex('\n') - 1]
 
 
-def emacs_position(filename, line, col=0):
-    """Returns point for emacs for a given file, line, and column."""
-    if source := get_repl_source(filename):
-        f = StringIO(source)
-    else:
-        f = open(filename)
+def has_crlf(filename):
+    try:
+        with open(filename, 'rb') as f:
+            return f.readline().endswith(b'\r\n')
+    except OSError:  # e.g. repl source
+        return False
 
-    with f:
-        for _ in range(line - 1):
-            f.readline()
-        return f.tell() + 1 + col
+
+def emacs_position(filename, line, col=0):
+    """Returns the position SLIME expects for a given file, line, and column in characters.
+    That is a 1-based offset in UTF-8 bytes, counting both characters of a CRLF."""
+    lines, before = source_lines(filename), max(line - 1, 0)
+    text = ''.join(lines[:before]) + ''.join(lines[before:line])[:col]
+    return len(text.encode()) + 1 + (before if has_crlf(filename) else 0)
 
 
 def emacs_location(filename, line, col=0, end_line=None, end_col=None):
@@ -626,14 +700,10 @@ def source_location(object):
         if get_repl_source(file):
             line = object.__code__.co_firstlineno
         else:
-            file = inspect.getsourcefile(object)
-            if file is None:  # e.g. a compiled extension module
-                return None
-            line = inspect.getsourcelines(object)[1]
-    except (TypeError, OSError, AttributeError):
+            file, _, line, _ = find_source(object)
+        return emacs_location(file, line)
+    except (TypeError, OSError, AttributeError, KeyError):  # e.g. a compiled extension module
         return None
-
-    return emacs_location(file, line)
 
 
 def get_jedi():

@@ -1,12 +1,11 @@
 import inspect
 import json
-import linecache
 
 from sexpdata import Symbol
 
 from . import debugger, inspector
-from .swank_common import (AIExplanation, backtraces, defslimefun,
-                           recent_evals, repr, request, safe_signature)
+from .swank_common import (AIExplanation, backtraces, compiled_at, defslimefun,
+                           find_source, recent_evals, repr, request, safe_signature)
 
 ERROR_START_MARKER = "⟪ERROR_START⟫"
 ERROR_END_MARKER = "⟪ERROR_END⟫"
@@ -24,13 +23,13 @@ def _insert_marker(lines, lineno, col, marker):
 
 def frame_source(frame):
     info = inspect.getframeinfo(frame)
-    lines, start_line = inspect.getsourcelines(frame)
-    lines = lines.copy()  # for module level code it's the list in linecache
-    start_line = max(start_line, 1)  # and this is 0
+    _, file_lines, first, last = find_source(frame)
+    lines = file_lines[first - 1:last]
+    _, compiled_first = compiled_at(frame)
     positions = info.positions
-    _insert_marker(lines, positions.end_lineno - start_line, positions.end_col_offset, ERROR_END_MARKER)
-    _insert_marker(lines, positions.lineno - start_line, positions.col_offset, ERROR_START_MARKER)
-    return f"""```python file={json.dumps(info.filename)} start_line="{info.lineno}"
+    _insert_marker(lines, positions.end_lineno - compiled_first, positions.end_col_offset, ERROR_END_MARKER)
+    _insert_marker(lines, positions.lineno - compiled_first, positions.col_offset, ERROR_START_MARKER)
+    return f"""```python file={json.dumps(info.filename)} start_line="{info.lineno + first - compiled_first}"
 {"".join(lines).rstrip()}
 ```
 """
@@ -46,21 +45,13 @@ def format_file_lines(filename, lines, first, total):
     return f"Read file {filename}, lines {first}-{last}\n{numbered}{more}"
 
 
-def _source_span(obj):
-    """Return (filename, file_lines, first, last) for the definition of `obj`."""
-    filename = inspect.getsourcefile(obj) or inspect.getfile(obj)
-    block, first = inspect.getsourcelines(obj)
-    first = max(first, 1)
-    return filename, linecache.getlines(filename), first, first + len(block) - 1
-
-
 def object_source(obj, name):
     """Return the source defining `obj` formatted like opencode's read tool, or
     its repr when it has no source file."""
     obj = inspect.unwrap(obj)
     try:
-        filename, lines, first, last = _source_span(obj)
-    except (TypeError, OSError, AttributeError):
+        filename, lines, first, last = find_source(obj)
+    except (TypeError, OSError, AttributeError, KeyError):
         sig = safe_signature(obj) if callable(obj) else None
         return f"{name} (no source file)\n{repr(obj)}" + (f"\nSignature: {sig}" if sig else "")
     return format_file_lines(filename, [line.rstrip("\r\n") for line in lines[first - 1:last]],

@@ -3,12 +3,13 @@ import asyncio
 import sys
 import threading
 from queue import Queue
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from sexpdata import Symbol
 
 from swanky_python import debugger, swank_common
+from swanky_python.swank import eval_region, load_file
 from swanky_python.swank_common import Backtrace, python_eval, request
 
 
@@ -136,6 +137,55 @@ def test_paused_location_is_whole_line_of_repl_input(monkeypatch):
     _, form, start, end = debugger.frame_source_location(0)
     line = source[start['position'] - 1:end['end-position'] - 1]
     assert (form, line) == ({'source-form': source}, "return [sys._getframe()]")
+
+
+@pytest.mark.parametrize('saved', [True, False])
+def test_paused_location_after_evaling_edited_function(run, monkeypatch, tmp_path, saved):
+    f = "def f():\n    é = 1\n    return g(é)\n"
+    g = "\n\ndef g(n):\n    doubled = n * 2\n    return doubled\n"
+    edited = f.replace("    é = 1", "    breakpoint()\n    é = 1")
+    file = tmp_path / "edited_mod.py"
+    file.write_text(f + g)
+    module = ModuleType(file.stem)
+    module.__file__ = str(file)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(request, 'module', module.__name__, raising=False)
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    load_file(str(file))
+    if saved:
+        file.write_text(edited + g)
+    eval_region(edited, str(file), 1, None, None if saved else edited + g)
+
+    highlighted = []
+
+    def wait_in_sldb(frame, reason):
+        if frame.f_code.co_filename != str(file):
+            return 'continue', frame
+        with monkeypatch.context() as m:
+            m.setitem(swank_common.backtraces, 1,
+                      Backtrace(debugger.Paused(reason), [frame], None, None))
+            _, _, start, end = debugger.frame_source_location(0)
+        source = (edited + g).encode()  # as SLIME takes positions to be in bytes
+        highlighted.append(source[start['position'] - 1:end['end-position'] - 1].decode())
+        return 'step', frame
+
+    monkeypatch.setattr(debugger, 'wait_in_sldb', wait_in_sldb)
+    monkeypatch.setattr(sys, 'breakpointhook', debugger.breakpoint_hook)
+    module.f()
+    assert highlighted == ["breakpoint()", "é = 1", "return g(é)",
+                           "doubled = n * 2", "return doubled",
+                           "return doubled", "return g(é)"]  # having returned
+
+
+def test_expression_location_after_non_ascii(monkeypatch):
+    source = "# é\ndef f(x):\n    return 'éé', x / 0\nf(1)"
+    with pytest.raises(ZeroDivisionError) as e:
+        python_eval(source, {'__name__': '__main__'}, save_result=False)
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(e.value, [e.traceback[-1].frame.raw], None, None))
+    _, _, start, end = debugger.frame_source_location(0)
+    assert source.encode()[start['position'] - 1:end['end-position'] - 1] == b"x / 0"
 
 
 def test_disassemble_marks_current_instruction(monkeypatch):

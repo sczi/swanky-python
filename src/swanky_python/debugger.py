@@ -22,8 +22,9 @@ from .rpc import tag_gen
 from .swank import _swank_pprint, disassemble, inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, flush_output, ipython,
-                           is_connected, python_eval, repr, request, sldb_frame,
-                           swank_send, swank_write_string, wait_for_event)
+                           is_connected, lines_moved, python_eval, repr, request,
+                           sldb_frame, source_lines, swank_send, swank_write_string,
+                           wait_for_event)
 
 initial_frame_count = 20
 max_backtraces = 12
@@ -184,18 +185,26 @@ def frame_locals_and_catch_tags(frame_id):
 def frame_source_location(frame_id):
     frame = sldb_frame(frame_id)
     info = inspect.getframeinfo(frame)
-    pos = info.positions
-    start, end = (pos.lineno, pos.col_offset), (pos.end_lineno, pos.end_col_offset)
-    if frame_id == 0 and is_paused(request.thread):
-        # about to run this line, so the current instruction is only its start
-        line = linecache.getline(info.filename, frame.f_lineno)
-        start = frame.f_lineno, len(line) - len(line.lstrip())
-        end = frame.f_lineno, len(line.rstrip())
-
     try:
-        return emacs_location(info.filename, *start, *end)
+        moved = lines_moved(frame, source_lines(info.filename))
     except OSError:  # e.g. the generated __init__ of a dataclass
         return [Symbol(':error'), f"No source for {info.filename}"]
+
+    def line_and_col(lineno, byte_col):
+        line = linecache.getline(info.filename, lineno + moved)
+        return lineno + moved, len(line.encode()[:byte_col].decode(errors='ignore'))
+
+    pos = info.positions
+    start = line_and_col(pos.lineno, pos.col_offset)
+    end = line_and_col(pos.end_lineno, pos.end_col_offset)
+    if frame_id == 0 and is_paused(request.thread):
+        # about to run this line, so the current instruction is only its start
+        lineno = frame.f_lineno + moved
+        line = linecache.getline(info.filename, lineno)
+        start = lineno, len(line) - len(line.lstrip())
+        end = lineno, len(line.rstrip())
+
+    return emacs_location(info.filename, *start, *end)
 
 
 @defslimefun('swank')
