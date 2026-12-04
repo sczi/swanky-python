@@ -550,6 +550,20 @@ Their `slime-py-breakpoint' property is the line python has it on.")
 (add-hook 'after-save-hook #'slime-py--buffer-breakpoints-edited)
 (add-hook 'after-revert-hook #'slime-py--buffer-breakpoints-edited)
 
+(defun slime-py--change-breakpoint (form &optional package)
+  "Evaluate FORM in PACKAGE, then show the message and breakpoints it returns."
+  (slime-py--sync-all-breakpoints)
+  (when buffer-file-name
+    (slime-py--sync-breakpoints))       ; this buffer may not have any yet
+  ;; Don't wait for the reply: if the code is running, it could hit the
+  ;; breakpoint meanwhile, and SLIME would enter a recursive edit.
+  (let ((slime-current-thread t))
+    (slime-eval-async form
+      (pcase-lambda (`(,message ,breakpoints))
+        (slime-py--show-breakpoints breakpoints)
+        (message "%s" message))
+      package)))
+
 (defun slime-py-toggle-breakpoint ()
   "Toggle a breakpoint on the current line.
 If there is no code on it, use the next line with code, and on a def the
@@ -557,18 +571,23 @@ first line of its body."
   (interactive)
   (unless buffer-file-name
     (user-error "Buffer is not visiting a file"))
-  (slime-py--sync-all-breakpoints)
-  (slime-py--sync-breakpoints)          ; this buffer may not have any yet
-  ;; Don't wait for the reply: if the code is running, it could hit the
-  ;; breakpoint meanwhile, and SLIME would enter a recursive edit.
-  (let ((slime-current-thread t))
-    (slime-eval-async
-        `(breakpoints:toggle-line-and-list ,(slime-to-lisp-filename buffer-file-name)
-          ,(line-number-at-pos nil t))
-      (pcase-lambda (`(,message ,breakpoints))
-        (slime-py--show-breakpoints breakpoints)
-        (message "%s" message))
-      "__main__")))
+  (slime-py--change-breakpoint
+   `(breakpoints:toggle-line-and-list ,(slime-to-lisp-filename buffer-file-name)
+     ,(line-number-at-pos nil t))
+   "__main__"))
+
+(defun slime-py--break-on-entry (name)
+  "Set a breakpoint on the function, class or callable called NAME."
+  (slime-py--change-breakpoint `(breakpoints:break-on-entry-and-list ,name)))
+
+(defun slime-py--toggle-break-on-entry (name)
+  "Toggle the breakpoint on the function, class or callable called NAME."
+  (slime-py--change-breakpoint `(breakpoints:break-on-entry-and-list ,name t)))
+
+;; The originals don't show why a breakpoint can't be set
+(advice-add 'slime-break-on-entry :override #'slime-py--break-on-entry)
+(advice-add 'slime-step-on-entry :override #'slime-py--break-on-entry)
+(advice-add 'slime-toggle-breakpoint :override #'slime-py--toggle-break-on-entry)
 
 (defun slime-py--insert-breakpoints ()
   "Insert a line for each breakpoint, and buttons to act on them."

@@ -124,9 +124,6 @@ more advanced that exports to [[https://ui.perfetto.dev/][perfetto]] or some vis
 ** debugging
 see also [[https://github.com/jnsquire/dapper][dapper]], a python implementation of DAP, with more async debugging and introspection
 
-can do things like in the backtrace buffer on an exception, select some frame to
-rerun with the same arguments while stepping through it in the debugger
-
 take ideas from [[https://hackernoon.com/the-blind-spots-of-debugging-in-vs-code][The Blind Spots of Debugging in VS Code | HackerNoon]]
 
 debug printing commands from [[https://github.com/mmontone/slime-breakpoints][slime-breakpoints]]

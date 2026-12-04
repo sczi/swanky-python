@@ -187,6 +187,57 @@ def test_function_breakpoint(module, run):
     assert run(module.f) == []
 
 
+CALLABLES = '''\
+class Plain:
+    pass
+
+
+class Callable:
+    def __init__(self):
+        self.n = 1
+
+    def __call__(self):
+        return self.n
+
+    def method(self):
+        return self.n
+
+
+plain = Plain()
+instance = Callable()
+'''
+
+
+@pytest.fixture
+def callables(module):
+    with open(module.__file__, 'w') as f:
+        f.write(CALLABLES)
+    load_file(module.__file__)
+    return module
+
+
+@pytest.mark.parametrize('name, line', [('Callable', 7), ('instance', 10),
+                                        ('Callable.method', 13), ('instance.method', 13)])
+def test_break_on_entry(callables, run, name, line):
+    def call_all():
+        callables.Callable()
+        callables.instance()
+        callables.instance.method()
+
+    toggle = f'(breakpoints:break-on-entry-and-list "{name}" t)'
+    message, [listed] = rpc(toggle)
+    assert (message, listed['name']) == (f"Breakpoint set on {name}", f"broken_mod.{name}")
+    assert run(call_all) == [("Breakpoint", line)]
+    assert rpc(toggle) == [f"Breakpoint removed from {name}", []]
+    assert run(call_all) == []
+
+
+@pytest.mark.parametrize('name', ['print', 'plain', 'Plain'])
+def test_break_on_entry_failure_is_a_message(callables, name):
+    assert rpc(f'(breakpoints:break-on-entry-and-list "{name}")') == [
+        f"no python function to break on: {name}", []]
+
+
 def test_only_source_moved(module, run):
     """Code below an edit keeps its old line numbers until it's evaluated."""
     breakpoints.toggle_line(module.__file__, 8)

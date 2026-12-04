@@ -231,12 +231,22 @@ def find_breakpoint(_function_name):
     return None
 
 
+def entered_function(obj):
+    """The python function that calling `obj` enters, or None."""
+    if inspect.isclass(obj):
+        obj = obj.__init__
+    elif not inspect.isroutine(obj) and not hasattr(obj, '__wrapped__'):
+        obj = getattr(obj, '__call__', None)
+    function = inspect.unwrap(getattr(obj, '__func__', obj))
+    return function if inspect.isfunction(function) else None
+
+
 @defslimefun
 def break_on_entry(name):
     obj, full_name = resolve_name(name)
-    function = inspect.unwrap(getattr(obj, '__func__', obj))
-    if not inspect.isfunction(function):
-        raise Abort(f"not a python function: {name}")
+    function = entered_function(obj)
+    if function is None:
+        raise Abort(f"no python function to break on: {name}")
     try:
         filename, _, first, _ = find_source(function)
     except OSError as e:
@@ -265,6 +275,21 @@ def toggle_breakpoint(name):
     if breakpoint_installed_p(name):
         return remove_breakpoint(name)
     return break_on_entry(name)
+
+
+@defslimefun
+def break_on_entry_and_list(name, toggle=False):
+    """Like `toggle_line_and_list`, for a function."""
+    try:
+        if toggle and breakpoint_installed_p(name):
+            remove_breakpoint(name)
+            message = f"Breakpoint removed from {name}"
+        else:
+            break_on_entry(name)
+            message = f"Breakpoint set on {name}"
+    except Abort as a:
+        message = a.msg
+    return [message, list(list_of_breakpoints())]
 
 
 @defslimefun

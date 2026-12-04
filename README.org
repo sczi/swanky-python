@@ -193,14 +193,21 @@ video the file object is closed by the time we inspect it.
 
 [[https://github.com/user-attachments/assets/55eba0ec-d73d-4a8a-a00e-800d8a566bb4][trace]]
 ** Debugging
-At present there's no full debugger. The options for debugging are the repl and
-backtrace buffer, the trace, thread, and async views, improved print debugging
-with =pp= (print presentation), and the [[#integrated-ai][integrated AI]]. You can load tracebacks
-saved with [[https://github.com/cocolato/pydumpling][pydumpling]] into the interactive backtrace viewer with
-~slime-py-load-pydumpling~
+Slime offers a traditional debugger (sldb) that shows the callstack and locals
+(as presentations), and lets you step into, over, and out. If you have an
+inspector view open on some object, it will update as you step over code.
 
-In the future I plan to integrate with [[https://github.com/svaante/dape][dape]] for traditional step debugging, and
-add more advanced tracing debugging.
+| Key       | Command                                |
+|-----------+----------------------------------------|
+| C-c b b   | toggle breakpoint on line              |
+| C-c b l   | list all breakpoints                   |
+| C-c b q   | remove all breakpoints                 |
+| C-c b SPC | toggle breakpoint at start of function |
+
+Other options for debugging are the repl and backtrace buffer, the trace,
+thread, and async views, improved print debugging with =pp= (print presentation),
+and the [[#integrated-ai][integrated AI]]. You can load tracebacks saved with [[https://github.com/cocolato/pydumpling][pydumpling]] into the
+interactive backtrace viewer with ~slime-py-load-pydumpling~
 
 To use =pp= import it with ~from swanky_python import pp~. It's like
 basic print debugging except that it prints a presentation of the objects rather
