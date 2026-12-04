@@ -401,15 +401,19 @@ def wait_in_sldb(frame, reason):
         vars(request).update(saved)
 
 
-def breakpoint_hook(*_args, **_kwargs):
-    """Make breakpoint() open sldb."""
+def pause_at(frame):
+    """Open sldb at `frame` of this thread, as it reached a breakpoint."""
     # ignore those in a __repr__ called by sldb, and in code run by an LLM
     if is_paused(current_thread_id()) or getattr(request, 'autoconfirm', False):
         return
     if Stepper.current and Stepper.current.thread == current_thread_id():
         Stepper.current.stop_trace()
-    frame = sys._getframe(1)
     Stepper(frame).pause(frame, "Breakpoint")
+
+
+def breakpoint_hook(*_args, **_kwargs):
+    """Make breakpoint() open sldb."""
+    pause_at(sys._getframe(1))
 
 
 def resume(command, frame_id=0):

@@ -15,6 +15,7 @@
 (require 'sldb-source-eval)
 (require 'slime)
 (require 'slime-autodoc)
+(require 'slime-breakpoints)
 (require 'slime-fuzzy)
 (require 'slime-help)
 (require 'slime-presentations)
@@ -429,6 +430,183 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
 
 (advice-add 'slime-show-source-location :around 'slime-py--show-source-location)
 
+;;; Breakpoints
+
+(defvar slime-py--breakpoints nil
+  "The breakpoints python last told us of, as plists.")
+
+(defvar slime-py--breakpoint-overlays nil
+  "Overlays marking breakpoints, which move with the text as it's edited.
+Their `slime-py-breakpoint' property is the line python has it on.")
+
+(defun slime-py--breakpoints-eval (form)
+  "Evaluate FORM without needing the current buffer's module to be loaded."
+  (slime-eval form "__main__" t))
+
+(defun slime-py--buffer-breakpoint-overlays ()
+  "Return the overlays marking breakpoints in the current buffer."
+  (seq-filter (lambda (overlay) (eq (overlay-buffer overlay) (current-buffer)))
+              slime-py--breakpoint-overlays))
+
+(defun slime-py--sync-breakpoints ()
+  "Tell python the source of this buffer and where its breakpoints moved to."
+  (let ((overlays (slime-py--buffer-breakpoint-overlays))
+        moves)
+    (dolist (overlay overlays)
+      (let ((line (line-number-at-pos (overlay-start overlay) t)))
+        (push (list (overlay-get overlay 'slime-py-breakpoint) line) moves)
+        (overlay-put overlay 'slime-py-breakpoint line)))
+    (slime-py--breakpoints-eval
+     `(breakpoints:sync-lines ,(slime-to-lisp-filename (buffer-file-name))
+       ',moves
+       ,(and (buffer-modified-p)
+             (save-restriction
+               (widen)
+               (buffer-substring-no-properties
+                (point-min) (point-max))))))))
+
+(defun slime-py--mark-breakpoint (breakpoint)
+  "Mark BREAKPOINT in the current buffer."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (forward-line (1- (plist-get breakpoint :line)))
+      ;; advance when inserting a line before it
+      (let ((overlay (make-overlay (point) (point) nil t t)))
+        (overlay-put overlay 'slime-py-breakpoint (plist-get breakpoint :line))
+        (overlay-put overlay 'before-string
+                     (propertize "x" 'display
+                                 `(left-fringe filled-square
+                                   ,(if (plist-get breakpoint :enabled)
+                                        'error
+                                      'shadow))))
+        (push overlay slime-py--breakpoint-overlays)))))
+
+(defun slime-py--mark-breakpoints-in-buffer ()
+  "Mark the breakpoints in the current buffer, if it's a newly visited file."
+  (when (and slime-py--breakpoints buffer-file-name
+             (not (slime-py--buffer-breakpoint-overlays)))
+    (dolist (breakpoint slime-py--breakpoints)
+      (when (eq (current-buffer)
+                (find-buffer-visiting
+                 (slime-from-lisp-filename (plist-get breakpoint :file))))
+        (slime-py--mark-breakpoint breakpoint)))))
+
+(add-hook 'python-base-mode-hook #'slime-py--mark-breakpoints-in-buffer)
+
+(defun slime-py--clear-breakpoint-marks ()
+  "Remove the marks of all breakpoints."
+  (mapc #'delete-overlay slime-py--breakpoint-overlays)
+  (setq slime-py--breakpoint-overlays nil))
+
+(defun slime-py--sync-all-breakpoints ()
+  "Sync the breakpoints of all buffers with python."
+  (dolist (buffer (delete-dups (delq nil (mapcar #'overlay-buffer
+                                                 slime-py--breakpoint-overlays))))
+    (with-current-buffer buffer
+      (when buffer-file-name
+        (slime-py--sync-breakpoints)))))
+
+(defun slime-py--show-breakpoints (breakpoints)
+  "Show BREAKPOINTS, all that python has, in their buffers and the list."
+  (setq slime-py--breakpoints breakpoints)
+  (slime-py--clear-breakpoint-marks)
+  (when-let* ((buffer (get-buffer "*slime-breakpoints*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (slime-py--insert-breakpoints))))
+  (dolist (breakpoint breakpoints)
+    (when-let* ((buffer (find-buffer-visiting
+                         (slime-from-lisp-filename (plist-get breakpoint :file)))))
+      (with-current-buffer buffer
+        (slime-py--mark-breakpoint breakpoint)))))
+
+(defun slime-py--refresh-breakpoints ()
+  "Sync breakpoints in edited buffers with python, then show those it has."
+  (slime-py--sync-all-breakpoints)
+  (slime-py--show-breakpoints
+   (slime-py--breakpoints-eval '(slime-breakpoints:list-of-breakpoints))))
+
+;; All commands of slime-breakpoints end with this
+(advice-add 'slime-breakpoints--refresh-breakpoints-buffer
+            :override #'slime-py--refresh-breakpoints)
+
+(defun slime-py--breakpoints-connected ()
+  "Show the breakpoints of a new connection, forgetting those of the last."
+  (slime-py--clear-breakpoint-marks)
+  (slime-py--refresh-breakpoints))
+(add-hook 'slime-connected-hook #'slime-py--breakpoints-connected)
+
+(defun slime-py--buffer-breakpoints-edited (&rest _)
+  "Update breakpoints if the current buffer has any."
+  (when (and buffer-file-name
+             (slime-connected-p)
+             (slime-py--buffer-breakpoint-overlays))
+    (slime-py--refresh-breakpoints)))
+
+(advice-add 'slime-py--eval-region :before #'slime-py--buffer-breakpoints-edited)
+(add-hook 'after-save-hook #'slime-py--buffer-breakpoints-edited)
+(add-hook 'after-revert-hook #'slime-py--buffer-breakpoints-edited)
+
+(defun slime-py-toggle-breakpoint ()
+  "Toggle a breakpoint on the current line.
+If there is no code on it, use the next line with code, and on a def the
+first line of its body."
+  (interactive)
+  (unless buffer-file-name
+    (user-error "Buffer is not visiting a file"))
+  (slime-py--sync-all-breakpoints)
+  (slime-py--sync-breakpoints)          ; this buffer may not have any yet
+  ;; Don't wait for the reply: if the code is running, it could hit the
+  ;; breakpoint meanwhile, and SLIME would enter a recursive edit.
+  (let ((slime-current-thread t))
+    (slime-eval-async
+        `(breakpoints:toggle-line-and-list ,(slime-to-lisp-filename buffer-file-name)
+          ,(line-number-at-pos nil t))
+      (pcase-lambda (`(,message ,breakpoints))
+        (slime-py--show-breakpoints breakpoints)
+        (message "%s" message))
+      "__main__")))
+
+(defun slime-py--insert-breakpoints ()
+  "Insert a line for each breakpoint, and buttons to act on them."
+  (if (null slime-py--breakpoints)
+      (insert "There are no breakpoints installed.")
+    (dolist (breakpoint slime-py--breakpoints)
+      (let ((name (plist-get breakpoint :name))
+            (enabled (plist-get breakpoint :enabled)))
+        (insert-button (if enabled "[Enabled] " "[Disabled]")
+                       'action (lambda (_)
+                                 (if enabled
+                                     (slime-disable-breakpoint name)
+                                   (slime-reinstall-breakpoint name)))
+                       'follow-link t)
+        (insert " ")
+        (insert-button (if (string-prefix-p "/" name) (abbreviate-file-name name) name)
+                       'action (lambda (_)
+                                 (slime-py--goto-location (plist-get breakpoint :location)))
+                       'follow-link t)
+        (insert "\n")))
+    (insert "\n")
+    (cl-loop for (label command) in '(("Remove all" slime-remove-all-breakpoints)
+                                      ("Disable all" slime-disable-all-breakpoints)
+                                      ("Reinstall all" slime-reinstall-all-breakpoints))
+             do (let ((command command))
+                  (insert-button label
+                                 'face 'slime-breakpoints-button
+                                 'action (lambda (_) (funcall command))
+                                 'follow-link t))
+             (insert " "))))
+(advice-add 'slime-breakpoints--update-breakpoints-buffer-contents
+            :override #'slime-py--insert-breakpoints)
+;; It doesn't refresh a buffer that already exists
+(advice-add 'slime-list-breakpoints :before #'slime-py--refresh-breakpoints)
+
+(keymap-set slime-breakpoints-command-map "b" #'slime-py-toggle-breakpoint)
+(keymap-set python-base-mode-map "C-c b" 'slime-breakpoints-command-map)
+
 (defun slime-py--inspector-update (form)
   "Evaluate FORM, which returns new inspector contents, and show them."
   (slime-eval-async form
@@ -628,6 +806,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
         slime-company-after-completion nil
         slime-operator-before-point-function (slime-py--run-fun-restricted-to-repl-input #'python-info-current-symbol)
         slime-star-display-eval-result-in-buffer t
+        slime-breakpoints-display-fringe-indicators nil ; we show our own
         slime-help-package-format "This is a Python module with %d identifiers."
         slime-help-system-format "This is a Python package distribution with %d dependencies."
         slime-help-systems-buffer-name "*slime-help: registered Python package distributions*"
@@ -1126,7 +1305,7 @@ target.  With ONLY-FUNCTIONAL, the definition must be a function."
   (:authors "Scott Zimmermann <sczi@disroot.org>")
   (:license "GPL")
   (:slime-dependencies slime-help slime-presentations sldb-source-eval
-                       slime-autodoc slime-media))
+                       slime-autodoc slime-media slime-breakpoints))
 
 (provide 'slime-py)
 ;;; slime-py.el ends here

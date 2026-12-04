@@ -17,7 +17,7 @@ import warnings
 from collections import deque, namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from functools import reduce, wraps
+from functools import lru_cache, reduce, wraps
 from io import StringIO
 from pathlib import PosixPath
 from queue import Queue
@@ -453,6 +453,13 @@ def code_objects(code):
             yield from code_objects(const)
 
 
+@lru_cache(maxsize=4)
+def compile_source(source):
+    """Module code for `source`, just to look at its line numbers."""
+    with warnings.catch_warnings(action='ignore'):
+        return compile(source, '<current source>', 'exec')
+
+
 def compiled_at(obj):
     """Qualified name of `obj`, and the line it started at when it was compiled."""
     if inspect.ismodule(obj):
@@ -471,8 +478,7 @@ def lines_moved(obj, lines):
     Evaling an edited function doesn't update the line numbers of those below it."""
     qualname, first = compiled_at(obj)
     try:
-        with warnings.catch_warnings(action='ignore'):
-            module = compile(''.join(lines), '<current source>', 'exec')
+        module = compile_source(''.join(lines))
     except (SyntaxError, ValueError):
         return 0
     match [code for code in code_objects(module) if code.co_qualname == qualname]:
