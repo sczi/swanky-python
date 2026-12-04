@@ -181,6 +181,11 @@ def test_hooks_are_restored(monkeypatch, env):
     assert current() == custom
 
 
+def test_module_frame_shows_module_name():
+    frame = eval("sys._getframe()", {'sys': sys, '__name__': 'demo'})
+    assert debugger.format_frame_funcall(frame) == "<module demo>"
+
+
 def test_no_source_is_not_an_error(monkeypatch):
     frame = eval("sys._getframe()")
     monkeypatch.setattr(request, 'thread', 1, raising=False)

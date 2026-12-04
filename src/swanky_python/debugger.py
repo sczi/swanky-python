@@ -88,7 +88,9 @@ def debugger_condition_for_emacs():
 
 def format_frame_funcall(frame):
     """Returns a string of the function call for frame with arg values."""
-    func_name = inspect.getframeinfo(frame).function
+    func_name = frame.f_code.co_name
+    if func_name == '<module>':  # its locals are the variables of this module
+        return f"<module {frame.f_globals.get('__name__')}>"
 
     args, varargs, keywords, locals = inspect.getargvalues(frame)
     arglist = [f"{arg} = {repr(locals[arg])}" for arg in args
