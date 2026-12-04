@@ -340,6 +340,23 @@ def test_locals_are_looked_up_as_shown(show_locals):
         debugger.frame_var_value(0, names.index('x'))
 
 
+def frame_of_function(n):
+    return sys._getframe()
+
+
+@pytest.mark.parametrize('get_frame', [
+    frame_of_function,
+    lambda n: sys._getframe(),
+    lambda arg: next(sys._getframe() for n in [arg])], ids=['function', 'lambda', 'genexpr'])
+def test_repl_in_frame(monkeypatch, get_frame):
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1,
+                        Backtrace(debugger.Paused("Step"), [get_frame(42)], None, None))
+    package = f"{debugger.frame_package_name(0)} [frame 0 in thread 1]"
+    monkeypatch.setattr(request, 'module', package, raising=False)
+    assert python_eval("n + 1", save_result=False) == 43
+
+
 def test_assign_in_frame_without_locals():
     def no_locals():
         return sys._getframe()
