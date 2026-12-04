@@ -118,7 +118,8 @@ class AppliedView:
 
     def applies(self):
         view, obj = self.view, self.obj
-        if view.type is object and isinstance(obj, GlobalVariables):
+        # not isinstance, which raises for e.g. a weakref.proxy whose object is gone
+        if view.type is object and type(obj) is GlobalVariables:
             return False  # it's only a stand-in, so views of objects in general don't apply
         try:
             if not (isinstance(obj, view.type) and (view.when is None or view.when(obj))):
@@ -213,7 +214,7 @@ class InspectorState:
                                   pred=lambda v: v.name == self.view)
 
     def title(self):
-        if isinstance(self.object, GlobalVariables):
+        if type(self.object) is GlobalVariables:
             return "Global Variables"
         name = type(self.object).__name__
         return f"{'an' if name[0].lower() in 'aeiou' else 'a'} {name}"

@@ -1,4 +1,5 @@
 import sys
+import weakref
 from operator import itemgetter
 from types import ModuleType
 
@@ -297,6 +298,18 @@ def test_evals_refresh(refreshes, save_result):
     python_eval("items.append(2)", {"items": items, "__name__": __name__}, save_result=save_result)
     assert len(refreshes) == 1
     assert inspector.inspector_state.parts == [items, 1, 2]
+
+
+def test_evals_work_while_inspecting_dead_proxy(monkeypatch):
+    monkeypatch.setattr(rpc, "swank_send", lambda message: None)
+    thing = Thing()
+    reset_inspector()
+    try:
+        inspect_object(weakref.proxy(thing))
+        del thing
+        assert python_eval("1 + 1", {"__name__": __name__}, save_result=False) == 2
+    finally:
+        reset_inspector()
 
 
 def test_no_refresh_of_ai_explanation(refreshes):
