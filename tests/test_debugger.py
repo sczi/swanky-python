@@ -10,7 +10,7 @@ from sexpdata import Symbol
 
 import swanky_python.views  # noqa: F401  registers the built-in views
 from swanky_python import debugger, inspector, rpc, swank_common
-from swanky_python.swank import eval_region, load_file
+from swanky_python.swank import eval_region, load_file, lookup_presented_object
 from swanky_python.swank_common import Backtrace, python_eval, request
 
 
@@ -283,6 +283,56 @@ def test_pprint_eval_in_frame_is_not_truncated(monkeypatch):
                         Backtrace(debugger.Paused("Step"), [f()], None, None))
     result = debugger.pprint_eval_string_in_frame("list(range(n))", 0, None)
     assert ast.literal_eval(result) == list(range(50))
+
+
+@pytest.fixture
+def show_locals(monkeypatch):
+    """List the names of a frame's local variables as in sldb."""
+    def show_locals(frame):
+        monkeypatch.setattr(request, 'thread', 1, raising=False)
+        monkeypatch.setitem(swank_common.backtraces, 1,
+                            Backtrace(debugger.Paused("Step"), [frame], None, None))
+        variables, _catch_tags = debugger.frame_locals_and_catch_tags(0)
+        return [variable['name'] for variable in variables]
+
+    return show_locals
+
+
+def module_frame(source):
+    globals = {'__name__': 'some_module'}
+    exec(f"import sys\n{source}\nframes = [sys._getframe()]", globals)
+    return globals['frames'][0]
+
+
+def test_module_locals_are_grouped(show_locals):
+    frame = module_frame("import weakref\n"
+                         "def _f(): pass\n"
+                         "class C: pass\n"
+                         "_ = len\n"
+                         "_private = 2\n"
+                         "b = 3\n"
+                         "a = weakref.proxy(C())  # dead")
+    assert show_locals(frame) == ['b', 'a', 'frames', '_private', '_', '_f', 'C',
+                                  'sys', 'weakref', '__name__', '__builtins__']
+
+
+def test_function_locals_keep_their_order(show_locals):
+    def f(callback, _private, x):
+        return sys._getframe()
+
+    assert show_locals(f(len, 1, 2)) == ['callback', '_private', 'x']
+
+
+def test_locals_are_looked_up_as_shown(show_locals):
+    frame = module_frame("def f(): pass\nx = 1\ny = 2")
+    names = show_locals(frame)
+    f = frame.f_locals['f']
+    python_eval("new = 3; del x", frame.f_globals, frame.f_locals, save_result=False)
+    assert debugger.frame_var_value(0, names.index('y')) == 2
+    presentation = [Symbol(':frame-var'), 1, 0, names.index('f')]
+    assert lookup_presented_object(presentation) == (f, True)
+    with pytest.raises(swank_common.Abort, match="variable x is gone"):
+        debugger.frame_var_value(0, names.index('x'))
 
 
 def test_assign_in_frame_without_locals():

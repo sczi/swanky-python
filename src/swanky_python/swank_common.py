@@ -95,6 +95,8 @@ class Backtrace:
     frames: list[FrameType]
     id: int
     chained: list[BaseException] | None
+    # names by frame number, in the order listed in Emacs, which refers to them by index
+    shown_locals: dict[int, list[str]] = field(default_factory=dict)
 
 
 # mapping of thread id to backtrace info
@@ -107,6 +109,16 @@ def sldb_frame(frame_id):
         return backtraces[request.thread].frames[frame_id]
     except (KeyError, IndexError):
         raise Abort("frame is gone")
+
+
+def sldb_local(frame_id, index):
+    """Value of the local variable listed at `index` in frame number `frame_id`."""
+    frame = sldb_frame(frame_id)
+    name = backtraces[request.thread].shown_locals[frame_id][index]
+    try:
+        return frame.f_locals[name]
+    except KeyError:
+        raise Abort(f"variable {name} is gone")
 
 
 repr = reprlib.Repr(maxlevel=3, maxtuple=10, maxlist=10, maxarray=10,

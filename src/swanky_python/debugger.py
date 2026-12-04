@@ -13,7 +13,6 @@ from queue import Queue
 from types import CodeType
 from typing import Any
 
-from more_itertools.recipes import nth
 from sexpdata import Symbol
 
 from . import inspector, server
@@ -22,9 +21,9 @@ from .rpc import tag_gen
 from .swank import _swank_pprint, disassemble, inspect_presentation, interactive_eval
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, flush_output, ipython,
-                           is_connected, lines_moved, python_eval, repr, request,
-                           sldb_frame, source_lines, swank_send, swank_write_string,
-                           wait_for_event)
+                           is_connected, isdunder, lines_moved, python_eval, repr,
+                           request, sldb_frame, sldb_local, source_lines, swank_send,
+                           swank_write_string, wait_for_event)
 
 initial_frame_count = 20
 max_backtraces = 12
@@ -108,16 +107,37 @@ def backtrace(start, end):
         yield [frame_no, format_frame_funcall(frame), {'restartable': True}]
 
 
+def local_group(name, value):
+    """Where to list a module's variable, those likely to be of interest first."""
+    if name == '_':
+        return 2
+    if isdunder(name):
+        return 5
+    try:
+        if inspect.isclass(value) or inspect.isroutine(value):
+            return 3
+        if inspect.ismodule(value):
+            return 4
+    except Exception:  # e.g. a weakref.proxy whose object is gone
+        pass
+    return 1 if name.startswith('_') else 0
+
+
 def frame_locals(id):
-    for key, value in sldb_frame(id).f_locals.items():
-        yield {'name': key,
+    frame = sldb_frame(id)
+    variables = list(frame.f_locals.items())
+    if frame.f_code.co_name == '<module>':
+        variables.sort(key=lambda item: local_group(*item))
+    backtraces[request.thread].shown_locals[id] = [name for name, _ in variables]
+    for name, value in variables:
+        yield {'name': name,
                'id': 0,
                'value': repr(value)}
 
 
 @defslimefun('swank/backend')
 def frame_var_value(frame_id, var_id):
-    return nth(sldb_frame(frame_id).f_locals.values(), var_id)
+    return sldb_local(frame_id, var_id)
 
 
 def start_debugger(exception, native_id, frames, restarts=None, chained=None):

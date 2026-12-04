@@ -11,7 +11,6 @@ from datetime import timedelta
 from dis import Bytecode
 from pprint import pprint
 
-from more_itertools.recipes import nth
 from psutil import Process
 from sexpdata import Symbol
 
@@ -21,8 +20,8 @@ from .swank_common import (_keyword_list, cache_source, defslimefun,
                            emacs_location, filename_to_module_name, get_jedi,
                            get_result_image, import_module, jedilock,
                            python_eval, repr, request, resolve_name,
-                           safe_signature, sldb_frame, source_location,
-                           type_name)
+                           safe_signature, sldb_frame, sldb_local,
+                           source_location, type_name)
 from .swank_repl import module_string_for_prompt
 
 async_task_list = []
@@ -76,7 +75,7 @@ def lookup_presented_object(id):
             return swank_common.presentations[id], True
         elif isinstance(id, list) and id[0] == Symbol(':frame-var'):
             _thread_id, frame, index = id[1:]
-            return nth(sldb_frame(frame).f_locals.values(), index), True
+            return sldb_local(frame, index), True
     except IndexError:
         return None, False
 
