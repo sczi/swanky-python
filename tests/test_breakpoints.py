@@ -175,6 +175,18 @@ def test_disable_and_reinstall(module, run):
     assert run(module.f) == [("Breakpoint", 8)]
 
 
+def test_reinstall_and_list(module):
+    for line in 8, 9:
+        breakpoints.toggle_line(module.__file__, line)
+    breakpoints.disable_all_breakpoints()
+    message, listed = rpc(f'(breakpoints:reinstall-and-list "{module.__file__}:8")')
+    assert message == "Breakpoint reinstalled"
+    assert [b['enabled'] for b in listed] == [True, False]
+    message, listed = rpc("(breakpoints:reinstall-and-list)")
+    assert message == "All breakpoints reinstalled"
+    assert [b['enabled'] for b in listed] == [True, True]
+
+
 def test_function_breakpoint(module, run):
     toggle = "(breakpoints:toggle-breakpoint (cl:read-from-string '\"f\"))"
     installed = "(breakpoints:breakpoint-installed-p (cl:read-from-string '\"f\"))"

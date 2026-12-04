@@ -584,10 +584,22 @@ first line of its body."
   "Toggle the breakpoint on the function, class or callable called NAME."
   (slime-py--change-breakpoint `(breakpoints:break-on-entry-and-list ,name t)))
 
-;; The originals don't show why a breakpoint can't be set
+(defun slime-py--reinstall-breakpoint (name)
+  "Enable the breakpoint called NAME."
+  (slime-py--change-breakpoint `(breakpoints:reinstall-and-list ,name)))
+
+(defun slime-py--reinstall-all-breakpoints ()
+  "Enable all breakpoints."
+  (slime-py--change-breakpoint '(breakpoints:reinstall-and-list) "__main__"))
+
+;; The originals don't show why a breakpoint can't be set, and wait for replies
+;; after enabling one, when running code could already hit it
 (advice-add 'slime-break-on-entry :override #'slime-py--break-on-entry)
 (advice-add 'slime-step-on-entry :override #'slime-py--break-on-entry)
 (advice-add 'slime-toggle-breakpoint :override #'slime-py--toggle-break-on-entry)
+(advice-add 'slime-reinstall-breakpoint :override #'slime-py--reinstall-breakpoint)
+(advice-add 'slime-reinstall-all-breakpoints
+            :override #'slime-py--reinstall-all-breakpoints)
 
 (defun slime-py--insert-breakpoints ()
   "Insert a line for each breakpoint, and buttons to act on them."

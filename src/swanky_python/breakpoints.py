@@ -325,3 +325,15 @@ def disable_all_breakpoints():
 @defslimefun
 def reinstall_all_breakpoints():
     set_enabled(breakpoints, True)
+
+
+@defslimefun
+def reinstall_and_list(name=None):
+    """Like `toggle_line_and_list`, to reinstall the breakpoint called `name`, or all."""
+    if name:
+        reinstall_breakpoint(name)
+        message = "Breakpoint reinstalled"
+    else:
+        reinstall_all_breakpoints()
+        message = "All breakpoints reinstalled"
+    return [message, list(list_of_breakpoints())]
