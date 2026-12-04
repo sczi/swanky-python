@@ -159,6 +159,28 @@ def test_pausing_refreshes_inspector(monkeypatch):
     assert values == ["1", "1", "2"]
 
 
+@pytest.mark.parametrize('env', [None, '0'])
+def test_hooks_are_restored(monkeypatch, env):
+    if env is None:
+        monkeypatch.delenv('PYTHONBREAKPOINT', raising=False)
+    else:
+        monkeypatch.setenv('PYTHONBREAKPOINT', env)
+    hooks = [(sys, 'breakpointhook'), (sys, 'excepthook'), (threading, 'excepthook')]
+    custom = [lambda *args: None for _ in hooks]
+    for (module, name), hook in zip(hooks, custom):
+        monkeypatch.setattr(module, name, hook)
+
+    def current():
+        return [getattr(module, name) for module, name in hooks]
+
+    with debugger.hooks():
+        ours = custom[0] if env else debugger.breakpoint_hook
+        assert current() == [ours, debugger.sys_excepthook, debugger.excepthook]
+        debugger.unset_excepthook()  # as server.stop does first
+        assert current() == custom
+    assert current() == custom
+
+
 def test_no_source_is_not_an_error(monkeypatch):
     frame = eval("sys._getframe()")
     monkeypatch.setattr(request, 'thread', 1, raising=False)

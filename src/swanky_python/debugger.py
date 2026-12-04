@@ -466,19 +466,27 @@ def hooks():
                 restarts_for_thread[thread].put(('continue', None))
 
 
+original_hooks = []  # (module, name, hook) of those we replaced
+
+
+def set_hook(module, name, hook):
+    original_hooks.append((module, name, getattr(module, name)))
+    setattr(module, name, hook)
+
+
 def set_excepthook():
     if 'PYTHONBREAKPOINT' not in os.environ:
-        sys.breakpointhook = breakpoint_hook
-    threading.excepthook = excepthook
-    sys.excepthook = sys_excepthook
+        set_hook(sys, 'breakpointhook', breakpoint_hook)
+    set_hook(threading, 'excepthook', excepthook)
+    set_hook(sys, 'excepthook', sys_excepthook)
     if ipython:
         ipython.set_custom_exc((Exception,), ipython_excepthook)
 
 
 def unset_excepthook():
-    sys.breakpointhook = sys.__breakpointhook__
-    threading.excepthook = threading.__excepthook__
-    sys.excepthook = sys.__excepthook__
+    """Restore the original hooks. Does nothing more if called again."""
+    while original_hooks:
+        setattr(*original_hooks.pop())
     if ipython:
         ipython.set_custom_exc((), None)
 
