@@ -331,29 +331,55 @@ Outside of any definition, eval the top-level statement at point."
     (user-error "Run this command after selecting a frame from a backtrace,using `sldb-show-source' (bound to ?v by default)"))
   (slime-py--eval-region start end sldb-source-eval-frame-number))
 
-(defvar-local slime-py-repl-original-package nil)
+(defvar-local slime-py--repl-original-package nil
+  "In the repl buffer, the state from before it was set to a frame.
+A list (PACKAGE PROMPT PENDING), where PENDING is the position of the last
+prompt if its input was still being evaluated, else nil.")
+
+(defun slime-py--repl-prompt-p ()
+  "Return non-nil if the repl shows a prompt, rather than awaiting a result."
+  (>= slime-repl-prompt-start-mark slime-output-end))
 
 (defun slime-py-set-repl-to-frame ()
   "Set the repl to the stack frame at point."
   (interactive)
-  (unless slime-py-repl-original-package
-    (setq slime-py-repl-original-package (slime-lisp-package)))
   (let* ((frame (sldb-frame-number-at-point))
          (pkg (slime-eval `(swank:frame-package-name ,frame))))
+    (unless (string-match-p " \\[frame [0-9]+ in thread [0-9]+\\]\\'" (slime-lisp-package))
+      (with-current-buffer (slime-output-buffer)
+        (setq slime-py--repl-original-package
+              (list (slime-lisp-package)
+                    (slime-lisp-package-prompt-string)
+                    (unless (slime-py--repl-prompt-p)
+                      (marker-position slime-repl-prompt-start-mark))))))
     (slime-repl-set-package (format "%s [frame %d in thread %d]"
                                     pkg
                                     frame
                                     slime-current-thread)))
   (slime-switch-to-output-buffer))
 
-(defun slime-py--sldb-restore-repl-package-on-close (thread _level &optional _stepping)
-  "Restore the repl package when the backtrace is closed.
-THREAD identifies sldb buffer."
-  (with-current-buffer (sldb-find-buffer thread)
-    (when slime-py-repl-original-package
-      (slime-repl-set-package slime-py-repl-original-package))))
+(defun slime-py--sldb-restore-repl-package (thread &rest _)
+  "Restore the repl package if it was set to a frame in THREAD.
+Replace the frame's prompt, or just remove it if an evaluation is pending, as
+SLIME can't insert the outcome of that before a prompt.
+Don't wait for a reply from python: when stepping, the next :debug message
+could arrive meanwhile, and SLIME would enter a recursive edit."
+  (when (string-suffix-p (format " in thread %s]" thread) (slime-lisp-package))
+    (with-current-buffer (slime-output-buffer)
+      (pcase slime-py--repl-original-package
+        (`(,package ,prompt ,pending)
+         (setf (slime-lisp-package) package
+               (slime-lisp-package-prompt-string) prompt)
+         (setq slime-buffer-package package)
+         (when (slime-py--repl-prompt-p)
+           (save-excursion
+             (let ((inhibit-read-only t))
+               (delete-region slime-repl-prompt-start-mark slime-repl-input-start-mark))
+             (if pending
+                 (set-marker slime-repl-prompt-start-mark pending)
+               (slime-repl-insert-prompt)))))))))
 
-(advice-add 'sldb-exit :before 'slime-py--sldb-restore-repl-package-on-close)
+(advice-add 'sldb-exit :before #'slime-py--sldb-restore-repl-package)
 
 (defun slime-py--sldb-show-paused-frame (thread _level condition &rest _)
   "Show the top frame's locals and source if CONDITION says THREAD is paused.
