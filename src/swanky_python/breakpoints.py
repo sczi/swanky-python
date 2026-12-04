@@ -255,7 +255,7 @@ def break_on_entry(name):
     line = min((d.lineno for d in function_definitions(''.join(current_source(filename)))
                 if d.name == function.__name__ and d.lineno >= first), default=first)
     add(Breakpoint(filename, reachable_line(filename, line), full_name))
-    return True
+    return full_name
 
 
 @defslimefun
@@ -279,14 +279,14 @@ def toggle_breakpoint(name):
 
 @defslimefun
 def break_on_entry_and_list(name, toggle=False):
-    """Like `toggle_line_and_list`, for a function."""
+    """Like `toggle_line_and_list`, for a function. The message has its full name, as
+    `resolve_name` may have found the one at point in Emacs instead of `name`."""
     try:
-        if toggle and breakpoint_installed_p(name):
-            remove_breakpoint(name)
-            message = f"Breakpoint removed from {name}"
+        if toggle and (b := find(name)) and b.enabled:
+            remove_breakpoint(b.name)
+            message = f"Breakpoint removed from {b.name}"
         else:
-            break_on_entry(name)
-            message = f"Breakpoint set on {name}"
+            message = f"Breakpoint set on {break_on_entry(name)}"
     except Abort as a:
         message = a.msg
     return [message, list(list_of_breakpoints())]

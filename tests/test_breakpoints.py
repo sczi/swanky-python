@@ -3,11 +3,12 @@ import threading
 import time
 from types import ModuleType
 
+import jedi
 import pytest
 import sexpdata
 from sexpdata import Symbol
 
-from swanky_python import breakpoints, debugger
+from swanky_python import breakpoints, debugger, swank_common
 from swanky_python.server import swank_eval
 from swanky_python.swank import eval_region, load_file
 from swanky_python.swank_common import request
@@ -238,10 +239,19 @@ def test_break_on_entry(callables, run, name, line):
 
     toggle = f'(breakpoints:break-on-entry-and-list "{name}" t)'
     message, [listed] = rpc(toggle)
-    assert (message, listed['name']) == (f"Breakpoint set on {name}", f"broken_mod.{name}")
+    full_name = f"broken_mod.{name}"
+    assert (message, listed['name']) == (f"Breakpoint set on {full_name}", full_name)
     assert run(call_all) == [("Breakpoint", line)]
-    assert rpc(toggle) == [f"Breakpoint removed from {name}", []]
+    assert rpc(toggle) == [f"Breakpoint removed from {full_name}", []]
     assert run(call_all) == []
+
+
+def test_message_names_function_found_at_point(module, monkeypatch):
+    monkeypatch.setattr(swank_common, 'get_jedi',
+                        lambda: (jedi.Script(SOURCE, path=module.__file__), [9, 8]))  # double(a)
+    toggle = '(breakpoints:break-on-entry-and-list "typo" t)'
+    assert rpc(toggle)[0] == "Breakpoint set on broken_mod.double"
+    assert rpc(toggle) == ["Breakpoint removed from broken_mod.double", []]
 
 
 @pytest.mark.parametrize('name', ['print', 'plain', 'Plain'])
