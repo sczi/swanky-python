@@ -1134,7 +1134,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastmcp", marker = "extra == 'ai'", specifier = ">=2.13.1" },
+    { name = "fastmcp", marker = "extra == 'ai'", specifier = ">=4.2.6" },
     { name = "jedi", specifier = ">=0.19.2" },
     { name = "more-itertools", specifier = ">=10.6.0" },
     { name = "packaging", specifier = ">=25.0" },

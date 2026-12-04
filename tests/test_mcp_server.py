@@ -1,3 +1,4 @@
+import asyncio
 import pickle
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -6,7 +7,7 @@ import pytest
 
 from swanky_python.swank_common import python_eval
 
-pytest.importorskip("fastmcp")
+fastmcp = pytest.importorskip("fastmcp")
 
 from swanky_python import mcp_server  # noqa: E402
 from swanky_python.mcp_server import _globals_for_session, cleanup_session  # noqa: E402
@@ -64,3 +65,13 @@ pydict()[0] is globals(), type_name(Point()), y_or_n_p("?")"""
         result = pool.submit(mcp_server.execute_python, code, None).result()
     assert result.structured_content["error"] == ""
     assert _globals_for_session(session)["_"] == (True, "Point", True)
+
+
+def test_execute_python_gets_session_from_client(session):
+    async def call():
+        async with fastmcp.Client(mcp_server.mcp) as client:
+            return await client.call_tool("execute_python", {"code": "x = 1 + 1"},
+                                          meta={"ai.opencode/sessionID": session})
+    result = asyncio.run(call())
+    assert result.structured_content == {"result": "2", "output": "", "error": ""}
+    assert _globals_for_session(session)["x"] == 2

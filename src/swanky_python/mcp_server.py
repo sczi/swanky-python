@@ -4,27 +4,20 @@ import os
 import sys
 import threading
 import traceback
-import warnings
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import uvicorn
-from authlib.deprecate import AuthlibDeprecationWarning
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
-from fastmcp.tools.tool import ToolResult
+from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+from fastmcp.tools import ToolResult
 from pydantic import BaseModel, Field
 
 from . import ai, inspector
 from .swank_common import (backtraces, defslimefun, python_eval, repr,
                            request, resolve_object_path)
-
-# needed to filter deprecation warning inside fastmcp jwt.py
-with warnings.catch_warnings():
-    warnings.filterwarnings("ignore", category=AuthlibDeprecationWarning)
-    from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
-
 
 TOKEN = Path('~/.slime-secret').expanduser().read_text().strip()
 PORT = os.environ.get('SWANKY_PYTHON_MCP_PORT', 8000)
@@ -75,7 +68,7 @@ def seed_inspector_context(session_id):
 
 def _session_id(ctx: Context) -> str | None:
     try:
-        return ctx.request_context.meta.model_extra["ai.opencode/sessionID"]
+        return ctx.request_context.meta["ai.opencode/sessionID"]
     except (AttributeError, KeyError, TypeError):
         return None
 
