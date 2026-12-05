@@ -8,6 +8,7 @@
 (setq slime-py-help-map (make-sparse-keymap))
 
 (after! python
+  (set-repl-handler! 'python-mode #'slime-repl)
   (set-repl-handler! 'python-ts-mode #'slime-repl))
 
 ;; this needs lexical binding true to work

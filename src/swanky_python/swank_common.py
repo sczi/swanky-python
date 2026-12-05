@@ -334,8 +334,9 @@ def _file_id(path):
         return os.path.realpath(path)
 
 
-def filename_to_module_name(filename):
-    """Find name of python module for a filename.
+def filename_to_module_name(filename, ask=True):
+    """Find name of python module for a filename, asking to add a test directory
+    to sys.path if it isn't importable, unless not `ask`.
 
     The same file can be importable under several names, e.g. `pkg.mod` and
     `mod` when the cwd is inside pkg (the cwd is on sys.path as ''). Prefer an
@@ -367,7 +368,7 @@ def filename_to_module_name(filename):
 
     from .rpc import y_or_n_p
     directory = os.path.dirname(filename)
-    if '/test' in directory and y_or_n_p(f"add {directory} to sys.path?"):
+    if ask and '/test' in directory and y_or_n_p(f"add {directory} to sys.path?"):
         sys.path.append(directory)
         importlib.invalidate_caches()
         return _relative_module_name(filename, directory)
@@ -375,7 +376,10 @@ def filename_to_module_name(filename):
 
 
 def pydict():
-    """Return the __dict__ of attributes for the current module."""
+    """Return the __dict__ of attributes for the current module, asking to load
+    it if needed."""
+    if '/' in request.module:  # a file handle_msg couldn't resolve silently
+        request.module = filename_to_module_name(request.module)
     try:
         if m := re.fullmatch(r".+ \[frame (\d+) in thread (\d+)\]", request.module):
             frame = backtraces[int(m[2])].frames[int(m[1])]
@@ -383,10 +387,15 @@ def pydict():
         elif m := re.fullmatch(r"OpenCode \[(\w+)\]", request.module):
             from . import mcp_server
             return [mcp_server._globals_for_session(m[1]), None]
-        else:
+        elif request.module in sys.modules:
             return [sys.modules[request.module].__dict__, None]
     except KeyError:
         raise Abort(f"module not found: {request.module}")
+    from .rpc import y_or_n_p
+    if not y_or_n_p(f"load module {request.module}?"):
+        raise Abort(f"module not loaded: {request.module}")
+    import_module(request.module)
+    return [sys.modules[request.module].__dict__, None]
 
 
 @dataclass

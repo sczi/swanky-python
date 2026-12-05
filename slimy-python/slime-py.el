@@ -439,10 +439,6 @@ calling OLDFUN so as not to confuse slime, and highlight to :end-position."
   "Overlays marking breakpoints, which move with the text as it's edited.
 Their `slime-py-breakpoint' property is the line python has it on.")
 
-(defun slime-py--breakpoints-eval (form)
-  "Evaluate FORM without needing the current buffer's module to be loaded."
-  (slime-eval form "__main__" t))
-
 (defun slime-py--buffer-breakpoint-overlays ()
   "Return the overlays marking breakpoints in the current buffer."
   (seq-filter (lambda (overlay) (eq (overlay-buffer overlay) (current-buffer)))
@@ -456,7 +452,7 @@ Their `slime-py-breakpoint' property is the line python has it on.")
       (let ((line (line-number-at-pos (overlay-start overlay) t)))
         (push (list (overlay-get overlay 'slime-py-breakpoint) line) moves)
         (overlay-put overlay 'slime-py-breakpoint line)))
-    (slime-py--breakpoints-eval
+    (slime-eval
      `(breakpoints:sync-lines ,(slime-to-lisp-filename (buffer-file-name))
        ',moves
        ,(and (buffer-modified-p)
@@ -527,7 +523,7 @@ Their `slime-py-breakpoint' property is the line python has it on.")
   "Sync breakpoints in edited buffers with python, then show those it has."
   (slime-py--sync-all-breakpoints)
   (slime-py--show-breakpoints
-   (slime-py--breakpoints-eval '(slime-breakpoints:list-of-breakpoints))))
+   (slime-eval '(slime-breakpoints:list-of-breakpoints))))
 
 ;; All commands of slime-breakpoints end with this
 (advice-add 'slime-breakpoints--refresh-breakpoints-buffer

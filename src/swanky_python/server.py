@@ -5,6 +5,7 @@ import os
 import socket
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
 from queue import Queue
@@ -18,7 +19,7 @@ from . import (ai, autoimport, breakpoints, cl, completions,  # noqa: F401
                swank_help, swank_repl, swank_trace_buffer, swank_trace_dialog,
                views)
 from .swank_common import (Abort, current_thread_id, defslimefun,
-                           filename_to_module_name, import_module,
+                           filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
                            swank_environment, swank_recv, swank_send,
                            swank_write_string, waiting_events)
@@ -138,17 +139,11 @@ def handle_msg(msg):
         repl_id = request.id
 
     try:
+        # resolve a buffer's filename to its module without prompting, as most
+        # requests don't need it: pydict prompts if the module is needed
         if '/' in request.module:
-            if str(form[0]) not in ['swank:compile-file-for-emacs', 'swank:load-file',
-                                    'swank:connection-info', 'cl:progn',
-                                    'swank:init-presentations', 'swank-repl:create-repl']:
-                request.module = filename_to_module_name(request.module)
-                if request.module not in sys.modules:
-                    if rpc.y_or_n_p(f"load module {request.module}?"):
-                        import_module(request.module)
-                    else:
-                        send_result({'abort': "module not loaded: " + request.module})
-                        return
+            with suppress(Abort):
+                request.module = filename_to_module_name(request.module, ask=False)
         send_result({'ok': swank_eval(form)})
     except (Abort, SystemExit) as a:
         send_result({'abort': str(a)})

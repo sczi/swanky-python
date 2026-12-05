@@ -3,7 +3,7 @@ from typing import Any
 
 from sexpdata import Symbol
 
-from .swank_common import SwankImage, request, swank_send, wait_for_event
+from .swank_common import Abort, SwankImage, request, swank_send, wait_for_event
 
 tag_gen = itertools.count()
 
@@ -12,7 +12,8 @@ def emacs_rpc(fn, *args):
     tag_id = next(tag_gen)
     swank_send([Symbol(':ed-rpc'), request.thread, tag_id, Symbol(fn), *args])
     response = wait_for_event([Symbol(':emacs-return'), request.thread, tag_id, Any])[3]
-    assert response[0] == Symbol(':ok')
+    if response[0] != Symbol(':ok'):  # :abort, :error or :ed-rpc-forbidden
+        raise Abort(f"emacs rpc {fn} failed: {response}")
     return response[1]
 
 
