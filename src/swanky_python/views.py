@@ -38,7 +38,8 @@ def number_view(n):
 
 @view(Mapping, "Items")
 def items_view(mapping):
-    yield from mapping.items()
+    for key, value in mapping.items():
+        yield repr(key), value
 
 
 @view(Sequence, "Elements")

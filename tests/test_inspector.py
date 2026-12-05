@@ -470,7 +470,7 @@ def test_forward(obj, title):
     reset_inspector()
     result = inspect_object(obj)
     assert result["title"] == title
-    assert result["content"][0][1:] == ["len: 1\n", "\n", "a = ", [Symbol(":value"), "1", 1],
+    assert result["content"][0][1:] == ["len: 1\n", "\n", "'a' = ", [Symbol(":value"), "1", 1],
                                         "\n"]
     assert inspector.inspector_state.parts == [obj, 1]
 
@@ -612,7 +612,7 @@ def test_ai_explanation_view():
     inspect_object({"answer": 42})
     prompt, state_id, text, images = explanation(set_inspector_view("AI Explanation"))
     assert "Type: builtins.dict" in prompt
-    assert "answer = 42" in prompt
+    assert "'answer' = 42" in prompt
     assert text == ""
     assert images == []
     set_explanation(state_id, "A dict.")
@@ -635,7 +635,7 @@ def test_inspector_question_prompt():
     prompt, images = inspector_question_prompt("Why 42?")
     assert images == []
     assert prompt.startswith("Why 42?\n")
-    assert "answer = 42" in prompt
+    assert "'answer' = 42" in prompt
     assert "compute_answer()" in prompt
     assert "Explanation of the object" not in prompt
     set_explanation(id(inspector.inspector_state), "The answer to everything.")
