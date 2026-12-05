@@ -123,8 +123,7 @@ def sldb_local(frame_id, index):
 
 repr = reprlib.Repr(maxlevel=3, maxtuple=10, maxlist=10, maxarray=10,
                     maxdict=10, maxset=10, maxfrozenset=10, maxdeque=10,
-                    maxstring=200, maxlong=100, maxother=500,
-                    indent=2).repr
+                    maxstring=200, maxlong=100, maxother=500).repr
 
 
 def safe_str(obj):
