@@ -56,6 +56,16 @@ def user_frames(frames):
                           frames))
 
 
+def format_user_exception(e):
+    """Format exception `e` like a traceback, without the frames of swank
+    running the user's code."""
+    frames = [f for f, _ in traceback.walk_tb(e.__traceback__)]
+    tb = e.__traceback__
+    for _ in range(len(frames) - len(user_frames(reversed(frames)))):
+        tb = tb.tb_next
+    return ''.join(traceback.format_exception(type(e), e, tb))
+
+
 @defslimefun('swank')
 def debugger_info_for_emacs(start, end, restarts=None):
     return [debugger_condition_for_emacs(),
@@ -426,7 +436,7 @@ def wait_in_sldb(frame, reason):
 def pause_at(frame):
     """Open sldb at `frame` of this thread, as it reached a breakpoint."""
     # ignore those in a __repr__ called by sldb, and in code run by an LLM
-    if is_paused(current_thread_id()) or getattr(request, 'autoconfirm', False):
+    if is_paused(current_thread_id()) or request.is_ai_request:
         return
     if Stepper.current and Stepper.current.thread == current_thread_id():
         Stepper.current.stop_trace()

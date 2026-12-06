@@ -13,6 +13,7 @@
 
 (require 'python)
 (require 'slime)
+(require 'slime-repl)
 (require 'treesit)
 
 (defconst slime-py--dir (file-name-directory load-file-name))
@@ -96,6 +97,13 @@ j888888888888888888888888888888888888888'  8888888888888
       (center-line))
     (insert "\n")
     (add-text-properties start (point) '(field output))))
+
+(defun slime-py-find-buffer-package ()
+  "Return the python module for current buffer."
+  (if-let* ((filename (buffer-file-name)))
+      ;; On the python side it will translate filename to module name.
+      (slime-to-lisp-filename filename)
+    (slime-lisp-package)))
 
 (defun slime-py--node-type (node)
   "Return the type of NODE, or nil if NODE is nil."

@@ -843,13 +843,6 @@ Calls ORIG with ARGS and `process-connection-type' nil."
         slime-autodoc--relevant-hooks '(python-ts-mode-hook slime-repl-mode-hook)
         slime-repl-banner-function 'slime-py-repl-banner)
 
-(defun slime-py-find-buffer-package ()
-  "Return the python module for current buffer."
-  (if-let* ((filename (buffer-file-name)))
-      ;; On the python side it will translate filename to module name.
-      (slime-to-lisp-filename filename)
-    (slime-lisp-package)))
-
 (advice-add 'slime-repl-init :after
             (lambda (&rest _args)
               (setq slime-find-buffer-package-function 'slime-py-find-buffer-package)))

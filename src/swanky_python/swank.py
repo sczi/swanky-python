@@ -200,11 +200,6 @@ def interactive_eval_region(string, lines, width):
     return interactive_eval(textwrap.dedent(string), lines, width)
 
 
-def _is_ai_edit():
-    """Is this request from Emacs reloading code edited by an LLM?"""
-    return getattr(request, "autoconfirm", False)
-
-
 @defslimefun
 def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
     """Eval `string`, the region of `filename` starting at `line`, in debugger
@@ -220,7 +215,7 @@ def eval_region(string, filename=None, line=1, frame=None, buffer_text=None):
     return "=> " + repr(python_eval(textwrap.dedent(string), globals, locals,
                                     filename=filename,
                                     first_line=line if filename else 1,
-                                    save_result=not _is_ai_edit()))
+                                    save_result=not request.is_ai_request))
 
 
 @defslimefun
@@ -243,7 +238,7 @@ def load_file(filename):
     if request.module in sys.modules:
         with open(filename) as f:
             python_eval(f.read(), filename=filename, record=False,
-                        save_result=not _is_ai_edit())
+                        save_result=not request.is_ai_request)
     else:
         import_module(request.module)
 

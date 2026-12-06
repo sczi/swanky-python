@@ -32,7 +32,7 @@ def emacs_autoimport(name, all=False):
 
 def y_or_n_p(question):
     """Prompt a y/n question in emacs and return True/False."""
-    if request.autoconfirm:
+    if request.is_ai_request:
         return True
     else:
         tag_id = next(tag_gen)

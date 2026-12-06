@@ -133,7 +133,7 @@ def execute_python(code: str, ctx: Context) -> ToolResult:
         return _execution_result(error="This MCP only works with OpenCode v2")
 
     request.module = _session_module_name(session_id)
-    request.autoconfirm = True
+    request.is_ai_request = True
     globals = _globals_for_session(session_id)
 
     try:

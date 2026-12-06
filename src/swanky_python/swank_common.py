@@ -38,7 +38,15 @@ jedi_lock = threading.Lock()
 swank_environment: dict[Symbol, Any] = {}
 swank_macros: set[Symbol] = set()
 
-request = threading.local()
+
+class Request(threading.local):
+    """The current swank request. `is_ai_request` is whether it's from an LLM:
+    Emacs reloading code it edited, or its execute_python. These don't prompt,
+    open the debugger, or save their result, and return errors as aborts."""
+    is_ai_request = False
+
+
+request = Request()
 connection = initial_module = event_loop = None
 
 # list of pattern, Queue

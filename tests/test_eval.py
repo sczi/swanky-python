@@ -45,7 +45,7 @@ def test_recent_evals_skips_loaded_files(tmp_path, monkeypatch):
 
 def test_ai_edits_are_not_saved(monkeypatch):
     python_eval("1 + 1")
-    monkeypatch.setattr(request, "autoconfirm", True, raising=False)
+    monkeypatch.setattr(request, "is_ai_request", True)
     assert eval_region("ai_edited = 5") == "=> 5"
     assert recent_evals[-1] == "1 + 1"
     assert get_last_result() == 2

@@ -122,12 +122,9 @@ def handle_msg(msg):
 
     form, request.module, request.thread, request.id = msg[1:]
 
-    # we currently assume this is only set for AI edits
-    if request.module.startswith("autoconfirm:"):
-        request.module = request.module.removeprefix("autoconfirm:")
-        request.autoconfirm = True
-    else:
-        request.autoconfirm = False
+    # Emacs marks requests reloading code edited by an LLM with this prefix
+    request.is_ai_request = request.module.startswith("ai-request:")
+    request.module = request.module.removeprefix("ai-request:")
 
     # from sldb-reinitialize or sometimes other requests can come with thread t
     # and expect to use the most recently added backtrace
@@ -148,6 +145,10 @@ def handle_msg(msg):
     except (Abort, SystemExit) as a:
         send_result({'abort': str(a)})
     except Exception as e:
+        if request.is_ai_request:
+            # so Emacs can report it to the LLM, rather than opening the debugger
+            send_result({'abort': debugger.format_user_exception(e)})
+            return
         q = Queue()
         restarts = [['abort', "Exit debugger, returning to top level."]]
 

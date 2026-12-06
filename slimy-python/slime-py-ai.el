@@ -88,45 +88,57 @@ redefining is harmless but re-running an assignment could reset state."
           (python-ts-mode))
         (funcall function)))))
 
-(defmacro slime-py--run-with-autoconfirm (&rest body)
-  "Run BODY automatically answering y to an y-or-no-p from swank."
-  (declare (indent defun))
-  `(let ((slime-find-buffer-package-function
-          (lambda ()
-            (concat "autoconfirm:" (slime-py-find-buffer-package)))))
-     ,@body))
+(defun slime-py--opencode-eval (form session-id)
+  "Evaluate FORM in the current buffer's module as an AI request.
+It doesn't prompt or open the debugger, its error is sent to SESSION-ID,
+the opencode session whose edit it's evaluating."
+  (run-hooks 'slime-transcript-start-hook)
+  (slime-rex () (form (concat "ai-request:" (slime-py-find-buffer-package)))
+    ((:ok value)
+     (run-hooks 'slime-transcript-stop-hook)
+     (when value
+       (slime-display-eval-result value)))
+    ((:abort condition)
+     (run-hooks 'slime-transcript-stop-hook)
+     (message "Error evaluating opencode edit: %s" condition)
+     (opencode-report-edit-error session-id condition))))
 
-(defun slime-py--opencode-eval-statements (statements)
+(defun slime-py--opencode-eval-statements (statements session-id)
   "Evaluate STATEMENTS of the current file in order, in a single request.
-Separate requests would run concurrently, in different threads."
+Separate requests would run concurrently, in different threads.  Errors
+are sent to SESSION-ID."
   (when statements
-    (slime-eval-with-transcript
+    (slime-py--opencode-eval
      `(swank:eval-regions
        ',(mapcar (lambda (node)
                    (pcase-let ((`(,beg . ,end) (slime-py--node-region node)))
                      (list (buffer-substring-no-properties beg end)
                            (line-number-at-pos beg t))))
                  statements)
-       ,(buffer-file-name)))))
+       ,(buffer-file-name))
+     session-id)))
 
-(defun slime-py--opencode-reeval-python-file (file ranges)
-  "Re-evaluate Python FILE regions edited by opencode.
+(defun slime-py--opencode-reeval-python-file (file ranges session-id)
+  "Re-evaluate Python FILE regions edited by opencode SESSION-ID.
 RANGES is from `opencode-file-edited-functions'.  If RANGES is nil,
-compile and load the whole file."
+load the whole file.  Errors are sent to SESSION-ID."
   (when (and (slime-connected-p)
              (string-suffix-p ".py" file))
     (condition-case err
         (slime-py--opencode-with-python-file-buffer
          file
          (lambda ()
-           (slime-py--run-with-autoconfirm
-             (if ranges
-                 (slime-py--opencode-eval-statements
-                  (slime-py--opencode-edited-statements ranges))
-               (slime-compile-and-load-file)))))
+           (if ranges
+               (slime-py--opencode-eval-statements
+                (slime-py--opencode-edited-statements ranges) session-id)
+             (slime-py--opencode-eval `(swank:load-file ,(buffer-file-name))
+                                      session-id))))
       (error
        (message "Error re-evaluating %s after opencode edit: %s"
-                file (error-message-string err))))))
+                file (error-message-string err))
+       (opencode-report-edit-error
+        session-id (format "Error re-evaluating %s: %s"
+                           file (error-message-string err)))))))
 
 (add-hook 'opencode-file-edited-functions 'slime-py--opencode-reeval-python-file)
 
