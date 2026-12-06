@@ -28,6 +28,8 @@ then eval defun (or optionally another function) at mark"
 (add-to-list 'evil-overriding-maps '(slime-help-map))
 
 (map!
+ "M-g g" #'slime-selector
+
  (:map slime-thread-control-mode-map
   :n "r" 'slime-update-threads-buffer
   :desc "toggle between threads and asyncio tasks" :m "t" #'slime-py-toggle-threads-tasks)

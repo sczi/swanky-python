@@ -1320,6 +1320,22 @@ target.  With ONLY-FUNCTIONAL, the definition must be a function."
 
 (advice-add 'slime-definition-at-point :override #'slime-py-definition-at-point)
 
+;;;; Selector
+
+(def-slime-selector-method ?i
+                           "*slime-inspector* buffer."
+                           (slime-buffer-name :inspector))
+
+(def-slime-selector-method ?I
+                           "*inferior-lisp* buffer."
+                           (if (and (slime-connected-p) (slime-process))
+                               (process-buffer (slime-process))
+                             "*inferior-lisp*"))
+
+(def-slime-selector-method ?l
+                           "most recently visited python buffer."
+                           (slime-recently-visited-buffer 'python-ts-mode))
+
 (define-slime-contrib slime-py
   "SLIME support for python"
   (:authors "Scott Zimmermann <sczi@disroot.org>")
