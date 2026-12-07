@@ -118,10 +118,16 @@ def execute_python(code: str, ctx: Context) -> ToolResult:
 
     Runtime behavior:
     - The Python process is persistent across calls.
-    - When you edit application files, those code changes are automatically
-      reloaded before the next execute_python call. Old references to functions
-      and classes are updated to use the new code, similar to IPython's autoreload extension.
-    - You do not need to restart the process or manually reload modules to test newly edited code.
+    - When you edit application files, the changed code is immediately reloaded.
+      Old references to functions and classes are updated to use the new code,
+      similar to IPython's autoreload extension.
+    - You do not normally need to restart the process or manually reload modules
+      to test newly edited code. You should make edits in order, ie first adding
+      an import statement before adding code that uses that new import. If you
+      edit out of order the edit will still apply, but it will get an error
+      while reloading the edit, which you will see. If you see an error
+      reloading after an edit, then you are responsible for manually reloading
+      code.
 
     Returns:
         result: repr of the result of the last top-level expression or assignment in code,
