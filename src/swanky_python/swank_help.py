@@ -17,7 +17,7 @@ from sexpdata import Symbol
 from typeshed_client import get_search_context
 from typeshed_client.parser import get_stub_names
 
-from .swank_common import (defslimefun, dict_to_alist, format_type,
+from .swank_common import (defslimefun, dict_to_alist, format_type, request,
                            resolve_name, resolve_object_path, safe_module_name,
                            safe_signature, safe_str, type_name)
 
@@ -223,6 +223,60 @@ def help_name(obj):
         if getattr(resolve_object_path(name)[0], '__qualname__', None) == obj.__qualname__:
             return name
     return type_name(obj)
+
+
+def _exists(full_name):
+    return resolve_object_path(full_name)[0] is not None
+
+
+def _prefixes(full_name):
+    """'a.b.c' -> ['a.b.c.', 'a.b.', 'a.']"""
+    parts = full_name.split('.')
+    return ['.'.join(parts[:i]) + '.' for i in range(len(parts), 0, -1)]
+
+
+def _scopes(context):
+    """Names to look up cross-references in, from a docstring on the help page
+    of context: context and its parents, then the module that defines it."""
+    for prefix in ('', request.module + '.', 'builtins.'):
+        obj, full_name = resolve_object_path(prefix + context)
+        if obj is not None:
+            scopes = _prefixes(full_name)
+            if module := safe_module_name(obj):
+                scopes += [scope for scope in _prefixes(module) if scope not in scopes]
+            return scopes
+    return []
+
+
+def _defined_in_loaded_module(name):
+    """Full name of name in a loaded module, preferring the one defining it."""
+    found = [(module, obj) for module in sorted(sys.modules, key=len)
+             if (obj := resolve_object_path(module + '.' + name)[0]) is not None]
+    for module, obj in found:
+        if safe_module_name(obj) == module:
+            return module + '.' + name
+    return found[0][0] + '.' + name if found else None
+
+
+@defslimefun
+def resolve_doc_reference(target, context=None):
+    """Full name of the object a Sphinx cross-reference like :class:`target`
+    refers to, from a docstring on the help page of context. Like Sphinx, look
+    in context and its parents, and try target as an absolute name, first if it
+    is dotted so os.path.join isn't found as pathlib.os.path.join. A target
+    like .name may be found in any loaded module."""
+    target = target.lstrip('~').removesuffix('()')
+    scopes = _scopes(context) if context else []
+    if target.startswith('.'):
+        candidates = [scope + target[1:] for scope in scopes]
+    elif '.' in target:
+        candidates = [target] + [scope + target for scope in scopes]
+    else:
+        candidates = [scope + target for scope in scopes] + [target, 'builtins.' + target]
+    if name := next((name for name in candidates if _exists(name)), None):
+        return name
+    if target.startswith('.'):
+        return _defined_in_loaded_module(target[1:])
 
 
 @defslimefun

@@ -17,9 +17,9 @@
 (require 'slime-autodoc)
 (require 'slime-breakpoints)
 (require 'slime-fuzzy)
-(require 'slime-help)
 (require 'slime-presentations)
 (require 'slime-py-common)
+(require 'slime-py-help)
 (require 'transient)
 (require 'treesit)
 
@@ -829,17 +829,10 @@ Calls ORIG with ARGS and `process-connection-type' nil."
           (call-interactively fun)
         (funcall fun)))))
 
-(setopt slime-help-parse-docstrings nil
-        slime-company-after-completion nil
+(setopt slime-company-after-completion nil
         slime-operator-before-point-function (slime-py--run-fun-restricted-to-repl-input #'python-info-current-symbol)
         slime-star-display-eval-result-in-buffer t
         slime-breakpoints-display-fringe-indicators nil ; we show our own
-        slime-help-package-format "This is a Python module with %d identifiers."
-        slime-help-system-format "This is a Python package distribution with %d dependencies."
-        slime-help-systems-buffer-name "*slime-help: registered Python package distributions*"
-        slime-help-packages-buffer-name "*slime-help: Python modules*"
-        slime-help-print-case 'identity
-        slime-help-verbose t
         slime-autodoc--relevant-hooks '(python-ts-mode-hook slime-repl-mode-hook)
         slime-repl-banner-function 'slime-py-repl-banner)
 
@@ -974,13 +967,7 @@ Calls ORIG with ARGS and `process-connection-type' nil."
   ;; for doom emacs
   (when (boundp '+company-backend-alist)
     (add-to-list '+company-backend-alist '(python-base-mode company-slime)))
-  (advice-add 'slime-company--fontify-lisp :override 'slime-py--fontify)
-  (advice-add 'slime-company--doc-buffer
-              :override
-              (lambda (name)
-                (save-window-excursion
-                  (slime-help-symbol
-                   (slime-eval `(completions:full-name-of-candidate ,name)))))))
+  (advice-add 'slime-company--fontify-lisp :override 'slime-py--fontify))
 
 (when (require 'consult nil t)
   ;; avoid byte compiler warnings
@@ -1107,22 +1094,6 @@ window and buffer."
             (goto-char (point-min))
             (forward-line (1- start-line))
             (set-window-start window (point) t)))))))
-
-(defun slime-py-describe-presentation (presentation)
-  "Open slime-help for PRESENTATION.
-Shows the object itself if it's a module, class or function, otherwise its type."
-  (slime-help-symbol (slime-eval `(swank-help:help-name
-                                   (cl:nth-value 0
-                                                 (swank:lookup-presented-object
-                                                  ',(slime-presentation-id presentation)))))))
-(advice-add 'slime-describe-presentation :override 'slime-py-describe-presentation)
-
-(defun slime-py-inspector-describe ()
-  "Open slime-help for the currently inspected object.
-Shows the object itself if it's a module, class or function, otherwise its type."
-  (interactive)
-  (slime-help-symbol (slime-eval '(inspector:inspectee-help-name))))
-(advice-add 'slime-inspector-describe :override 'slime-py-inspector-describe)
 
 (defun slime-py-generate-slime-secret ()
   "Generate a random ~/.slime-secret file if it doesn't already exist."

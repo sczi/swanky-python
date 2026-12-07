@@ -12,7 +12,8 @@ from swanky_python.swank_common import Cons, format_type, request
 from swanky_python.swank_help import (_class_symbol, _get_class_slots,
                                       _get_instance_slots, get_type_hints,
                                       help_name, read_emacs_package_info,
-                                      read_emacs_symbol_info)
+                                      read_emacs_symbol_info,
+                                      resolve_doc_reference)
 
 T = TypeVar('T')
 
@@ -140,3 +141,32 @@ def test_partial(monkeypatch):
     (ModuleType('sys'), 'module')])
 def test_help_name(obj, name):
     assert help_name(obj) == name
+
+
+@pytest.mark.parametrize('target, context, full_name', [
+    ('collections.Counter', None, 'collections.Counter'),
+    ('Path', 'pathlib.PurePath', 'pathlib.Path'),
+    ('most_common', 'collections.Counter', 'collections.Counter.most_common'),
+    ('PurePath.with_name', 'pathlib.Path.open', 'pathlib.PurePath.with_name'),
+    ('.open', 'pathlib.Path', 'pathlib.Path.open'),
+    ('~os.path.join', 'pathlib', 'os.path.join'),
+    ('len()', 'pathlib', 'builtins.len'),
+    ('sys.monitoring', None, 'sys.monitoring'),
+    ('no_such_name', 'pathlib', None),
+    ('x', 'no.such.context', None),
+    ('.no_such_name', 'pathlib', None)])
+def test_resolve_doc_reference(target, context, full_name):
+    assert resolve_doc_reference(target, context) == full_name
+
+
+class CrossReferenced:
+    pass
+
+
+def test_resolve_doc_reference_searches_loaded_modules():
+    assert resolve_doc_reference('.CrossReferenced', 'collections') == __name__ + '.CrossReferenced'
+
+
+def test_resolve_doc_reference_searches_defining_module():
+    # JSONDecoder is defined in json.decoder, which json doesn't export scanstring from
+    assert resolve_doc_reference('scanstring', 'json.JSONDecoder') == 'json.decoder.scanstring'
