@@ -1,3 +1,4 @@
+import importlib.util
 import inspect
 import linecache
 import sys
@@ -133,6 +134,7 @@ def test_source_location_of_evaled_function(module):
 def test_source_location_without_source():
     extension = ModuleType("extension")
     extension.__file__ = "/nonexistent/extension.so"
+    extension.__spec__ = importlib.util.spec_from_file_location("extension", extension.__file__)
     assert source_location(extension) is None
     assert source_location(len) is None
     assert source_location(namedtuple("Point", "x y")) is None

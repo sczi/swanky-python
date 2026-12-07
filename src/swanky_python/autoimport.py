@@ -1,9 +1,14 @@
 import inspect
 import re
 import sys
-from os.path import commonprefix
 
 from .swank_common import defslimefun, request
+
+
+def commonprefix(a, b):
+    """Longest common leading substring of a and b."""
+    n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a[:n]
 
 
 @defslimefun
@@ -36,7 +41,7 @@ def get_candidates(name, all=False):
             if doc:
                 doc = doc.splitlines()[0]
 
-            prefix = commonprefix([request.module, mod_name])
+            prefix = commonprefix(request.module, mod_name)
 
             if sys.modules[mod_name].__package__ == mod_name == prefix:
                 prefix += '.'
