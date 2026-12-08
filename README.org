@@ -124,6 +124,9 @@ inspected object.
 
 [[https://github.com/user-attachments/assets/bead88c7-9462-4695-86b5-23b7b65b3d4d][inspector]]
 ** Evaluation
+:PROPERTIES:
+:CUSTOM_ID: evaluation
+:END:
 When editing python code you can evaluate the whole file
 (=slime-compile-and-load-file=), the current top-level function, class or
 statement (=slime-eval-defun=), current selection (=slime-eval-region=), current
@@ -222,6 +225,22 @@ or:
 
 When passed a single object it returns the same object, so that any expression
 can be wrapped with ~pp(expression)~.
+** Profiling
+You can profile an evaluation with =slime-py-profile-next-eval-prefix= followed by
+any evaluation command (=RET= in the repl, or any of the [[#evaluation][evaluation commands]]). You
+can also start and stop the profiler manually with =slime-py-profile-start= and
+=slime-py-profile-stop=. By default it uses the cpu profiler, but a prefix
+argument will prompt for whether to use the cpu, wall time, or asyncio profiler
+mode. You'll see the profiler report shown in the same profiler-report-mode
+Emacs uses to display elisp profiler results, and if you have [[https://elpa.nongnu.org/nongnu/flamegraph.html][flamegraph]]
+installed, you can press =F= in the report to open a flamegraph. Python source
+buffers will be highlighted according to the profile, so that more expensive
+lines, and more expensive expressions within those lines, are highlighted with a
+heatmap. You can clear the highlights with =slime-py-profile-clear-highlights=.
+This all uses the Tachyon sampling profiler that's part of the stdlib since
+Python 3.15.
+
+[[file:screenshots/profiler.png]]
 ** Completion and Autodoc
 When the cursor is within any function call, =slime-autodoc-mode= shows the
 function signature in the echo buffer, with the current argument highlighted.
