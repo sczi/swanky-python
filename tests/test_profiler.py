@@ -73,6 +73,19 @@ def busy(seconds):
         hot()
 '''
 
+INTERVAL = 200  # µs
+
+
+def profile(target, mode='cpu', seconds=0.05):
+    """Profile target(seconds) running in another thread. Profiling starts
+    first, so its lowered switch interval keeps a busy target from starving
+    the sampler, and us."""
+    profiler.start_profiling(mode, INTERVAL)
+    thread = threading.Thread(target=target, args=[seconds])
+    thread.start()
+    thread.join()
+    return profiler.stop_profiling()
+
 
 @pytest.fixture
 def busy_module(monkeypatch, tmp_path):
@@ -85,17 +98,9 @@ def busy_module(monkeypatch, tmp_path):
         profiler.stop_profiling()
 
 
-def profile(module, mode='cpu'):
-    profiler.start_profiling(mode, 1000)
-    thread = threading.Thread(target=module.busy, args=[0.5])
-    thread.start()
-    thread.join()
-    return profiler.stop_profiling()
-
-
 @pytest.mark.parametrize('mode', ['cpu', 'wall'])
 def test_profile(busy_module, mode):
-    report = profile(busy_module, mode)
+    report = profile(busy_module.busy, mode)
     functions = {f['name']: f for f in report['functions']}
     assert functions['prof_mod.busy']['line'] == 8
     assert functions['prof_mod.hot']['line'] == 4
@@ -116,13 +121,16 @@ def test_profile(busy_module, mode):
     assert 'prof_mod.hot' in names
 
 
+# Each step must outlast the switch interval for the sampler to get the GIL;
+# a loop giving it up more often, in select(), starves the sampler.
+ASYNC_HOT = '    return sum(range(20_000))\n'
 ASYNC_SOURCE = f'''\
 import asyncio
 import time
 
 
 async def hot():
-{HOT}
+{ASYNC_HOT}
 
 async def busy(seconds):
     end = time.time() + seconds
@@ -131,8 +139,16 @@ async def busy(seconds):
         await asyncio.sleep(0)
 
 
+async def idle(seconds):
+    await asyncio.sleep(seconds)
+
+
+async def both(seconds):
+    await asyncio.gather(busy(seconds), idle(seconds))
+
+
 def main(seconds):
-    asyncio.run(busy(seconds))
+    asyncio.run(both(seconds))
 '''
 
 
@@ -147,14 +163,6 @@ def async_module(monkeypatch, tmp_path):
         profiler.stop_profiling()
 
 
-def profile_async(module, mode):
-    profiler.start_profiling(mode, 1000)
-    thread = threading.Thread(target=module.main, args=[0.5])
-    thread.start()
-    thread.join()
-    return profiler.stop_profiling()
-
-
 def stacks(report):
     """The report's stacks, as (count, [function name, ...]), most sampled first."""
     names = [f['name'] for f in report['functions']]
@@ -164,25 +172,26 @@ def stacks(report):
 
 def test_profile_async_running(async_module):
     """Sees the running task's code, though the loop yields every step."""
-    report = profile_async(async_module, 'async-running')
+    report = profile(async_module.main, 'async-running')
     [(_, top), *_] = stacks(report)
-    assert top == ['Task (<task>)', 'async_prof_mod.busy', 'async_prof_mod.hot']
+    assert top[-3:] == ['Task (<task>)', 'async_prof_mod.busy', 'async_prof_mod.hot']
     [file] = [f for f in report['files'] if f['file'] == async_module.__file__]
     line, _, _, text = max(file['lines'], key=lambda line: line[1])
-    assert (line, text) == (6, HOT.rstrip('\n'))
+    assert (line, text) == (6, ASYNC_HOT.rstrip('\n'))
     assert sys.getswitchinterval() == 0.005
 
 
 def test_profile_async_all(async_module):
-    """Sees where tasks await."""
-    report = profile_async(async_module, 'async-all')
-    [(_, top), *_] = stacks(report)
-    assert top[:3] == ['Task (<task>)', 'async_prof_mod.busy', 'asyncio.tasks.sleep']
+    """Sees where tasks await, as well as the running one."""
+    report = profile(async_module.main, 'async-all')
+    top_two = [stack[-3:] for _, stack in stacks(report)[:2]]
+    assert ['Task (<task>)', 'async_prof_mod.idle', 'asyncio.tasks.sleep'] in top_two
+    assert any(stack[-2:] == ['Task (<task>)', 'async_prof_mod.busy'] for stack in top_two)
 
 
 def test_async_misses_sync_code(busy_module):
     """Async modes sample only tasks, so don't see code run outside them."""
-    report = profile(busy_module, 'async-running')
+    report = profile(busy_module.busy, 'async-running')
     assert 'prof_mod.hot' not in [f['name'] for f in report['functions']]
 
 
@@ -198,7 +207,7 @@ def test_frame_key():
 def profile_form(code):
     """The form slime-py-profile-next-eval-prefix sends to profile evaluating code."""
     return loads(f'''
-      (cl:list (profiler:start-profiling "cpu" 1000 nil)
+      (cl:list (profiler:start-profiling "cpu" {INTERVAL} nil)
                (cl:unwind-protect
                    (cl:list (swank:interactive-eval "{code}") (profiler:stop-profiling))
                  (cl:and (profiler:profiling-p) (profiler:stop-profiling))))''')
@@ -211,7 +220,7 @@ def in_main(monkeypatch):
 
 
 def test_profile_form(busy_module, in_main):
-    start, (value, report) = server.swank_eval(profile_form("__import__('prof_mod').busy(0.3) or 42"))
+    start, (value, report) = server.swank_eval(profile_form("__import__('prof_mod').busy(0.05) or 42"))
     assert start.startswith('Profiling')
     assert value == '=> 42'
     assert 'prof_mod.hot' in [f['name'] for f in report['functions']]
