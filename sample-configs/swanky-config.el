@@ -66,7 +66,6 @@ then eval defun (or optionally another function) at mark"
   "M-q" (eval-defun-at-point-and-mark #'slime-eval-defun ?q #'slime-py-eval-statement-at-point)
   "M-Q" (eval-defun-at-point-and-mark #'slime-eval-defun ?Q #'slime-py-eval-statement-at-point)
   :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
-  :desc "Profile next eval" :localleader "o" #'slime-py-profile-next-eval-prefix
   :localleader (:prefix ("e" . "Eval")
                         "f" #'slime-compile-and-load-file)
   :localleader (:prefix ("t" . "Tracing")
@@ -78,25 +77,32 @@ then eval defun (or optionally another function) at mark"
   :localleader "i p" #'slime-py-import-symbol-at-point
   :localleader "w" #'slime-py-whos
   :localleader "y" #'slime-py-kill-last-result
+  :localleader (:prefix ("p" . "Profiling")
+                        "s" #'slime-py-profile-start
+                        "p" #'slime-py-profile-stop
+                        "e" #'slime-py-profile-next-eval-prefix
+                        "c" #'slime-py-profile-clear-highlights)
   :localleader (:prefix ("r" . "repl")
                         "s" #'slime-repl-set-package
                         "S" #'slime-sync-package-and-default-directory
                         "d" #'slime-set-default-directory
                         "p" #'slime-repl-push-package
-                        "P" #'slime-repl-pop-package))
- :localleader (:prefix ("f" . "reFactorings")
-                       "v" #'slime-py-extract-variable
-                       "f" #'slime-py-extract-function
-                       "i" #'slime-py-refactor-inline
-                       "r" #'slime-py-refactor-rename)
+                        "P" #'slime-repl-pop-package)
+  :localleader (:prefix ("f" . "reFactorings")
+                        "v" #'slime-py-extract-variable
+                        "f" #'slime-py-extract-function
+                        "i" #'slime-py-refactor-inline
+                        "r" #'slime-py-refactor-rename))
 
- (:map slime-repl-mode-map
-  "<tab>" #'company-complete
-  :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
-  :localleader "s" #'slime-repl-set-package
-  :localleader "p" #'slime-repl-push-package
-  :localleader "P" #'slime-repl-pop-package
-  :desc "Profile next eval" :localleader "o" #'slime-py-profile-next-eval-prefix))
+ (:map flamegraph-mode-map
+  :n "g r" #'flamegraph-redraw
+  :n "d" #'flamegraph-describe
+  :n "RET" #'flamegraph-zoom
+  :n "o" #'flamegraph-find-source
+  :n "C-o" #'flamegraph-back
+  :n [C-i] #'flamegraph-forward
+  :n "T" #'flamegraph-zoom-reset
+  :n "u" #'flamegraph-zoom-out))
 
 (set-lookup-handlers! '(python-ts-mode slime-repl-mode)
   :documentation 'slime-help-symbol
