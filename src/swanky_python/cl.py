@@ -57,9 +57,22 @@ def concatenate(result_type, *sequences):
         raise NotImplementedError("cl:concatenate unsupported result-type")
 
 
-@defslimefun('cl:and')
-def cland(*args):
-    return all(args)
+@defslimemacro('cl:and')
+def cland(*forms):
+    value = True
+    for form in forms:
+        if not (value := server.swank_eval(form)):
+            break
+    return value
+
+
+@defslimemacro('cl:unwind-protect')
+def unwind_protect(form, *cleanup):
+    try:
+        return server.swank_eval(form)
+    finally:
+        for c in cleanup:
+            server.swank_eval(c)
 
 
 @defslimefun('cl:>')
