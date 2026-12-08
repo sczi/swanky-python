@@ -20,6 +20,7 @@
 (require 'slime-presentations)
 (require 'slime-py-common)
 (require 'slime-py-help)
+(require 'slime-py-profile)
 (require 'transient)
 (require 'treesit)
 
@@ -465,9 +466,7 @@ Their `slime-py-breakpoint' property is the line python has it on.")
   "Mark BREAKPOINT in the current buffer."
   (save-excursion
     (save-restriction
-      (widen)
-      (goto-char (point-min))
-      (forward-line (1- (plist-get breakpoint :line)))
+      (slime-py--goto-line (plist-get breakpoint :line))
       ;; advance when inserting a line before it
       (let ((overlay (make-overlay (point) (point) nil t t)))
         (overlay-put overlay 'slime-py-breakpoint (plist-get breakpoint :line))
@@ -484,9 +483,7 @@ Their `slime-py-breakpoint' property is the line python has it on.")
   (when (and slime-py--breakpoints buffer-file-name
              (not (slime-py--buffer-breakpoint-overlays)))
     (dolist (breakpoint slime-py--breakpoints)
-      (when (eq (current-buffer)
-                (find-buffer-visiting
-                 (slime-from-lisp-filename (plist-get breakpoint :file))))
+      (when (eq (current-buffer) (slime-py--file-buffer (plist-get breakpoint :file)))
         (slime-py--mark-breakpoint breakpoint)))))
 
 (add-hook 'python-base-mode-hook #'slime-py--mark-breakpoints-in-buffer)
@@ -513,11 +510,7 @@ Their `slime-py-breakpoint' property is the line python has it on.")
       (let ((inhibit-read-only t))
         (erase-buffer)
         (slime-py--insert-breakpoints))))
-  (dolist (breakpoint breakpoints)
-    (when-let* ((buffer (find-buffer-visiting
-                         (slime-from-lisp-filename (plist-get breakpoint :file)))))
-      (with-current-buffer buffer
-        (slime-py--mark-breakpoint breakpoint)))))
+  (slime-py--call-in-file-buffers breakpoints #'slime-py--mark-breakpoint))
 
 (defun slime-py--refresh-breakpoints ()
   "Sync breakpoints in edited buffers with python, then show those it has."
@@ -1199,14 +1192,6 @@ Open in WHERE or current buffer."
                           (swank-common:resolve-name ,name))
                       `(swank:find-definition))
     (lambda (location) (slime-py--goto-location location where))))
-
-(defun slime-py--goto-location (location &optional where)
-  "Push the definition stack and pop to LOCATION in WHERE."
-  (if location
-      (progn
-        (slime-push-definition-stack)
-        (slime-pop-to-location location where))
-    (message "Definition not found.")))
 
 (advice-add 'slime-edit-definition :override 'slime-py-edit-definition)
 

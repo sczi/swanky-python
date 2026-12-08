@@ -1,11 +1,11 @@
 import jedi
 from jedi import RefactoringError
 
+from .rpc import emacs_position_content_filename
 from .swank_common import Abort, defslimefun, jedi_location
 
 
 def generic_refactor(refactor_function, start=None, end=None, **kwargs):
-    from .rpc import emacs_position_content_filename
     position, content, filename = emacs_position_content_filename()
     j = jedi.Script(content, path=filename)
 

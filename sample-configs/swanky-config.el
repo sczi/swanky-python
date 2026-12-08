@@ -3,7 +3,7 @@
 (add-to-list 'load-path "~/swanky_python/slimy-python")
 (add-to-list 'load-path "~/slime-star")
 (setq slime-contribs '(slime-py slime-fancy slime-star slime-company
-                       slime-asdf slime-sprof slime-tramp))
+                       slime-asdf slime-tramp))
 
 (setq slime-py-help-map (make-sparse-keymap))
 
@@ -80,6 +80,7 @@ then eval defun (or optionally another function) at mark"
   :localleader (:prefix ("r" . "repl")
                         "s" #'slime-repl-set-package
                         "S" #'slime-sync-package-and-default-directory
+                        "d" #'slime-set-default-directory
                         "p" #'slime-repl-push-package
                         "P" #'slime-repl-pop-package))
  :localleader (:prefix ("f" . "reFactorings")

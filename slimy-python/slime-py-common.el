@@ -18,6 +18,35 @@
 
 (defconst slime-py--dir (file-name-directory load-file-name))
 
+;;; Source files
+
+(defun slime-py--file-buffer (python-file)
+  "Return the buffer visiting PYTHON-FILE, a filename from python, or nil."
+  (find-buffer-visiting (slime-from-lisp-filename python-file)))
+
+(defun slime-py--goto-line (line)
+  "Go to the start of LINE of the widened buffer.
+Callers should wrap this in `save-excursion' and `save-restriction'."
+  (widen)
+  (goto-char (point-min))
+  (forward-line (1- line)))
+
+(defun slime-py--call-in-file-buffers (items fn)
+  "Call FN with each of ITEMS, plists with a :file, in the buffer visiting it.
+Skip those whose file isn't visited."
+  (dolist (item items)
+    (when-let* ((buffer (slime-py--file-buffer (plist-get item :file))))
+      (with-current-buffer buffer
+        (funcall fn item)))))
+
+(defun slime-py--goto-location (location &optional where)
+  "Push the definition stack and pop to LOCATION in WHERE."
+  (if location
+      (progn
+        (slime-push-definition-stack)
+        (slime-pop-to-location location where))
+    (message "Definition not found.")))
+
 (defun slime-py-logo ()
   "Draw ascii python logo."
   (let ((logo "\
