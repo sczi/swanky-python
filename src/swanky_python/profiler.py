@@ -4,9 +4,22 @@ swanky's own process from a background thread.
 That thread holds the GIL while it samples, so a busy thread is usually seen
 waiting for the GIL rather than running, and Tachyon's cpu and gil modes miss
 it. Instead we sample all threads, and in cpu mode keep those that are running
-or waiting to."""
+or waiting to.
+
+The async modes sample asyncio tasks rather than threads, so they miss code
+not running in a task, and are always wall clock: async-running samples the
+task each event loop is running, async-all every task, running or awaiting,
+which counts a sample per task each tick.
+
+An event loop gives up the GIL in select() between tasks, long before the 5ms
+switch interval would force it to, so that's when our thread gets to sample,
+and it would never see a task running. So async-running lowers the switch
+interval while sampling, forcing the loop to give up the GIL mid-task. That
+makes threads contending for the GIL switch more often meanwhile."""
 
 import os
+import re
+import sys
 import sysconfig
 import threading
 import time
@@ -24,7 +37,9 @@ from .swank_common import (Abort, code_objects, compile_source, defslimefun,
                            emacs_location, filename_to_module_name,
                            source_lines)
 
-MODES = ('wall', 'cpu')
+MODES = ('wall', 'cpu', 'async-running', 'async-all')
+ASYNC = {'async-running': 'running', 'async-all': 'all'}  # Tachyon's async_aware
+SWITCH_INTERVAL = {'async-running': 1e-6}  # seconds, while sampling
 ACTIVE = THREAD_STATUS_HAS_GIL | THREAD_STATUS_ON_CPU | THREAD_STATUS_GIL_REQUESTED
 THREAD_NAME = "Swank-profiler"
 PKG = os.path.dirname(os.path.abspath(__file__)) + os.sep
@@ -65,6 +80,10 @@ def is_real(frame):
 
 
 def frame_key(frame):
+    """(filename, funcname), with tasks' default names, Task-<n>, all as Task,
+    so that like tasks merge."""
+    if frame.filename == '<task>':
+        return frame.filename, re.sub(r'^Task-\d+', 'Task', frame.funcname)
     return frame.filename, frame.funcname
 
 
@@ -99,6 +118,7 @@ class Collector(StackTraceCollector):
     def __init__(self, interval_usec, mode='cpu', include_swank=False):
         super().__init__(interval_usec)
         self.active_only = mode == 'cpu'
+        self.async_aware = ASYNC.get(mode)
         self.include_swank = include_swank
         self.stacks = Counter()
         self.self_lines, self.cum_lines = Counter(), Counter()
@@ -107,10 +127,12 @@ class Collector(StackTraceCollector):
         self.error = None
 
     def collect(self, stack_frames, timestamps_us=None):
-        self.skipped = {thread.thread_id for interpreter in stack_frames
-                        for thread in interpreter.threads
-                        if thread.thread_id == self.sampler_id
-                        or self.active_only and not thread.status & ACTIVE}
+        # Async samples are tasks, without thread statuses to filter on.
+        self.skipped = set() if self.async_aware else {
+            thread.thread_id for interpreter in stack_frames
+            for thread in interpreter.threads
+            if thread.thread_id == self.sampler_id
+            or self.active_only and not thread.status & ACTIVE}
         super().collect(stack_frames, timestamps_us)
 
     def process_frames(self, frames, thread_id, weight=1):
@@ -256,10 +278,14 @@ def start_profiling(mode='cpu', interval_usec=1000, include_swank=False):
 
     def sample():
         collector.sampler_id = threading.get_native_id()
+        switch_interval = sys.getswitchinterval()
+        sys.setswitchinterval(SWITCH_INTERVAL.get(mode, switch_interval))
         try:
-            profiler.sample(collector)
+            profiler.sample(collector, async_aware=collector.async_aware)
         except BaseException as e:
             collector.error = e
+        finally:
+            sys.setswitchinterval(switch_interval)
 
     thread = threading.Thread(target=sample, name=THREAD_NAME, daemon=True)
     running = collector, thread, mode, time.perf_counter()

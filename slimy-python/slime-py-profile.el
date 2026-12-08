@@ -30,9 +30,13 @@
   :prefix "slime-py-profile-")
 
 (defcustom slime-py-profile-mode 'cpu
-  "Which threads to sample: those running or waiting to, or all of them."
+  "What to sample: threads running or waiting to, all threads, or asyncio tasks.
+The async modes see only code run in asyncio tasks: async-running the
+task each event loop is running, async-all every task, awaiting or not."
   :type '(choice (const :tag "Running threads (CPU)" cpu)
-          (const :tag "All threads (wall clock)" wall)))
+          (const :tag "All threads (wall clock)" wall)
+          (const :tag "Running asyncio tasks" async-running)
+          (const :tag "All asyncio tasks" async-all)))
 
 (defcustom slime-py-profile-interval 1000
   "Microseconds between samples."
@@ -68,7 +72,7 @@ Cooler code is highlighted with a blend of this and the default background.")
 (defun slime-py-profile--read-mode ()
   "Return the profile mode: asked with a prefix arg, else `slime-py-profile-mode'."
   (if current-prefix-arg
-      (intern (completing-read "Profile mode: " '("cpu" "wall") nil t))
+      (intern (completing-read "Profile mode: " '("cpu" "wall" "async-running" "async-all") nil t))
     slime-py-profile-mode))
 
 (defun slime-py-profile--start-form (mode)

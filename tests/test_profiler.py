@@ -116,6 +116,85 @@ def test_profile(busy_module, mode):
     assert 'prof_mod.hot' in names
 
 
+ASYNC_SOURCE = f'''\
+import asyncio
+import time
+
+
+async def hot():
+{HOT}
+
+async def busy(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        await hot()
+        await asyncio.sleep(0)
+
+
+def main(seconds):
+    asyncio.run(busy(seconds))
+'''
+
+
+@pytest.fixture
+def async_module(monkeypatch, tmp_path):
+    (tmp_path / "async_prof_mod.py").write_text(ASYNC_SOURCE)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    import async_prof_mod
+    yield async_prof_mod
+    del sys.modules['async_prof_mod']
+    if profiler.running:
+        profiler.stop_profiling()
+
+
+def profile_async(module, mode):
+    profiler.start_profiling(mode, 1000)
+    thread = threading.Thread(target=module.main, args=[0.5])
+    thread.start()
+    thread.join()
+    return profiler.stop_profiling()
+
+
+def stacks(report):
+    """The report's stacks, as (count, [function name, ...]), most sampled first."""
+    names = [f['name'] for f in report['functions']]
+    return sorted(((count, [names[id] for id in ids]) for count, *ids in report['stacks']),
+                  reverse=True)
+
+
+def test_profile_async_running(async_module):
+    """Sees the running task's code, though the loop yields every step."""
+    report = profile_async(async_module, 'async-running')
+    [(_, top), *_] = stacks(report)
+    assert top == ['Task (<task>)', 'async_prof_mod.busy', 'async_prof_mod.hot']
+    [file] = [f for f in report['files'] if f['file'] == async_module.__file__]
+    line, _, _, text = max(file['lines'], key=lambda line: line[1])
+    assert (line, text) == (6, HOT.rstrip('\n'))
+    assert sys.getswitchinterval() == 0.005
+
+
+def test_profile_async_all(async_module):
+    """Sees where tasks await."""
+    report = profile_async(async_module, 'async-all')
+    [(_, top), *_] = stacks(report)
+    assert top[:3] == ['Task (<task>)', 'async_prof_mod.busy', 'asyncio.tasks.sleep']
+
+
+def test_async_misses_sync_code(busy_module):
+    """Async modes sample only tasks, so don't see code run outside them."""
+    report = profile(busy_module, 'async-running')
+    assert 'prof_mod.hot' not in [f['name'] for f in report['functions']]
+
+
+def test_frame_key():
+    def task(name):
+        return Frame('<task>', None, name)
+    assert profiler.frame_key(task('Task-68')) == ('<task>', 'Task')
+    assert profiler.frame_key(task('Task-7 (2 parents)')) == ('<task>', 'Task (2 parents)')
+    assert profiler.frame_key(task('fetcher')) == ('<task>', 'fetcher')
+    assert profiler.frame_key(USER) == (USER.filename, 'work')
+
+
 def profile_form(code):
     """The form slime-py-profile-next-eval-prefix sends to profile evaluating code."""
     return loads(f'''
