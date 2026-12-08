@@ -66,6 +66,7 @@ then eval defun (or optionally another function) at mark"
   "M-q" (eval-defun-at-point-and-mark #'slime-eval-defun ?q #'slime-py-eval-statement-at-point)
   "M-Q" (eval-defun-at-point-and-mark #'slime-eval-defun ?Q #'slime-py-eval-statement-at-point)
   :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
+  :desc "Profile next eval" :localleader "o" #'slime-py-profile-next-eval-prefix
   :localleader (:prefix ("e" . "Eval")
                         "f" #'slime-compile-and-load-file)
   :localleader (:prefix ("t" . "Tracing")
@@ -94,7 +95,8 @@ then eval defun (or optionally another function) at mark"
   :desc "Inspect last result" :localleader "l" #'slime-py-inspect-last-result
   :localleader "s" #'slime-repl-set-package
   :localleader "p" #'slime-repl-push-package
-  :localleader "P" #'slime-repl-pop-package))
+  :localleader "P" #'slime-repl-pop-package
+  :desc "Profile next eval" :localleader "o" #'slime-py-profile-next-eval-prefix))
 
 (set-lookup-handlers! '(python-ts-mode slime-repl-mode)
   :documentation 'slime-help-symbol

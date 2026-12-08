@@ -4,9 +4,10 @@ import threading
 from collections import namedtuple
 
 import pytest
+from sexpdata import loads
 
-from swanky_python import profiler
-from swanky_python.swank_common import Abort
+from swanky_python import profiler, server
+from swanky_python.swank_common import Abort, request
 
 Frame = namedtuple('Frame', 'filename location funcname')
 
@@ -113,6 +114,35 @@ def test_profile(busy_module, mode):
         assert not stack[0]['file'].startswith(profiler.PKG)
     assert sum(count for count, *_ in report['stacks']) == report['samples'] > 0
     assert 'prof_mod.hot' in names
+
+
+def profile_form(code):
+    """The form slime-py-profile-next-eval-prefix sends to profile evaluating code."""
+    return loads(f'''
+      (cl:list (profiler:start-profiling "cpu" 1000 nil)
+               (cl:unwind-protect
+                   (cl:list (swank:interactive-eval "{code}") (profiler:stop-profiling))
+                 (cl:and (profiler:profiling-p) (profiler:stop-profiling))))''')
+
+
+@pytest.fixture
+def in_main(monkeypatch):
+    """Evaluate requests in __main__, as handle_msg would set up."""
+    monkeypatch.setattr(request, 'module', '__main__', raising=False)
+
+
+def test_profile_form(busy_module, in_main):
+    start, (value, report) = server.swank_eval(profile_form("__import__('prof_mod').busy(0.3) or 42"))
+    assert start.startswith('Profiling')
+    assert value == '=> 42'
+    assert 'prof_mod.hot' in [f['name'] for f in report['functions']]
+    assert not profiler.profiling_p()
+
+
+def test_profile_form_error(busy_module, in_main):
+    with pytest.raises(ZeroDivisionError):
+        server.swank_eval(profile_form('1/0'))
+    assert not profiler.profiling_p()
 
 
 def test_start_stop_errors(busy_module):

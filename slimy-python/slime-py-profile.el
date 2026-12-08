@@ -7,6 +7,8 @@
 ;; shows the profile as a `profiler-report-mode' call tree, and highlights
 ;; source buffers: each sampled line gets a faint background by its share of
 ;; the samples, and the expressions sampled running get a stronger one.
+;; `slime-py-profile-next-eval-prefix' profiles just the evaluation done by
+;; the command it reads, such as `slime-py-eval-statement-at-point'.
 ;; `slime-py-profile-flamegraph' shows it as a flame graph, if the flamegraph
 ;; package (from NonGNU ELPA) is installed.
 
@@ -40,6 +42,13 @@
   "Whether to include swank's own frames and threads in profiles."
   :type 'boolean)
 
+(defcustom slime-py-profile-eval-functions
+  '(swank:eval-region swank:eval-regions swank:interactive-eval
+    swank:interactive-eval-region swank:eval-and-grab-output
+    swank-repl:listener-eval)
+  "The swank functions `slime-py-profile-next-eval-prefix' profiles a call of."
+  :type '(repeat symbol))
+
 (defface slime-py-profile-hot
   '((((background dark)) :background "#ff6a3d")
     (t :background "#ffb090"))
@@ -56,22 +65,78 @@ Cooler code is highlighted with a blend of this and the default background.")
 
 ;;; Commands
 
+(defun slime-py-profile--read-mode ()
+  "Return the profile mode: asked with a prefix arg, else `slime-py-profile-mode'."
+  (if current-prefix-arg
+      (intern (completing-read "Profile mode: " '("cpu" "wall") nil t))
+    slime-py-profile-mode))
+
+(defun slime-py-profile--start-form (mode)
+  "Return the form to start profiling in MODE."
+  `(profiler:start-profiling ,(symbol-name (or mode slime-py-profile-mode))
+    ,slime-py-profile-interval
+    ,slime-py-profile-include-swank))
+
 (defun slime-py-profile-start (&optional mode)
   "Start profiling in MODE, `slime-py-profile-mode' or asked with a prefix arg."
-  (interactive (list (if current-prefix-arg
-                         (intern (completing-read "Profile mode: " '("cpu" "wall") nil t))
-                       slime-py-profile-mode)))
-  (slime-eval-async `(profiler:start-profiling ,(symbol-name (or mode slime-py-profile-mode))
-                      ,slime-py-profile-interval
-                      ,slime-py-profile-include-swank)
+  (interactive (list (slime-py-profile--read-mode)))
+  (slime-eval-async (slime-py-profile--start-form mode)
     (lambda (message) (message "%s" message))))
+
+(defun slime-py-profile--show (profile)
+  "Make PROFILE the last one, highlight the profiled buffers, and show the report."
+  (setq slime-py-profile--last profile)
+  (slime-py-profile--highlight profile)
+  (slime-py-profile-report))
 
 (defun slime-py-profile-stop ()
   "Stop profiling, highlight the profiled buffers, and show the report."
   (interactive)
-  (setq slime-py-profile--last (slime-eval '(profiler:stop-profiling)))
-  (slime-py-profile--highlight slime-py-profile--last)
-  (slime-py-profile-report))
+  (slime-py-profile--show (slime-eval '(profiler:stop-profiling))))
+
+;;; Profiling the next evaluation
+
+(defvar slime-py-profile--next-eval nil
+  "The mode to profile the next evaluation in, while reading its command.")
+
+(defun slime-py-profile-next-eval-prefix (mode)
+  "Read a command and profile the evaluation it does, in MODE.
+MODE is `slime-py-profile-mode', or asked with a prefix arg."
+  (interactive (list (slime-py-profile--read-mode)))
+  (let* ((keys (read-key-sequence (format "[profile %s] " mode)))
+         (command (or (key-binding keys t)
+                      (user-error "%s is undefined" (key-description keys))))
+         (slime-py-profile--next-eval mode)
+         (current-prefix-arg nil))      ; the prefix arg was for us
+    (call-interactively command)))
+
+(defun slime-py-profile--wrap-eval (event)
+  "Profile EVENT, if it's an evaluation awaited by the prefix command.
+That command is `slime-py-profile-next-eval-prefix'.  Return non-nil if
+so, having sent EVENT profiled instead."
+  (pcase event
+    (`(:emacs-rex ,form ,package ,thread ,continuation)
+     (when (and slime-py-profile--next-eval
+                (memq (car-safe form) slime-py-profile-eval-functions))
+       (let ((start (slime-py-profile--start-form slime-py-profile--next-eval)))
+         (setq slime-py-profile--next-eval nil)
+         (slime-dispatch-event
+          `(:emacs-rex
+            (cl:list ,start
+                     (cl:unwind-protect
+                      (cl:list ,form (profiler:stop-profiling))
+                      (cl:and (profiler:profiling-p) (profiler:stop-profiling))))
+            ,package ,thread
+            ,(lambda (result)
+               (pcase result
+                 (`(:ok (,_ (,value ,profile)))
+                  (slime-py-profile--show profile)
+                  (funcall continuation `(:ok ,value)))
+                 (_ (funcall continuation result)))))
+          slime-dispatching-connection)
+         t)))))
+
+(add-hook 'slime-event-hooks #'slime-py-profile--wrap-eval)
 
 (defun slime-py-profile-report ()
   "Show the last profile as a call tree."
@@ -111,6 +176,7 @@ Cooler code is highlighted with a blend of this and the default background.")
 (setcdr (assoc "Profiling" slime-easy-menu)
         '(["Start Python profiler" slime-py-profile-start (slime-connected-p)]
           ["Stop and report" slime-py-profile-stop (slime-connected-p)]
+          ["Profile next evaluation" slime-py-profile-next-eval-prefix (slime-connected-p)]
           ["Report last profile" slime-py-profile-report slime-py-profile--last]
           ["Flame graph of last profile" slime-py-profile-flamegraph
            (and slime-py-profile--last (locate-library "flamegraph"))]
