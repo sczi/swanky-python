@@ -352,11 +352,15 @@ def filename_to_module_name(filename, ask=True):
     relative imports work)."""
     filename = os.path.realpath(filename)
     file_id = _file_id(filename)
+    base = os.path.basename(filename)
 
+    # comparing basenames first avoids stat-ing every module; symlinks (e.g.
+    # nix and guix environments) keep the basename of the file they point to
     loaded = [name for name, module in list(sys.modules.items())
-              if getattr(module, '__file__', None)
-              and _file_id(module.__file__) == file_id
-              and os.path.realpath(module.__file__) == filename]  # not just a hardlink
+              if (file := getattr(module, '__file__', None))
+              and os.path.basename(file) == base
+              and _file_id(file) == file_id
+              and os.path.realpath(file) == filename]  # not just a hardlink
     if loaded:
         return max(loaded, key=lambda name: name.count('.'))
 
