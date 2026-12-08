@@ -11,11 +11,14 @@ not running in a task, and are always wall clock: async-running samples the
 task each event loop is running, async-all every task, running or awaiting,
 which counts a sample per task each tick.
 
-An event loop gives up the GIL in select() between tasks, long before the 5ms
-switch interval would force it to, so that's when our thread gets to sample,
-and it would never see a task running. So async-running lowers the switch
-interval while sampling, forcing the loop to give up the GIL mid-task. That
-makes threads contending for the GIL switch more often meanwhile."""
+A thread that gives up the GIL and promptly retakes it, as an event loop does
+in select() between tasks, never waits the 5ms switch interval that would
+force it to hand the GIL to our thread, which can then starve for as long as
+the loop runs. So we lower the switch interval while sampling, from the
+calling thread, as the sampler thread may never get the GIL to do it. And as
+async-running would only see a task running if the loop gives up the GIL
+mid-task, it lowers it further. That makes threads contending for the GIL
+switch more often meanwhile."""
 
 import os
 import re
@@ -40,6 +43,7 @@ from .swank_common import (Abort, code_objects, compile_source, defslimefun,
 MODES = ('wall', 'cpu', 'async-running', 'async-all')
 ASYNC = {'async-running': 'running', 'async-all': 'all'}  # Tachyon's async_aware
 SWITCH_INTERVAL = {'async-running': 1e-6}  # seconds, while sampling
+DEFAULT_SWITCH_INTERVAL = 1e-4
 ACTIVE = THREAD_STATUS_HAS_GIL | THREAD_STATUS_ON_CPU | THREAD_STATUS_GIL_REQUESTED
 THREAD_NAME = "Swank-profiler"
 PKG = os.path.dirname(os.path.abspath(__file__)) + os.sep
@@ -276,10 +280,12 @@ def start_profiling(mode='cpu', interval_usec=1000, include_swank=False):
     except (RuntimeError, SystemExit) as e:
         raise Abort(f"Can't profile: {e}")
 
+    switch_interval = sys.getswitchinterval()
+    sys.setswitchinterval(min(switch_interval,
+                              SWITCH_INTERVAL.get(mode, DEFAULT_SWITCH_INTERVAL)))
+
     def sample():
         collector.sampler_id = threading.get_native_id()
-        switch_interval = sys.getswitchinterval()
-        sys.setswitchinterval(SWITCH_INTERVAL.get(mode, switch_interval))
         try:
             profiler.sample(collector, async_aware=collector.async_aware)
         except BaseException as e:
