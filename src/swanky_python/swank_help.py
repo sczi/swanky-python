@@ -317,7 +317,7 @@ def read_emacs_symbol_info(symbol, kind=None):
                                 'direct-subclasses': [_class_symbol(c) for c in subclasses]})
     elif kind == Symbol(':function'):
         return dict_to_alist(common_properties
-                             | {'args': safe_signature(obj)})
+                             | {'args': safe_signature(obj) or '(...)'})
     elif kind == Symbol(':variable'):
         del common_properties['documentation']
         return dict_to_alist(common_properties

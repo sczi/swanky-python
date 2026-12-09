@@ -101,6 +101,20 @@ def test_variable_package(name, package):
     assert get(read_emacs_symbol_info(name, Symbol(':variable')), 'package') == package
 
 
+def test_function_args_without_signature(monkeypatch):
+    """Functions inspect finds no signature for still get args, so their help page renders."""
+    def unknown():
+        pass
+    unknown.__signature__ = 1   # makes inspect.signature raise TypeError
+
+    module = ModuleType('some_module')
+    module.unknown = unknown
+    monkeypatch.setitem(sys.modules, 'some_module', module)
+
+    assert get(read_emacs_symbol_info('math.log', Symbol(':function')), 'args') == '(x, [base=math.e])'
+    assert get(read_emacs_symbol_info('some_module.unknown', Symbol(':function')), 'args') == '(...)'
+
+
 def test_partial(monkeypatch):
     def fetch(url, timeout=10):
         """Fetch url."""

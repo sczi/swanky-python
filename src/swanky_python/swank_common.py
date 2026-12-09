@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache, reduce, wraps
 from io import StringIO
+from itertools import takewhile
 from pathlib import PosixPath
 from queue import Queue
 from types import CodeType, FrameType
@@ -141,11 +142,21 @@ def safe_str(obj):
         return repr(obj)
 
 
+def _docstring_signature(obj):
+    """Signatures in the leading lines of a builtin's docstring, without the
+    name: '(x, [base=math.e])' for math.log, one line per overload for min."""
+    name, doc = getattr(obj, '__name__', None), getattr(obj, '__doc__', None)
+    if not (isinstance(name, str) and isinstance(doc, str)):
+        return None
+    lines = takewhile(lambda line: line.startswith(name + '('), doc.splitlines())
+    return '\n'.join(line.removeprefix(name) for line in lines) or None
+
+
 def safe_signature(obj):
     try:
         return str(inspect.signature(obj))
     except (TypeError, ValueError):
-        return getattr(obj, '__text_signature__', None)
+        return getattr(obj, '__text_signature__', None) or _docstring_signature(obj)
 
 
 def is_connected():
