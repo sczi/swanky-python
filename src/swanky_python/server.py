@@ -118,6 +118,17 @@ def send_result(result):
 
 
 def handle_msg(msg):
+    """Handle the :emacs-rex `msg`, replying even if swank itself fails, as
+    otherwise Emacs waits on the request forever."""
+    try:
+        handle_request(msg)
+    except BaseException as e:
+        logging.exception("swank failed handling %s", msg)
+        request.id = msg[-1]
+        send_result({'abort': f"swank error: {e!r}"})
+
+
+def handle_request(msg):
     global repl_thread, repl_id
 
     form, request.module, request.thread, request.id = msg[1:]
@@ -156,8 +167,14 @@ def handle_msg(msg):
             if list(autoimport.get_candidates(e.name)):
                 restarts.insert(0, ['import', f"Select import for {e.name} and retry execution"])
 
-        debugger.restarts_for_thread[current_thread_id()] = q
-        debugger.sys_excepthook(*sys.exc_info(), restarts=restarts)
+        thread = current_thread_id()
+        debugger.restarts_for_thread[thread] = q
+        try:
+            debugger.sys_excepthook(*sys.exc_info(), restarts=restarts)
+        except BaseException:
+            if debugger.backtraces.pop(thread, None):  # close sldb if it opened
+                swank_send([Symbol(':debug-return'), thread, 1, False])
+            raise
 
         restart = q.get()
         if isinstance(restart, int):
