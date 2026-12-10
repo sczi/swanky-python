@@ -801,8 +801,10 @@ def source_location(object):
         return None
 
 
-def get_jedi():
-    """Returns a jedi Script or Interpreter for the active file or repl input."""
+def get_jedi(step_off_paren=True):
+    """Returns a jedi Script or Interpreter for the active file or repl input,
+    and the position of point. With `step_off_paren`, point in `f(|)` is moved
+    onto `f`, for looking up names; signatures need it left inside the call."""
     assert jedi_lock.locked(), "get_jedi() without @jedilock held"
     from .rpc import emacs_position_content_filename
 
@@ -811,7 +813,7 @@ def get_jedi():
     else:
         raise Abort("couldn't get buffer contents, active buffer isn't python?")
 
-    if 0 < position < len(content) and content[position] == ')':
+    if step_off_paren and 0 < position < len(content) and content[position] == ')':
         position -= 1
     position = jedi_location(content, position)
     if filename:
@@ -851,6 +853,8 @@ def resolve_name(name):
 
     names = j.infer(*position)
     for name in names:
+        if name.full_name is None:  # e.g. a nested def, with no importable path
+            continue
         obj, resolved_full_name = resolve_object_path(name.full_name)
         if obj is not None:
             return obj, resolved_full_name

@@ -100,6 +100,26 @@ def operator_arglist(name, _module):
     if callable(obj):
         if sig := safe_signature(obj):
             return name + str(sig)
+    elif obj is None:
+        return jedi_arglist(name)
+
+
+def signatures_at_point():
+    """Jedi signatures of the call around point, then of the names at point.
+    Lazy, so consume it while holding jedi_lock."""
+    j, position = get_jedi(step_off_paren=False)
+    yield from j.get_signatures(*position)
+    for name in j.infer(*position):
+        yield from name.get_signatures()
+
+
+@jedilock
+def jedi_arglist(name):
+    """Arglist from the source of the function `name` at point, for those with
+    no live object to inspect, such as a nested def."""
+    short_name = name.rpartition('.')[2]
+    return next((s.to_string() for s in signatures_at_point() if s.name == short_name),
+                None)
 
 
 @defslimefun
@@ -168,10 +188,7 @@ def quit_inspector():
 @defslimefun
 @jedilock
 def autodoc(context, *, print_right_margin=None):
-    j, position = get_jedi()
-    signatures = j.get_signatures(*position)
-    if signatures:
-        signature = signatures[0]
+    if signature := next(signatures_at_point(), None):
         try:
             if signature.index is not None:
                 params = signature._signature.get_param_names(resolve_stars=True)
