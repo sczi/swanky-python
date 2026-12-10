@@ -72,6 +72,48 @@ def test_sys_path_matches_whole_directories(tmp_path, monkeypatch):
         filename_to_module_name(str(target))
 
 
+def test_abort_explains_invalid_identifier(tmp_path, monkeypatch):
+    target = tmp_path / 'demo-buggy.py'
+    target.write_text('')
+    monkeypatch.setattr(sys, 'path', [str(tmp_path)])
+    with pytest.raises(Abort, match="'demo-buggy' isn't a valid Python identifier; "
+                                    "rename it to demo_buggy.py"):
+        filename_to_module_name(str(target), ask=False)
+
+
+def test_abort_explains_not_on_sys_path(tmp_path, monkeypatch):
+    target = tmp_path / 'x.py'
+    target.write_text('')
+    monkeypatch.setattr(sys, 'path', [])
+    with pytest.raises(Abort, match="isn't on sys.path"):
+        filename_to_module_name(str(target), ask=False)
+
+
+def test_abort_explains_module_loaded_elsewhere(tmp_path, monkeypatch):
+    """Editing a package's source while a non-editable install of it is loaded."""
+    for copy in ('installed', 'source'):
+        (tmp_path / copy / 'elsewhere_pkg').mkdir(parents=True)
+        (tmp_path / copy / 'elsewhere_pkg' / '__init__.py').write_text('')
+        (tmp_path / copy / 'elsewhere_pkg' / 'mod.py').write_text('')
+    monkeypatch.setattr(sys, 'path', [str(tmp_path / 'installed'), *sys.path])
+    __import__('elsewhere_pkg.mod')
+    try:
+        with pytest.raises(Abort, match="elsewhere_pkg.mod is loaded from .*installed"):
+            filename_to_module_name(str(tmp_path / 'source' / 'elsewhere_pkg' / 'mod.py'),
+                                    ask=False)
+    finally:
+        for name in ('elsewhere_pkg', 'elsewhere_pkg.mod'):
+            sys.modules.pop(name, None)
+
+
+def test_abort_explains_shadowed_module(tmp_path, monkeypatch):
+    target = tmp_path / 'json.py'
+    target.write_text('')
+    monkeypatch.setattr(sys, 'path', [*sys.path, str(tmp_path)])
+    with pytest.raises(Abort, match="import json loads .* instead"):
+        filename_to_module_name(str(target), ask=False)
+
+
 def test_load_file_with_filename_as_module(pkg_tree, monkeypatch):
     """slime-compile-and-load-file sends the filename as the module: import
     the module once if new, otherwise re-evaluate it in its namespace."""

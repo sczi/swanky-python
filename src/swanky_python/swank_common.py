@@ -352,6 +352,51 @@ def _file_id(path):
         return os.path.realpath(path)
 
 
+def _loaded_elsewhere(filename):
+    """(name, file) of a loaded module whose dotted name matches the end of
+    `filename`'s path but lives elsewhere, e.g. a non-editable install of the
+    package being edited."""
+    matches = []
+    for name, module in list(sys.modules.items()):
+        if not (file := getattr(module, '__file__', None)):
+            continue
+        tail = os.sep + name.replace('.', os.sep)
+        tail += os.sep + '__init__.py' if file.endswith('__init__.py') else '.py'
+        if filename.endswith(tail) and file.endswith(tail):
+            matches.append((name, file))
+    return max(matches, key=lambda match: match[0].count('.'), default=None)
+
+
+def _not_importable_reason(filename, roots, candidates):
+    """Why no name in `candidates`, relative to `roots`, imports `filename`."""
+    if not filename.endswith('.py'):
+        return "not a .py file"
+    if candidates:  # importable names exist, but they load another file
+        name = max(candidates, key=lambda name: name.count('.'))
+        try:
+            origin = importlib.util.find_spec(name).origin
+        except Exception:
+            origin = None
+        return (f"import {name} loads {origin} instead" if origin
+                else f"import {name} doesn't load it")
+    containing = [root for root in roots
+                  if not os.path.relpath(filename, root).startswith('..')]
+    if not containing:
+        if loaded := _loaded_elsewhere(filename):
+            name, file = loaded
+            return f"{name} is loaded from {file}, not this file"
+        return f"{os.path.dirname(filename)} isn't on sys.path"
+    rel = os.path.relpath(filename, max(containing, key=len))
+    for part in rel.split(os.sep):
+        name = part.removesuffix('.py')
+        if not name.isidentifier():
+            fixed = re.sub(r'\W', '_', name)
+            hint = (f"; rename it to {part.replace(name, fixed, 1)}"
+                    if fixed.isidentifier() else "")
+            return f"{name!r} isn't a valid Python identifier{hint}"
+    return "it isn't importable"
+
+
 def filename_to_module_name(filename, ask=True):
     """Find name of python module for a filename, asking to add a test directory
     to sys.path if it isn't importable, unless not `ask`.
@@ -394,7 +439,8 @@ def filename_to_module_name(filename, ask=True):
         sys.path.append(directory)
         importlib.invalidate_caches()
         return _relative_module_name(filename, directory)
-    raise Abort(f"module not found for file: {filename}")
+    raise Abort(f"can't import {filename}: "
+                f"{_not_importable_reason(filename, roots, candidates)}")
 
 
 def pydict():
