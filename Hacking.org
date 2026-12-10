@@ -161,6 +161,7 @@ debug printing commands from [[https://github.com/mmontone/slime-breakpoints][sl
 - use [[https://github.com/carapace-sh/carapace][carapace]] for completion data? can even autogenerate transient menus based
   on it?
 ** visualizations
+*** [[https://www.robimoller.com/blog/article/2026/12/visualizing-code-helps-a-lot][atlas]]
 *** [[https://lem-project.github.io/usage/living-canvas/][Living Canvas - Visual Code Analysis | Lem]]
 *** [[https://jimmyhmiller.com/learn-codebase-visualizer][Untapped Way to Learn a Codebase: Build a Visualizer]]
 *** dependency graph like [[https://github.com/gauge-sh/tach][tach?]]

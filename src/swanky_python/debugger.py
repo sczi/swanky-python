@@ -22,8 +22,8 @@ from .swank import _swank_pprint, disassemble, inspect_presentation, interactive
 from .swank_common import (Abort, Backtrace, backtraces, current_thread_id,
                            defslimefun, emacs_location, flush_output, ipython,
                            is_connected, isdunder, lines_moved, python_eval, repr,
-                           request, sldb_frame, sldb_local, source_lines, swank_send,
-                           swank_write_string, wait_for_event)
+                           request, send_and_wait, sldb_frame, sldb_local, source_lines,
+                           swank_send, swank_write_string)
 
 initial_frame_count = 20
 max_backtraces = 12
@@ -553,10 +553,10 @@ def restart(func):
                         return None
                     case 2:
                         tag_id = next(tag_gen)
-                        swank_send([Symbol(':read-from-minibuffer'),
-                                    request.thread, tag_id, "Use value: ", ""])
-                        response = wait_for_event([Symbol(':emacs-return'),
-                                                   request.thread, tag_id, Any])
+                        response = send_and_wait([Symbol(':read-from-minibuffer'),
+                                                  request.thread, tag_id, "Use value: ", ""],
+                                                 [Symbol(':emacs-return'),
+                                                  request.thread, tag_id, Any])
                         return python_eval(response[3])
                     case 3:
                         raise

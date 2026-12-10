@@ -297,9 +297,17 @@ def msg_matches(msg, pattern):
         return msg == pattern
 
 
-def wait_for_event(pattern):
+def send_and_wait(msg, pattern):
+    """Send `msg` to Emacs and return the next message received matching
+    `pattern`. It waits for the reply before sending, so as not to miss a quick one."""
     q = Queue()
-    waiting_events.append((pattern, q))
+    waiting = (pattern, q)
+    waiting_events.append(waiting)
+    try:
+        swank_send(msg)
+    except BaseException:
+        waiting_events.remove(waiting)
+        raise
     return q.get()
 
 
@@ -315,9 +323,11 @@ def swank_send(response):
 
 
 def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
-    swank_send([Symbol(':write-string'), string, target, thread])
+    msg = [Symbol(':write-string'), string, target, thread]
     if thread:
-        wait_for_event([Symbol(':write-done'), current_thread_id()])
+        send_and_wait(msg, [Symbol(':write-done'), current_thread_id()])
+    else:
+        swank_send(msg)
 
 
 def _relative_module_name(filename, root):

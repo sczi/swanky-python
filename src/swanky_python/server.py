@@ -189,8 +189,8 @@ def handle_request(msg):
                 send_result({'abort': repr(e)})
 
 
-def matches_wait_for_event(msg):
-    """Check if any wait_for_event wants this msg, return True if so"""
+def matches_waiting_event(msg):
+    """Check if any send_and_wait wants this msg, return True if so"""
     for index, (pattern, queue) in enumerate(waiting_events):
         if msg_matches(msg, pattern):
             queue.put(msg)
@@ -217,7 +217,7 @@ def handle_msgs():
     with (KeyedExecutor(thread_name_prefix="Swank") as e, debugger.hooks(),
           breakpoints.monitored()):
         while msg := swank_recv():
-            if matches_wait_for_event(msg):
+            if matches_waiting_event(msg):
                 continue
             elif msg[0] == Symbol(':emacs-rex'):
                 if msg[1] == [Symbol('swank:quit-lisp')]:
