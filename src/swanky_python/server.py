@@ -171,12 +171,13 @@ def handle_request(msg):
         debugger.restarts_for_thread[thread] = q
         try:
             debugger.sys_excepthook(*sys.exc_info(), restarts=restarts)
+            restart = q.get()
         except BaseException:
             if debugger.backtraces.pop(thread, None):  # close sldb if it opened
                 swank_send([Symbol(':debug-return'), thread, 1, False])
             raise
-
-        restart = q.get()
+        finally:
+            del debugger.restarts_for_thread[thread]
         if isinstance(restart, int):
             restart = restarts[restart][0]
 

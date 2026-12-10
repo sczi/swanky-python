@@ -541,8 +541,11 @@ def restart(func):
                             ['abort', "Exit thread"]]
                 q = Queue()
                 restarts_for_thread[request.thread] = q
-                sys_excepthook(*sys.exc_info(), restarts=restarts)
-                restart = q.get()
+                try:
+                    sys_excepthook(*sys.exc_info(), restarts=restarts)
+                    restart = q.get()
+                finally:
+                    del restarts_for_thread[request.thread]
                 match restart:
                     case 0:
                         return swank_wrapped(*args, **kwargs)
