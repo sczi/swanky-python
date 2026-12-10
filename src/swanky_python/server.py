@@ -18,11 +18,11 @@ from . import (ai, autoimport, breakpoints, cl, completions,  # noqa: F401
                debugger, inspector, profiler, refactor, rpc, swank,
                swank_common, swank_help, swank_repl, swank_trace_buffer,
                swank_trace_dialog, views)
-from .swank_common import (Abort, current_thread_id, defslimefun,
+from .swank_common import (Abort, current_thread_id, defslimefun, disconnect,
                            filename_to_module_name,
                            is_connected, msg_matches, pyname, request,
                            swank_environment, swank_recv, swank_send,
-                           swank_write_string, waiting_events)
+                           swank_write_string, waiting_events, waiting_lock)
 
 try:
     from . import mcp_server
@@ -191,11 +191,12 @@ def handle_request(msg):
 
 def matches_waiting_event(msg):
     """Check if any send_and_wait wants this msg, return True if so"""
-    for index, (pattern, queue) in enumerate(waiting_events):
-        if msg_matches(msg, pattern):
-            queue.put(msg)
-            del waiting_events[index]
-            return True
+    with waiting_lock:
+        for index, (pattern, queue) in enumerate(waiting_events):
+            if msg_matches(msg, pattern):
+                queue.put(msg)
+                del waiting_events[index]
+                return True
 
 
 def executor_key_for_msg(msg):
@@ -213,24 +214,28 @@ def executor_key_for_msg(msg):
 
 
 def handle_msgs():
-    # the executor waits for its threads, so resume paused ones first
+    # the executor waits for its threads, so resume paused ones first,
+    # and disconnect to wake those waiting on Emacs
     with (KeyedExecutor(thread_name_prefix="Swank") as e, debugger.hooks(),
           breakpoints.monitored()):
-        while msg := swank_recv():
-            if matches_waiting_event(msg):
-                continue
-            elif msg[0] == Symbol(':emacs-rex'):
-                if msg[1] == [Symbol('swank:quit-lisp')]:
-                    stop()
-                    return
-                e.submit(executor_key_for_msg(msg), handle_msg, msg)
-            elif msg == [Symbol(':emacs-interrupt'), Symbol(':repl-thread')]:
-                debugger.debug_thread(repl_thread)
-                request.id = repl_id
-                send_result({'abort': 'nil'})
-                interrupted_ids.add(repl_id)
-            else:
-                logging.warn("unknown message: %s", msg)
+        try:
+            while msg := swank_recv():
+                if matches_waiting_event(msg):
+                    continue
+                elif msg[0] == Symbol(':emacs-rex'):
+                    if msg[1] == [Symbol('swank:quit-lisp')]:
+                        stop()
+                        return
+                    e.submit(executor_key_for_msg(msg), handle_msg, msg)
+                elif msg == [Symbol(':emacs-interrupt'), Symbol(':repl-thread')]:
+                    debugger.debug_thread(repl_thread)
+                    request.id = repl_id
+                    send_result({'abort': 'nil'})
+                    interrupted_ids.add(repl_id)
+                else:
+                    logging.warn("unknown message: %s", msg)
+        finally:
+            disconnect()
 
 
 def swank_accept_connection():

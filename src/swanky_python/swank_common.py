@@ -51,8 +51,10 @@ request = Request()
 connection = initial_module = event_loop = None
 
 # list of pattern, Queue
-# where the next received message matching pattern is sent to the queue
+# where the next received message matching pattern is sent to the queue,
+# or None if Emacs disconnects first
 waiting_events = []
+waiting_lock = threading.Lock()
 
 repl_source: list[str] = []
 
@@ -299,16 +301,33 @@ def msg_matches(msg, pattern):
 
 def send_and_wait(msg, pattern):
     """Send `msg` to Emacs and return the next message received matching
-    `pattern`. It waits for the reply before sending, so as not to miss a quick one."""
+    `pattern`. It waits for the reply before sending, so as not to miss a quick one.
+    Raise Abort if Emacs isn't connected, or disconnects before replying."""
     q = Queue()
     waiting = (pattern, q)
-    waiting_events.append(waiting)
+    with waiting_lock:
+        if not is_connected():
+            raise Abort("not connected to Emacs")
+        waiting_events.append(waiting)
     try:
         swank_send(msg)
     except BaseException:
-        waiting_events.remove(waiting)
+        with waiting_lock, contextlib.suppress(ValueError):  # unless disconnect() got it
+            waiting_events.remove(waiting)
         raise
-    return q.get()
+    if (reply := q.get()) is None:
+        raise Abort("disconnected from Emacs")
+    return reply
+
+
+def disconnect():
+    """Close the connection to Emacs, and wake everyone waiting on a reply from it."""
+    with waiting_lock:
+        if connection:
+            connection.close()
+        for _, q in waiting_events:
+            q.put(None)
+        waiting_events.clear()
 
 
 send_lock = threading.Lock()
@@ -325,7 +344,8 @@ def swank_send(response):
 def swank_write_string(string, target=Symbol(':repl-result'), thread=None):
     msg = [Symbol(':write-string'), string, target, thread]
     if thread:
-        send_and_wait(msg, [Symbol(':write-done'), current_thread_id()])
+        with contextlib.suppress(Abort):  # disconnected, so the output has nowhere to go
+            send_and_wait(msg, [Symbol(':write-done'), current_thread_id()])
     else:
         swank_send(msg)
 
