@@ -27,11 +27,39 @@ from typing import Any, Literal
 
 import jedi
 import sexpdata
+from jedi.inference.context import AbstractContext
 from sexpdata import Symbol
 
 from .IPython import autoreload
 
 jedi.settings.case_insensitive_completion = False
+
+_missing = object()
+
+
+@contextmanager
+def _reentrant_predefine_names(self, flow_scope, dct):
+    """Fix for jedi's predefine_names: jedi can re-enter it for the same
+    flow_scope (e.g. an augmented assignment in a for loop whose RHS triggers a
+    dynamic param lookup that reaches the same statement). Jedi's version then
+    deletes the key twice and raises KeyError. Restore the previous value instead.
+
+    remove when fixed in jedi:
+    https://github.com/davidhalter/jedi/issues/2134
+    """
+    predefined = self.predefined_names
+    old = predefined.get(flow_scope, _missing)
+    predefined[flow_scope] = dct
+    try:
+        yield
+    finally:
+        if old is _missing:
+            predefined.pop(flow_scope, None)
+        else:
+            predefined[flow_scope] = old
+
+
+AbstractContext.predefine_names = _reentrant_predefine_names
 presentations: list[Any] = []
 last_result = None
 jedi_lock = threading.Lock()
