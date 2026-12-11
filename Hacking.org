@@ -292,11 +292,6 @@ if their better benchmark on swe-bench than claude code was just a lucky run
 - [[https://walters.app/blog/composing-apis-clis][The best code is no code: composing APIs and CLIs in the era of LLMs]]
 
 ** take stuff from [[https://github.com/jorgenschaefer/elpy][elpy]]
-** exceptions
-- improve support for chained exceptions
-
-  show full backtrace buffer for all rather than just printing all but the
-  original as now
 ** Heap/memory analysis
 - [[https://launchpad.net/meliae][Meliae in Launchpad]]
 - [[https://pyrasite.readthedocs.io/en/latest/MemoryViewer.html][pyrasite-memory-viewer - View the largest objects in your process — pyrasite ...]]

@@ -254,6 +254,39 @@ def test_expression_location_after_non_ascii(monkeypatch):
     assert source.encode()[start['position'] - 1:end['end-position'] - 1] == b"x / 0"
 
 
+def test_chained_exceptions_show_whole_stack(monkeypatch):
+    def lookup(d):
+        try:
+            return d['a']
+        except KeyError:
+            return {}['b']
+
+    def top():
+        try:
+            lookup({})
+        except KeyError as e:
+            raise ValueError('wrapped') from e
+
+    with pytest.raises(ValueError) as e:
+        top()
+    root, *chained = debugger.exception_chain(e.value)
+    assert [repr(x) for x in [root, *chained]] == ["KeyError('a')", "KeyError('b')",
+                                                   "ValueError('wrapped')"]
+    frames = debugger.chained_frames([root, *chained])
+    assert [f.f_code.co_name for f in frames[:3]] == ['lookup', 'top',
+                                                      'test_chained_exceptions_show_whole_stack']
+
+    monkeypatch.setattr(request, 'thread', 1, raising=False)
+    monkeypatch.setitem(swank_common.backtraces, 1, Backtrace(root, frames, None, chained))
+    msg, kind, _ = debugger.debugger_condition_for_emacs()
+    assert msg == ("'a'\n\n"
+                   "During handling of the above exception, another exception occurred:\n\n"
+                   "KeyError: 'b'\n\n"
+                   "The above exception was the direct cause of the following exception:\n\n"
+                   "ValueError: wrapped")
+    assert kind.startswith("   [Exception of type KeyError")
+
+
 def test_disassemble_marks_current_instruction(monkeypatch):
     def divide(x):
         return x / 0

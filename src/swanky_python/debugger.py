@@ -89,10 +89,13 @@ def debugger_condition_for_emacs():
 {exception.msg}'''
     else:
         msg = str(exception)
-        if backtrace.chained:
-            msg += "\n"
-            for e in backtrace.chained:
-                msg += f"\nCaused: {e}"
+        above = exception
+        for e in backtrace.chained or []:
+            link = ("The above exception was the direct cause of the following exception:"
+                    if e.__cause__ is above else
+                    "During handling of the above exception, another exception occurred:")
+            msg += f"\n\n{link}\n\n{type(e).__name__}: {e}"
+            above = e
 
     return [msg, f"   [Exception of type {type(exception).__name__}"
             f" in thread {threading.current_thread().name}]", None]
@@ -316,21 +319,33 @@ def excepthook(args, restarts=None):
     if args.exc_type == SystemExit:
         return
 
-    chained = []
-    e = args.exc_value
-    while True:
-        parent = e.__cause__
-        if parent is None and not e.__suppress_context__:
-            parent = e.__context__
-        if parent:
-            chained.append(e)
-            e = parent
-        else:
-            break
-
-    start_debugger(e, args.thread.native_id,
-                   traceback_frames(e.__traceback__),
+    root, *chained = exception_chain(args.exc_value)
+    start_debugger(root, args.thread.native_id, chained_frames([root, *chained]),
                    restarts=restarts, chained=chained)
+
+
+def exception_chain(e):
+    """The exceptions that led to `e`, root first and `e` last, as Python
+    prints them."""
+    chain = []
+    while e is not None and e not in chain:
+        chain.append(e)
+        e = e.__cause__ or (None if e.__suppress_context__ else e.__context__)
+    return chain[::-1]
+
+
+def chained_frames(chain):
+    """The frames of the exceptions in `chain`, root first, as one stack,
+    innermost first: each exception's traceback starts in the frame that caught
+    it, so splice it in there in place of the frames of the exception after it."""
+    frames = []
+    for e in reversed(chain):
+        inner = [frame for frame, _ in traceback.walk_tb(e.__traceback__)]
+        if not frames:
+            frames = inner
+        elif inner and inner[0] in frames:
+            frames = frames[:frames.index(inner[0])] + inner
+    return frames[::-1]
 
 
 def sys_excepthook(type, value, traceback, restarts=None):
