@@ -68,6 +68,8 @@ def format_user_exception(e):
 
 @defslimefun('swank')
 def debugger_info_for_emacs(start, end, restarts=None):
+    # like sldb-prune-initial-frames, leave swank's frames for --more--
+    end = min(end, len(user_frames(backtraces[request.thread].frames)) or end)
     return [debugger_condition_for_emacs(),
             restarts or [['abort', "Exit debugger, returning to top level."]],
             backtrace(start, end),
@@ -158,7 +160,7 @@ def start_debugger(exception, native_id, frames, restarts=None, chained=None):
         server.send_result({'abort': "Exception, but too many sldb buffers already open"})
         return
 
-    frames = user_frames(frames)
+    frames = list(frames)
     request.thread = native_id
     if not hasattr(request, 'id'):
         request.id = None

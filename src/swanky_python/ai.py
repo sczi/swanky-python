@@ -76,7 +76,7 @@ def autodebug_prompt():
     """Return prompt and context for an AI autodebugging session."""
     backtrace = backtraces[request.thread]
     exception_description = debugger.debugger_condition_for_emacs()
-    frames = backtrace.frames
+    frames = debugger.user_frames(backtrace.frames)
     return f"""Diagnose this Python exception. Identify the root cause and plan a fix.
 
 Use the swanky_python_execute_python tool to investigate runtime state in the live Python process. Its globals for this session include:
