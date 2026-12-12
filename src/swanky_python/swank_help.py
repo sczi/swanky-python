@@ -230,15 +230,16 @@ def help_name(obj):
 def help_full_name(symbol):
     """Name of the help page for symbol: the canonical name of the module,
     class or function it refers to, like builtins.list for a local variable
-    jedi infers to be a list, otherwise symbol itself. Names in the current
-    module or builtins are unqualified, like list, unless that finds another
-    object of the same name."""
-    obj, _ = resolve_name(symbol)
-    if obj is None or _symbol_type(obj) == Symbol(':variable'):
-        return symbol
+    jedi infers to be a list, otherwise the full name symbol resolves to, so
+    looking it up again doesn't need jedi. None if symbol can't be resolved.
+    Names in the current module or builtins are unqualified, like list,
+    unless that finds another object of the same name."""
+    obj, full_name = resolve_name(symbol)
+    if obj is None:
+        return None
     name = help_name(obj)
-    if name == type_name(obj):
-        return symbol
+    if _symbol_type(obj) == Symbol(':variable') or name == type_name(obj):
+        name = full_name
     for prefix in (request.module + '.', 'builtins.'):
         short = name.removeprefix(prefix)
         if short != name and resolve_qualified_name(short)[0] is obj:

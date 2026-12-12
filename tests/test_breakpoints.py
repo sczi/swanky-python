@@ -3,7 +3,6 @@ import threading
 import time
 from types import ModuleType
 
-import jedi
 import pytest
 import sexpdata
 from sexpdata import Symbol
@@ -247,8 +246,8 @@ def test_break_on_entry(callables, run, name, line):
 
 
 def test_message_names_function_found_at_point(module, monkeypatch):
-    monkeypatch.setattr(swank_common, 'get_jedi',
-                        lambda: (jedi.Script(SOURCE, path=module.__file__), [9, 8]))  # double(a)
+    point = SOURCE.index('double(a)')
+    monkeypatch.setattr(swank_common, 'emacs_buffer', lambda: (point, SOURCE, module.__file__))
     toggle = '(breakpoints:break-on-entry-and-list "typo" t)'
     assert rpc(toggle)[0] == "Breakpoint set on broken_mod.double"
     assert rpc(toggle) == ["Breakpoint removed from broken_mod.double", []]

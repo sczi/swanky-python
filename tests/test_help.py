@@ -8,6 +8,7 @@ from typing import Generic, TypeVar
 
 import pytest
 from sexpdata import Symbol
+from swanky_python import swank_common
 from swanky_python.swank_common import Cons, format_type, request
 from swanky_python.swank_help import (_class_symbol, _get_class_slots,
                                       _get_instance_slots, get_type_hints,
@@ -173,6 +174,17 @@ def test_help_full_name(monkeypatch, symbol, full_name):
     module.anonymous = lambda: None
     monkeypatch.setitem(sys.modules, 'some_module', module)
     assert help_full_name(symbol) == full_name
+
+
+def test_help_full_name_of_local(monkeypatch):
+    """Locals jedi infers get the name of their type, others None."""
+    source = "def f(unknown):\n    xs = []\n    xs, unknown\n"
+    monkeypatch.setattr(swank_common, 'emacs_buffer',
+                        lambda: (source.rindex(name), source, '/nonexistent/source.py'))
+    name = 'xs'
+    assert help_full_name(name) == 'list'
+    name = 'unknown'
+    assert help_full_name(name) is None
 
 
 def test_help_full_name_shadowed_builtin(monkeypatch):

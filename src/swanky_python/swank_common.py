@@ -859,18 +859,25 @@ def source_location(object):
         return None
 
 
+def emacs_buffer():
+    """(position, content, filename) of point in the active file or repl input."""
+    from .rpc import emacs_position_content_filename
+
+    if response := emacs_position_content_filename():
+        return response
+    raise Abort("couldn't get buffer contents, active buffer isn't python?")
+
+
 def get_jedi(step_off_paren=True):
     """Returns a jedi Script or Interpreter for the active file or repl input,
     and the position of point. With `step_off_paren`, point in `f(|)` is moved
     onto `f`, for looking up names; signatures need it left inside the call."""
     assert jedi_lock.locked(), "get_jedi() without @jedilock held"
-    from .rpc import emacs_position_content_filename
+    return make_jedi(*emacs_buffer(), step_off_paren)
 
-    if response := emacs_position_content_filename():
-        position, content, filename = response
-    else:
-        raise Abort("couldn't get buffer contents, active buffer isn't python?")
 
+def make_jedi(position, content, filename, step_off_paren=True):
+    """Like get_jedi, for the given buffer contents."""
     if step_off_paren and 0 < position < len(content) and content[position] == ')':
         position -= 1
     position = jedi_location(content, position)
@@ -911,20 +918,39 @@ def resolve_name(name):
     if obj is not None:
         return obj, full_name
 
-    try:
-        j, position = get_jedi()
-    except ValueError:
-        return None, None
-
-    names = j.infer(*position)
-    for name in names:
-        if name.full_name is None:  # e.g. a nested def, with no importable path
-            continue
-        obj, resolved_full_name = resolve_object_path(name.full_name)
-        if obj is not None:
-            return obj, resolved_full_name
-
+    buffer = emacs_buffer()
+    # Dynamic inference, following list appends and the arguments passed at
+    # every call site, can take seconds and is rarely needed to find what a
+    # name is, so first try without it.
+    for dynamic in (False, True):
+        for inferred in _inferred_names(*buffer, dynamic):
+            obj, full_name = resolve_object_path(inferred)
+            if obj is not None:
+                return obj, full_name
     return None, None
+
+
+@contextmanager
+def jedi_settings(**settings):
+    """Temporarily set jedi.settings."""
+    old = {name: getattr(jedi.settings, name) for name in settings}
+    vars(jedi.settings).update(settings)
+    try:
+        yield
+    finally:
+        vars(jedi.settings).update(old)
+
+
+def _inferred_names(position, content, filename, dynamic):
+    """Full names of what jedi infers point to be, with or without dynamic
+    inference. Names without one, like a nested def, have no importable path
+    and are skipped."""
+    with jedi_settings(dynamic_array_additions=dynamic, dynamic_params=dynamic):
+        try:
+            j, location = make_jedi(position, content, filename)
+            return tuple(name.full_name for name in j.infer(*location) if name.full_name)
+        except ValueError:  # point outside the code
+            return ()
 
 
 def add_image_handler(cls, func):

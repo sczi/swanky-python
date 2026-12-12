@@ -45,7 +45,9 @@
   "Open slime-help for NAME, the class of its value if it's a local variable.
 So help on a variable holding a list opens the page of builtins.list."
   (interactive (list (slime-read-symbol-name "Describe symbol: ")))
-  (slime-help-symbol (slime-eval `(swank-help:help-full-name ,name))))
+  (if-let* ((full-name (slime-eval `(swank-help:help-full-name ,name))))
+      (slime-help-symbol full-name)
+    (message "No help found for %s" name)))
 
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for PRESENTATION.
