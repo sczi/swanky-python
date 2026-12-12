@@ -1,4 +1,4 @@
-from .swank_common import defslimefun, get_jedi, jedilock
+from .swank_common import defslimefun, jedi_retrying, jedilock
 
 completions = []
 
@@ -15,8 +15,7 @@ def fuzzy_completions(prefix, module, *, limit=None, time_limit_in_msec=None):
     """Use jedi to get completions."""
     global completions
 
-    j, position = get_jedi()
-    completions = j.complete(position, fuzzy=True)
+    completions = jedi_retrying(lambda j, position: j.complete(*position, fuzzy=True))
 
     if limit:
         completions = completions[:limit]
@@ -43,8 +42,7 @@ def basic_completions(_string, _package):
     """Use jedi to get completions."""
     global completions
 
-    j, position = get_jedi()
-    completions = j.complete(position)
+    completions = jedi_retrying(lambda j, position: j.complete(*position))
 
     return [(completion.name, completion.type)
             for completion in completions]

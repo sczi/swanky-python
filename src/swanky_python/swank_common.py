@@ -27,7 +27,10 @@ from typing import Any, Literal
 
 import jedi
 import sexpdata
+from jedi.api.interpreter import MixedModuleContext
+from jedi.file_io import KnownContentFileIO
 from jedi.inference.context import AbstractContext
+from jedi.inference.value import ModuleValue
 from sexpdata import Symbol
 
 from .IPython import autoreload
@@ -881,11 +884,36 @@ def make_jedi(position, content, filename, step_off_paren=True):
     if step_off_paren and 0 < position < len(content) and content[position] == ')':
         position -= 1
     position = jedi_location(content, position)
-    if filename:
-        return jedi.Script(content, path=filename), position
-    else:
+    if not filename:
         namespaces = [namespace for namespace in pydict() if namespace]
         return jedi.Interpreter(content, namespaces), position
+    module = sys.modules.get(request.module)
+    if module is None:  # not loaded, so there are no live values to use
+        return jedi.Script(content, path=filename), position
+    return ModuleInterpreter(content, module, filename), position
+
+
+class ModuleInterpreter(jedi.Interpreter):
+    """A jedi Interpreter for the source of a loaded module, using its live
+    globals for names the source alone can't infer. Interpreter is made for
+    repl input, so unlike Script it names the code's module __main__, defaults
+    to the cwd's project, and turns off dynamic params, which jedi_retrying
+    controls through settings; this makes it like Script in those."""
+
+    def __init__(self, content, module, filename):
+        self.module = module
+        super().__init__(content, [vars(module)], path=filename,
+                         project=jedi.get_default_project(os.path.dirname(filename)))
+        self._inference_state.do_dynamic_params_search = jedi.settings.dynamic_params
+
+    @jedi.cache.memoize_method
+    def _get_module_context(self):
+        names = tuple(self.module.__name__.split('.'))
+        tree_module = ModuleValue(self._inference_state, self._module_node,
+                                  file_io=KnownContentFileIO(self.path, self._code),
+                                  string_names=names, code_lines=self._code_lines,
+                                  is_package=hasattr(self.module, '__path__'))
+        return MixedModuleContext(tree_module, self.namespaces)
 
 
 def resolve_object_path(full_name):
@@ -918,16 +946,31 @@ def resolve_name(name):
     if obj is not None:
         return obj, full_name
 
+    def resolve_inferred(j, location):
+        for name in j.infer(*location):
+            if name.full_name:  # a nested def has no importable path
+                obj, full_name = resolve_object_path(name.full_name)
+                if obj is not None:
+                    return obj, full_name
+
+    try:
+        return jedi_retrying(resolve_inferred) or (None, None)
+    except ValueError:  # point outside the code
+        return None, None
+
+
+def jedi_retrying(query, step_off_paren=True):
+    """query(jedi, position) for the active buffer, as with get_jedi. Dynamic
+    inference, following list appends and the arguments passed at every call
+    site, can take seconds and is rarely needed, so first try without it,
+    then with it if that found nothing."""
+    assert jedi_lock.locked(), "jedi_retrying() without @jedilock held"
     buffer = emacs_buffer()
-    # Dynamic inference, following list appends and the arguments passed at
-    # every call site, can take seconds and is rarely needed to find what a
-    # name is, so first try without it.
     for dynamic in (False, True):
-        for inferred in _inferred_names(*buffer, dynamic):
-            obj, full_name = resolve_object_path(inferred)
-            if obj is not None:
-                return obj, full_name
-    return None, None
+        with jedi_settings(dynamic_array_additions=dynamic, dynamic_params=dynamic):
+            if result := query(*make_jedi(*buffer, step_off_paren)):
+                return result
+    return result
 
 
 @contextmanager
@@ -939,18 +982,6 @@ def jedi_settings(**settings):
         yield
     finally:
         vars(jedi.settings).update(old)
-
-
-def _inferred_names(position, content, filename, dynamic):
-    """Full names of what jedi infers point to be, with or without dynamic
-    inference. Names without one, like a nested def, have no importable path
-    and are skipped."""
-    with jedi_settings(dynamic_array_additions=dynamic, dynamic_params=dynamic):
-        try:
-            j, location = make_jedi(position, content, filename)
-            return tuple(name.full_name for name in j.infer(*location) if name.full_name)
-        except ValueError:  # point outside the code
-            return ()
 
 
 def add_image_handler(cls, func):
