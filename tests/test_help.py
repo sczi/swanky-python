@@ -11,7 +11,8 @@ from sexpdata import Symbol
 from swanky_python.swank_common import Cons, format_type, request
 from swanky_python.swank_help import (_class_symbol, _get_class_slots,
                                       _get_instance_slots, get_type_hints,
-                                      help_name, read_emacs_package_info,
+                                      help_full_name, help_name,
+                                      read_emacs_package_info,
                                       read_emacs_symbol_info,
                                       resolve_doc_reference)
 
@@ -155,6 +156,42 @@ def test_partial(monkeypatch):
     (ModuleType('sys'), 'module')])
 def test_help_name(obj, name):
     assert help_name(obj) == name
+
+
+@pytest.mark.parametrize('symbol, full_name', [
+    ('list', 'list'),
+    ('builtins.list', 'list'),
+    ('collections.Counter', 'collections.Counter'),
+    ('sys.monitoring', 'sys.monitoring'),
+    ('list.append', 'list.append'),
+    ('sys.maxsize', 'sys.maxsize'),
+    ('some_module.anonymous', 'some_module.anonymous')])
+def test_help_full_name(monkeypatch, symbol, full_name):
+    """Modules, classes and functions get their canonical name, other objects
+    keep theirs, like a variable or a function that can't be found by its name."""
+    module = ModuleType('some_module')
+    module.anonymous = lambda: None
+    monkeypatch.setitem(sys.modules, 'some_module', module)
+    assert help_full_name(symbol) == full_name
+
+
+def test_help_full_name_shadowed_builtin(monkeypatch):
+    """A builtin stays qualified when the current module has its own of that name."""
+    monkeypatch.setattr(sys.modules[request.module], 'list', 'shadow', raising=False)
+    assert help_full_name('builtins.list') == 'builtins.list'
+
+
+def test_help_full_name_current_module(monkeypatch):
+    """Classes of the current module are unqualified, unless a module shadows them."""
+    class Local:
+        pass
+    Local.__module__, Local.__qualname__ = request.module, 'Local'
+    monkeypatch.setattr(sys.modules[request.module], 'Local', Local, raising=False)
+    assert help_full_name('Local') == 'Local'
+    assert help_full_name(request.module + '.Local') == 'Local'
+
+    monkeypatch.setitem(sys.modules, 'Local', ModuleType('Local'))
+    assert help_full_name(request.module + '.Local') == request.module + '.Local'
 
 
 @pytest.mark.parametrize('target, context, full_name', [

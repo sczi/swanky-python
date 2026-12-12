@@ -18,7 +18,8 @@ from typeshed_client import get_search_context
 from typeshed_client.parser import get_stub_names
 
 from .swank_common import (defslimefun, dict_to_alist, format_type, request,
-                           resolve_name, resolve_object_path, safe_module_name,
+                           resolve_name, resolve_object_path,
+                           resolve_qualified_name, safe_module_name,
                            safe_signature, safe_str, type_name)
 
 distribution_packages = defaultdict(set)
@@ -223,6 +224,26 @@ def help_name(obj):
         if getattr(resolve_object_path(name)[0], '__qualname__', None) == obj.__qualname__:
             return name
     return type_name(obj)
+
+
+@defslimefun
+def help_full_name(symbol):
+    """Name of the help page for symbol: the canonical name of the module,
+    class or function it refers to, like builtins.list for a local variable
+    jedi infers to be a list, otherwise symbol itself. Names in the current
+    module or builtins are unqualified, like list, unless that finds another
+    object of the same name."""
+    obj, _ = resolve_name(symbol)
+    if obj is None or _symbol_type(obj) == Symbol(':variable'):
+        return symbol
+    name = help_name(obj)
+    if name == type_name(obj):
+        return symbol
+    for prefix in (request.module + '.', 'builtins.'):
+        short = name.removeprefix(prefix)
+        if short != name and resolve_qualified_name(short)[0] is obj:
+            return short
+    return name
 
 
 def _exists(full_name):

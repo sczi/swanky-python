@@ -41,6 +41,12 @@
 
 ;;;; Describing objects
 
+(defun slime-py-help-symbol (name)
+  "Open slime-help for NAME, the class of its value if it's a local variable.
+So help on a variable holding a list opens the page of builtins.list."
+  (interactive (list (slime-read-symbol-name "Describe symbol: ")))
+  (slime-help-symbol (slime-eval `(swank-help:help-full-name ,name))))
+
 (defun slime-py-describe-presentation (presentation)
   "Open slime-help for PRESENTATION.
 Shows the object itself if it's a module, class or function, otherwise its type."

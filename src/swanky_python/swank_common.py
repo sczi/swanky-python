@@ -893,16 +893,23 @@ def resolve_object_path(full_name):
     return None, None
 
 
+def resolve_qualified_name(name):
+    """(object, full_name) for name, absolute or relative to the current module
+    or builtins, without asking jedi."""
+    for mod in ('', request.module + '.', 'builtins.'):
+        obj, full_name = resolve_object_path(mod + name)
+        if obj is not None:
+            return obj, full_name
+    return None, None
+
+
 @defslimefun
 @jedilock
 def resolve_name(name):
     """Try to return (object, full_name) for partially or fully qualified name."""
-    for mod in ('', request.module + '.', 'builtins.'):
-        full_name = mod + name
-
-        obj, resolved_full_name = resolve_object_path(full_name)
-        if obj is not None:
-            return obj, resolved_full_name
+    obj, full_name = resolve_qualified_name(name)
+    if obj is not None:
+        return obj, full_name
 
     try:
         j, position = get_jedi()

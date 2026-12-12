@@ -105,7 +105,7 @@ then eval defun (or optionally another function) at mark"
   :n "u" #'flamegraph-zoom-out))
 
 (set-lookup-handlers! '(python-ts-mode slime-repl-mode)
-  :documentation 'slime-help-symbol
+  :documentation 'slime-py-help-symbol
   :definition 'slime-edit-definition)
 
 (setopt slime-default-lisp 'uv-python
