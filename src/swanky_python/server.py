@@ -5,7 +5,6 @@ import os
 import socket
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
 from itertools import batched, dropwhile, takewhile
 from pathlib import Path
 from queue import Queue
@@ -148,10 +147,17 @@ def handle_request(msg):
 
     try:
         # resolve a buffer's filename to its module without prompting, as most
-        # requests don't need it: pydict prompts if the module is needed
+        # requests don't need it: pydict prompts if the module is needed. AI
+        # requests always need it, and their prompts are answered yes.
         if '/' in request.module:
-            with suppress(Abort):
-                request.module = filename_to_module_name(request.module, ask=False)
+            try:
+                request.module = filename_to_module_name(
+                    request.module, ask=request.is_ai_request)
+            except Abort:
+                if request.is_ai_request:
+                    # an LLM edited a file that isn't importable, e.g. a scratch script
+                    send_result({'ok': None})
+                    return
         send_result({'ok': swank_eval(form)})
     except (Abort, SystemExit) as a:
         send_result({'abort': str(a)})
